@@ -30,6 +30,7 @@ All notable changes to this project are listed here. The format follows
 - Image galleries are laid out as the client measures them: a Components V2 gallery is up to 600px
   wide and an attachment gallery 550px, leading cells are never taller than 280px, the rest are
   square, a single image keeps its own shape, and a video is letterboxed instead of cropped.
+- A reply that pings the author it answers shows their name with an @, as the client does.
 - System messages name their author by server nickname, like a message header does.
 - System messages follow the client's wording: the welcome line is one of the 13 the client uses,
   picked the same way, and boosts say how many times and which level the server reached.

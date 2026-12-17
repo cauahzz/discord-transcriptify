@@ -21,6 +21,9 @@ export default async function MessageReply({ message, context }: { message: Mess
   if (message.reference.type === MessageReferenceType.Forward) return null;
   if (message.reference.guildId !== message.guild?.id) return null;
 
+  // a reply that pings its author lists them among the mentions, and the client marks the name with an @
+  const pinged = (userId: string) => message.mentions.users.has(userId);
+
   const referencedId = message.reference.messageId;
   const exported = context.messages.find((m) => m.id === referencedId);
   // discord.js caches the message a reply points at, so one older than the export still shows; a partial one
@@ -31,7 +34,11 @@ export default async function MessageReply({ message, context }: { message: Mess
   if (!referencedMessage) {
     const repliedUser = message.mentions.repliedUser;
     const author = repliedUser
-      ? { ...authorProps(message.guild?.members.cache.get(repliedUser.id) ?? null, repliedUser), bot: repliedUser.bot }
+      ? {
+          ...authorProps(message.guild?.members.cache.get(repliedUser.id) ?? null, repliedUser),
+          bot: repliedUser.bot,
+          mentions: pinged(repliedUser.id),
+        }
       : {};
     return (
       <DiscordReply slot="reply" {...author}>
@@ -59,6 +66,7 @@ export default async function MessageReply({ message, context }: { message: Mess
       op={isOp}
       server={isCrossPost ?? undefined}
       command={isCommand}
+      mentions={pinged(referencedMessage.author.id)}
     >
       {referencedMessage.content ? (
         <span data-goto={goto}>

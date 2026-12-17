@@ -256,8 +256,9 @@ async function main() {
     type: 0,
     flags: 0,
   };
-  const replyTo = (target: Record<string, unknown>) =>
+  const replyTo = (target: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     message({
+      ...extra,
       content: 'yes',
       type: 19,
       message_reference: { type: 0, message_id: target.id, channel_id: CHANNEL_ID, guild_id: GUILD_ID },
@@ -271,6 +272,10 @@ async function main() {
     true
   );
   check('without a jump to a message that is not on the page', cachedReply.includes('data-goto="998"'), false);
+  const replyTag = (html: string) => /<discord-reply\b[^>]*>/.exec(html)?.[0] ?? '';
+  check('a reply that does not ping leaves the name bare', /\smentions\b/.test(replyTag(cachedReply)), false);
+  const pingingReply = await render([replyTo({ ...olderMessage, id: '996' }, { mentions: [olderMessage.author] })]);
+  check('one that pings marks it with an @', /\smentions\b/.test(replyTag(pingingReply)), true);
 
   const evictedReply = replyTo({ ...olderMessage, id: '997' });
   channel.messages.cache.delete('997');
