@@ -1,4 +1,5 @@
 import React from 'react';
+import { isSafeLinkTarget } from '../../../utils/utils';
 
 interface DiscordButtonProps {
   type: string;
@@ -9,8 +10,9 @@ interface DiscordButtonProps {
 }
 
 export function DiscordButton({ type, url, emoji, disabled, children }: DiscordButtonProps) {
+  const target = isSafeLinkTarget(url) ? url : undefined;
   // a link button that is disabled is not clickable either, so it drops the anchor
-  const href = url && !disabled ? url : undefined;
+  const href = target && !disabled ? target : undefined;
   const className = `discord-button discord-button-${type}${disabled ? ' discord-button-disabled' : ''}`;
 
   const content = (
@@ -19,7 +21,7 @@ export function DiscordButton({ type, url, emoji, disabled, children }: DiscordB
         {emoji && <img src={emoji} alt="" className="discord-button-emoji" draggable={false} />}
         <span className="discord-button-label">{children}</span>
       </span>
-      {url && (
+      {target && (
         <span className="discord-button-launch" aria-hidden="true">
           <svg role="img" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24">
             <path

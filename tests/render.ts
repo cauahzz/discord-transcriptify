@@ -420,7 +420,7 @@ async function main() {
     ),
     true
   );
-  check('link button carries the launch icon', buttonRows.includes('discord-button-launch'), true);
+  check('link button carries the launch icon', buttonRows.includes('class="discord-button-launch"'), true);
   check(
     'button emoji is an image with empty alt',
     /<img src="[^"]*1f4d6\.svg" alt="" class="discord-button-emoji"/.test(buttonRows),
@@ -437,6 +437,24 @@ async function main() {
     true
   );
   check('disabled link button is not clickable', buttonRows.includes('href="https://example.com/gone"'), false);
+  check(
+    'but still shows where it would lead',
+    /discord-button-link discord-button-disabled"[^]*?discord-button-launch/.test(buttonRows),
+    true
+  );
+
+  const unsafeLinks = await render([
+    message({
+      components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Bad', url: 'javascript:alert(1)' }] }],
+      embeds: [{ title: 'Bad', url: 'javascript:alert(2)', author: { name: 'Bad', url: 'javascript:alert(3)' } }],
+    }),
+  ]);
+  check('no link from a button or an embed opens javascript:', unsafeLinks.includes('javascript:'), false);
+  check(
+    'a link button without a safe url has no launch icon',
+    unsafeLinks.includes('class="discord-button-launch"'),
+    false
+  );
   check('select menu shows the placeholder', buttonRows.includes('Pick one</div>'), true);
   check(
     'a select menu with options opens without a script',

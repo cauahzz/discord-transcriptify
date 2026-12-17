@@ -10,6 +10,7 @@ import React from 'react';
 import type { RenderMessageContext } from '..';
 import { calculateInlineIndex } from '../../utils/embeds';
 import { resolveImageUrl } from '../../utils/resolveImage';
+import { isSafeLinkTarget } from '../../utils/utils';
 import MessageContent, { RenderType } from './content';
 
 type RenderEmbedContext = RenderMessageContext & {
@@ -38,11 +39,11 @@ export async function DiscordEmbed({ embed, context }: { embed: Embed; context: 
       key={`${context.message.id}-e-${context.index}`}
       authorImage={authorImage}
       authorName={embed.author?.name}
-      authorUrl={embed.author?.url}
+      authorUrl={isSafeLinkTarget(embed.author?.url) ? embed.author.url : undefined}
       color={embed.hexColor ?? undefined}
       image={image}
       thumbnail={thumbnail}
-      url={embed.url ?? undefined}
+      url={isSafeLinkTarget(embed.url) ? embed.url : undefined}
     >
       {embed.description && (
         <DiscordEmbedDescription slot="description">

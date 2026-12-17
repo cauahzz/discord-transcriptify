@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Link buttons and embed links follow the same scheme check as message links: a target that is not
+  `http`, `https`, `mailto` or `discord` is left out, and the button loses its "open link" icon.
+
 ### Removed
 
 - The checkbox and radio group renderers. Discord only accepts these components in modals, so a
