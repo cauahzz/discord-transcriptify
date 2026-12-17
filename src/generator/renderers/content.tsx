@@ -17,7 +17,7 @@ import type { ASTNode } from 'simple-markdown';
 import { ASTNode as MessageASTNodes } from 'simple-markdown';
 import type { SingleASTNode } from 'simple-markdown';
 import type { RenderMessageContext } from '../';
-import { parseDiscordEmoji } from '../../utils/utils';
+import { isSafeLinkTarget, parseDiscordEmoji } from '../../utils/utils';
 import AnsiCodeBlock from './components/AnsiCodeBlock';
 
 export enum RenderType {
@@ -34,18 +34,6 @@ type RenderContentContext = RenderMessageContext & {
     largeEmojis?: boolean;
   };
 };
-
-// the parser keeps any scheme, and React only defuses javascript:, which still leaves a dead link
-const SAFE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'discord:']);
-
-function isSafeLinkTarget(target: unknown): target is string {
-  if (typeof target !== 'string') return false;
-  try {
-    return SAFE_LINK_PROTOCOLS.has(new URL(target).protocol);
-  } catch {
-    return false;
-  }
-}
 
 // the parser throws on some input, such as </:id> with no command name, and one message must not stop the export
 function parseOrText(content: string, mode: 'normal' | 'extended'): SingleASTNode[] {

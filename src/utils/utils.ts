@@ -78,3 +78,15 @@ export function describeUrl(url: string, { includePath = true } = {}) {
     return '[invalid url]';
   }
 }
+
+// message data can carry any scheme, and React only defuses javascript:, which still leaves a dead link
+const SAFE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'discord:']);
+
+export function isSafeLinkTarget(target: unknown): target is string {
+  if (typeof target !== 'string') return false;
+  try {
+    return SAFE_LINK_PROTOCOLS.has(new URL(target).protocol);
+  } catch {
+    return false;
+  }
+}

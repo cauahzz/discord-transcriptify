@@ -3,23 +3,8 @@ import type { APIMessage, Attachment as AttachmentType, MediaGalleryComponent } 
 import { DiscordSpoiler } from '../../discordComponents';
 import { getGalleryLayout, getImageStyle } from './utils';
 import type { ResolveImageCallback } from '../../../downloader/images';
+import { resolveAttachmentReference } from '../../../utils/attachmentReference';
 import { resolveImageUrl } from '../../../utils/resolveImage';
-
-/**
- * Resolves a URL that might be an `attachment://` reference to an actual CDN URL.
- */
-function resolveUrl(url: string, attachments: Map<string, AttachmentType>): string {
-  if (!url) return '';
-  if (url.startsWith('attachment://')) {
-    const filename = url.slice('attachment://'.length);
-    for (const [, attachment] of attachments) {
-      if (attachment.name === filename || attachment.url.includes(encodeURIComponent(filename))) {
-        return attachment.url;
-      }
-    }
-  }
-  return url;
-}
 
 function getMediaUrl(item: { media?: { url?: string }; data?: { media?: { url?: string } } }): string {
   if (item.media?.url) return item.media.url;
@@ -54,7 +39,7 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
   const resolved: MediaGalleryItemResolved[] = await Promise.all(
     imagesToShow.map(async (media) => {
       const rawUrl = getMediaUrl(media);
-      const resolvedUrl = resolveUrl(rawUrl, attachments);
+      const { url: resolvedUrl } = resolveAttachmentReference(rawUrl, attachments);
       const rawMedia = media.media?.data;
       const width = rawMedia?.width ?? 0;
       const height = rawMedia?.height ?? 0;

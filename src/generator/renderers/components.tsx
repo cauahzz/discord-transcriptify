@@ -20,25 +20,10 @@ import DiscordButton from './components/Button';
 import DiscordThumbnail from './components/Thumbnail';
 import MessageContent from './content';
 import { RenderType } from './content';
+import { resolveAttachmentReference } from '../../utils/attachmentReference';
 import { resolveImageUrl } from '../../utils/resolveImage';
 import type { RenderMessageContext } from '..';
 import { ButtonStyleMapping } from './components/styles';
-
-/**
- * Resolves a URL that might be an `attachment://` reference to an actual CDN URL.
- */
-function resolveMediaUrl(url: string, attachments: Map<string, AttachmentType>): string {
-  if (!url) return '';
-  if (url.startsWith('attachment://')) {
-    const filename = url.slice('attachment://'.length);
-    for (const [, attachment] of attachments) {
-      if (attachment.name === filename || attachment.url.includes(encodeURIComponent(filename))) {
-        return attachment.url;
-      }
-    }
-  }
-  return url;
-}
 
 // the last path segment, for a file whose attachment was not part of the message
 function fileNameOf(url: string): string | null {
@@ -95,8 +80,7 @@ export default function ComponentRow({
       );
 
     case ComponentType.File: {
-      const fileUrl = resolveMediaUrl(component.file.url, attachments ?? new Map());
-      const source = [...(attachments?.values() ?? [])].find((attachment) => attachment.url === fileUrl);
+      const { url: fileUrl, attachment: source } = resolveAttachmentReference(component.file.url, attachments);
       // the API echoes the name and size on the component, which covers a file that is not among the attachments
       const fileSize = source?.size ?? component.data.size;
       const card = (
@@ -199,7 +183,7 @@ export async function Component({
       return <DiscordSelectMenu key={id} component={component as any} />;
 
     case ComponentType.Thumbnail: {
-      const mediaUrl = resolveMediaUrl((component as any).media.url, attachments ?? new Map());
+      const mediaUrl = resolveAttachmentReference((component as any).media.url, attachments).url;
       const thumbUrl =
         context && message
           ? await resolveImageUrl(mediaUrl, context.callbacks.resolveImageSrc, message.toJSON() as APIMessage)
