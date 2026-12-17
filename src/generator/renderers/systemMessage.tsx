@@ -144,16 +144,25 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
     </>
   )),
 
-  [MessageType.ThreadStarterMessage]: (message) => ({
-    icon: 'thread',
-    // the starter message has the id of the message the thread came from, which the page already uses
-    idPrefix: 'ms',
-    body: (
-      <>
-        <Author message={message} /> started a thread: <i data-goto={message.reference?.messageId}>{message.content}</i>
-      </>
-    ),
-  }),
+  [MessageType.ThreadStarterMessage]: (message) => {
+    // this message has no text of its own; discord.js caches the one the thread came from in the thread
+    const startedFrom = message.reference?.messageId
+      ? message.channel.messages.cache.get(message.reference.messageId)
+      : undefined;
+    return {
+      icon: 'thread',
+      // the starter message has the id of the message the thread came from, which the page already uses
+      idPrefix: 'ms',
+      body: (
+        <>
+          <Author message={message} /> started a thread:{' '}
+          <i data-goto={message.reference?.messageId}>
+            {startedFrom?.content || "Sorry, we couldn't load the first message in this thread"}
+          </i>
+        </>
+      ),
+    };
+  },
 
   [MessageType.AutoModerationAction]: (message) => {
     const fields = embedFields(message);

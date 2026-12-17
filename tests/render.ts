@@ -3162,6 +3162,46 @@ async function main() {
   check('and of removing from it', membership.includes('removed <i>Bob</i> from the group.'), true);
   check('someone who removes nobody left', membership.includes('<i>Alice</i> left the group.'), true);
 
+  const starterOf = (content: string | null) =>
+    messageIn(membershipThread, {
+      type: 21,
+      message_reference: { message_id: '1583000000000000001', channel_id: CHANNEL_ID, guild_id: GUILD_ID },
+      ...(content === null
+        ? {}
+        : {
+            referenced_message: {
+              timestamp: new Date(0).toISOString(),
+              edited_timestamp: null,
+              tts: false,
+              mention_everyone: false,
+              mentions: [],
+              mention_roles: [],
+              attachments: [],
+              embeds: [],
+              pinned: false,
+              type: 0,
+              flags: 0,
+              id: '1583000000000000001',
+              channel_id: CHANNEL_ID,
+              content,
+              author: { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null },
+            },
+          }),
+    });
+  const starter = withoutMarkers(await render([starterOf('Where is my order?')]));
+  check(
+    'a thread starter shows the message the thread came from',
+    starter.includes('started a thread: <i data-goto="1583000000000000001">Where is my order?</i>'),
+    true
+  );
+  membershipThread.messages.cache.delete('1583000000000000001');
+  const lostStarter = withoutMarkers(await render([starterOf(null)]));
+  check(
+    'and says so when it cannot be loaded',
+    lostStarter.includes('Sorry, we couldn&#x27;t load the first message in this thread'),
+    true
+  );
+
   console.log('\n== command headers ==');
   const invoker = { id: '888', username: 'invoker', discriminator: '0', global_name: 'Invoker', avatar: null };
   const metadataUser = { ...invoker, id: '889', username: 'meta', global_name: 'Meta' };
