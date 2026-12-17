@@ -54,7 +54,14 @@ export default function ComponentRow({
           <DiscordActionRow>
             <>
               {(component.components ?? []).map((nestedComponent, id) => (
-                <Component component={nestedComponent} id={id} key={id} attachments={attachments} />
+                <Component
+                  component={nestedComponent}
+                  id={id}
+                  key={id}
+                  attachments={attachments}
+                  context={context}
+                  message={message}
+                />
               ))}
             </>
           </DiscordActionRow>
@@ -158,7 +165,7 @@ export async function Component({
   component: MessageActionRowComponent | ThumbnailComponent | { type: number; [key: string]: any };
   id: number;
   attachments?: Map<string, AttachmentType>;
-  context?: RenderMessageContext;
+  context: RenderMessageContext;
   message?: Message;
 }) {
   switch (component.type) {
@@ -181,14 +188,13 @@ export async function Component({
     case ComponentType.RoleSelect:
     case ComponentType.MentionableSelect:
     case ComponentType.ChannelSelect:
-      return <DiscordSelectMenu key={id} component={component as any} />;
+      return <DiscordSelectMenu key={id} component={component as any} context={context} />;
 
     case ComponentType.Thumbnail: {
       const mediaUrl = resolveAttachmentReference((component as any).media.url, attachments).url;
-      const thumbUrl =
-        context && message
-          ? await resolveImageUrl(mediaUrl, context.callbacks.resolveImageSrc, message.toJSON() as APIMessage)
-          : mediaUrl;
+      const thumbUrl = message
+        ? await resolveImageUrl(mediaUrl, context.callbacks.resolveImageSrc, message.toJSON() as APIMessage)
+        : mediaUrl;
       if (thumbUrl === null) return undefined;
       return (
         <DiscordThumbnail

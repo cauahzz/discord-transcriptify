@@ -513,6 +513,170 @@ async function main() {
     true
   );
 
+  const autoSelects = await generateFromMessages(
+    [
+      message({
+        components: [
+          {
+            type: 1,
+            components: [
+              {
+                type: 5,
+                custom_id: 'users',
+                placeholder: 'Pick users',
+                default_values: [
+                  { id: '100000000000000042', type: 'user' },
+                  { id: '100000000000000043', type: 'user' },
+                ],
+              },
+            ],
+          },
+          {
+            type: 1,
+            components: [
+              { type: 8, custom_id: 'channels', default_values: [{ id: '100000000000000044', type: 'channel' }] },
+            ],
+          },
+          { type: 1, components: [{ type: 6, custom_id: 'roles' }] },
+        ],
+      }),
+    ],
+    channel,
+    {
+      returnType: ExportReturnType.String,
+      callbacks: {
+        resolveChannel: () => null,
+        resolveRole: () => null,
+        resolveUser: (id) =>
+          id === '100000000000000042'
+            ? ({
+                id,
+                username: 'charlie',
+                displayName: 'Charlie',
+                displayAvatarURL: () => 'https://cdn.discordapp.com/avatars/42/charlie.png',
+              } as never)
+            : null,
+      },
+    }
+  );
+  const userMenu = /<details class="discord-select-menu">[^]*?Pick users[^]*?<\/details>/.exec(autoSelects)?.[0] ?? '';
+  check(
+    'a user select lists its default values',
+    userMenu.split('class="discord-select-menu-option is-selected"').length - 1,
+    2
+  );
+  check('named and pictured like the client does', /charlie\.png"[^>]*>[^]*?Charlie/.test(userMenu), true);
+  check('falling back to the raw mention', userMenu.includes('&lt;@100000000000000043&gt;'), true);
+  const userField = /<summary[^]*?<\/summary>/.exec(userMenu)?.[0] ?? '';
+  check(
+    'a select that takes one value shows it in the field instead of the placeholder',
+    userField.includes('has-value') && userField.includes('Charlie') && !userField.includes('Pick users'),
+    true
+  );
+  check('with a clear button', (userField.match(/<svg/g) ?? []).length, 2);
+
+  const planMenu = await render([
+    message({
+      components: [
+        {
+          type: 1,
+          components: [
+            {
+              type: 3,
+              custom_id: 'plan',
+              placeholder: 'Pick a plan',
+              options: [
+                { label: 'Monthly', value: 'm' },
+                { label: 'Yearly', value: 'y', default: true },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  ]);
+  check(
+    'a string select shows its default option in the field',
+    /<div class="discord-select-menu-label has-value">Yearly<\/div>/.test(planMenu),
+    true
+  );
+  check(
+    'a channel select lists its default too',
+    /<details class="discord-select-menu">[^]*?&lt;#100000000000000044&gt;/.test(autoSelects),
+    true
+  );
+  check(
+    'a select with no defaults stays closed',
+    /<div class="discord-select-menu"><div class="discord-select-menu-control"><div class="discord-select-menu-label">Select Roles?/.test(
+      autoSelects
+    ),
+    true
+  );
+
+  const pictured = await generateFromMessages(
+    [
+      message({
+        components: [
+          {
+            type: 1,
+            components: [
+              {
+                type: 5,
+                custom_id: 'pair',
+                max_values: 2,
+                default_values: [
+                  { id: '100000000000000042', type: 'user' },
+                  { id: '100000000000000043', type: 'user' },
+                ],
+              },
+            ],
+          },
+          {
+            type: 1,
+            components: [{ type: 6, custom_id: 'role', default_values: [{ id: '100000000000000050', type: 'role' }] }],
+          },
+          {
+            type: 1,
+            components: [{ type: 6, custom_id: 'plain', default_values: [{ id: '100000000000000051', type: 'role' }] }],
+          },
+          {
+            type: 1,
+            components: [
+              { type: 8, custom_id: 'channel', default_values: [{ id: '100000000000000044', type: 'channel' }] },
+            ],
+          },
+        ],
+      }),
+    ],
+    channel,
+    {
+      returnType: ExportReturnType.String,
+      callbacks: {
+        resolveChannel: (id) => ({ id, name: 'general' }) as never,
+        resolveRole: (id) =>
+          (id === '100000000000000050'
+            ? { id, name: 'Mods', color: 0xe91e63, hexColor: '#e91e63' }
+            : { id, name: 'Plain', color: 0, hexColor: '#000000' }) as never,
+        resolveUser: (id) =>
+          ({
+            id,
+            username: `u${id.slice(-2)}`,
+            displayAvatarURL: () => `https://cdn.discordapp.com/avatars/${id}/a.png`,
+          }) as never,
+      },
+    }
+  );
+  const pair = /<summary[^]*?<\/summary>/.exec(pictured)?.[0] ?? '';
+  check(
+    'a select that takes several values shows them as chips',
+    (pair.match(/discord-select-menu-pill"/g) ?? []).length,
+    2
+  );
+  check('each with its avatar and name', /avatars\/100000000000000042\/a\.png[^]*?u42/.test(pair), true);
+  check('a role value carries its colour', /fill="#e91e63"[^]*?Mods/.test(pictured), true);
+  check('a role without one the client default', /fill="#99aab5"[^]*?Plain/.test(pictured), true);
+  check('a channel value is named', /M10\.99 3\.16[^]*?<\/svg><\/span>general/.test(pictured), true);
+
   console.log('\n== poll ==');
   const poll = await render([
     message({

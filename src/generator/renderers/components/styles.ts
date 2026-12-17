@@ -387,16 +387,90 @@ export const globalStyles = `
     color: var(--dt-text-interactive);
   }
 
-  .discord-select-menu-chevron {
-    display: inline-flex;
+  .discord-select-menu-label.has-value {
+    color: var(--dt-text-strong);
+  }
+
+  .discord-select-menu-value-emoji {
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    vertical-align: -5px;
+  }
+
+  /* a user, role or channel value reads like a typed one, after its 24px icon */
+  .discord-select-menu-label.has-value:has(.discord-select-menu-value-picture) {
+    display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 8px;
+    color: var(--dt-text);
+    font-weight: 400;
+  }
+
+  .discord-select-menu-value-picture {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .discord-select-menu-avatar {
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  .discord-select-menu-icons {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
     color: var(--dt-text);
   }
 
-  .discord-select-menu-chevron svg {
-    width: 18px;
-    height: 18px;
+  .discord-select-menu-control.has-pills {
+    height: auto;
+    min-height: 40px;
+    /* with the 18px chevron this leaves the client's 42px on the right, so the chips wrap at the same width */
+    padding: 0 24px 6px 6px;
+  }
+
+  .discord-select-menu-pills {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* the room the client keeps for its search box, which pushes it onto a line of its own as here */
+  .discord-select-menu-pills::after {
+    content: '';
+    width: 93px;
+    height: 36px;
+  }
+
+  .discord-select-menu-pill {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 30px;
+    margin: 4px 6px 0 0;
+    padding: 4px 8px;
+    border: 1px solid rgba(153, 153, 153, 0.04);
+    border-radius: 4px;
+    background: var(--dt-bg-low);
+    color: var(--dt-text-strong);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .discord-select-menu-pill > :first-child:not(.discord-select-menu-pill-label) {
+    margin-right: 8px;
+  }
+
+  .discord-select-menu-pill-remove {
+    margin-left: 8px;
+    color: var(--dt-text-interactive);
   }
 
   /* laid over what follows, as the client's list is, so opening a menu does not move the page */

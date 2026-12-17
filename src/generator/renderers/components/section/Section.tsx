@@ -10,7 +10,7 @@ interface DiscordSectionProps {
   accessory?: ButtonComponent | ThumbnailComponent;
   id: number;
   attachments?: Map<string, AttachmentType>;
-  context?: RenderMessageContext;
+  context: RenderMessageContext;
   message?: Message;
 }
 

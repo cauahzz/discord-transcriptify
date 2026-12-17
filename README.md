@@ -94,7 +94,9 @@ push.
 - **Components V2**: container (accent colour, spoiler), text display, section with a thumbnail or
   button accessory, media gallery, file and separator.
 - **Buttons and select menus**: all styles, link buttons, emoji and the disabled state. A select
-  menu opens on a click and lists its options, with their emoji and descriptions.
+  menu opens on a click and lists its options, with their emoji and descriptions. A user, role or
+  channel select shows the values it starts with as the client does, with avatars, role colours and
+  chips.
 - **Attachments**: images, videos and audio inline; several images as one grid; any other file as a
   card with its name, size and a download link.
 - **Voice messages**: waveform, duration and a play button.

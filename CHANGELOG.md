@@ -10,11 +10,16 @@ All notable changes to this project are listed here. The format follows
 
 - Premium buttons, with the brand colour, a shop icon and a "Shop" label, since the message carries
   only the SKU id. A button style the package does not know yet draws as a secondary button.
+- User, role, mentionable and channel select menus show the values they start with, in the closed
+  menu and in its list, drawn as the client draws them: an avatar, the role's shield in its colour
+  or a channel's #, then the name, and as chips when the menu takes more than one value.
 
 ### Fixed
 
 - Link buttons and embed links follow the same scheme check as message links: a target that is not
   `http`, `https`, `mailto` or `discord` is left out, and the button loses its "open link" icon.
+- A string select with a default option shows that option in the closed menu, as the client does,
+  instead of its placeholder.
 
 ### Removed
 
