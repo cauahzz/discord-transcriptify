@@ -2070,6 +2070,57 @@ async function main() {
   check('and so is the one leading a gallery of ten', await wideCells(10), 1);
   check('a gallery of four has no leading image', await wideCells(4), 0);
 
+  const sentToResolver: string[] = [];
+  const videoGallery = await render(
+    [
+      message({
+        flags: 1 << 15,
+        attachments: [
+          {
+            id: '72',
+            filename: 'clip.webm',
+            size: 4096,
+            url: 'https://cdn.discordapp.com/attachments/1/72/clip.webm',
+            proxy_url: 'https://media.discordapp.net/attachments/1/72/clip.webm',
+            content_type: 'video/webm',
+          },
+        ],
+        components: [
+          {
+            type: 12,
+            id: 1,
+            items: [
+              { media: { url: 'https://example.com/demo.mp4', content_type: 'video/mp4' }, description: 'Demo' },
+              { media: { url: 'attachment://clip.webm' } },
+              { media: { url: 'https://example.com/photo.png', content_type: 'image/png' } },
+            ],
+          },
+        ],
+      }),
+    ],
+    (attachment) => {
+      sentToResolver.push(attachment.url);
+      return INLINED;
+    }
+  );
+  check(
+    'a video in a gallery plays in place',
+    videoGallery.includes('<video src="https://example.com/demo.mp4" controls="" preload="metadata" aria-label="Demo"'),
+    true
+  );
+  check(
+    'and so does one that points at a video attachment',
+    videoGallery.includes('<video src="https://cdn.discordapp.com/attachments/1/72/clip.webm"'),
+    true
+  );
+  check(
+    'a video is letterboxed in its cell, not cropped',
+    /<video src="https:\/\/example.com\/demo.mp4"[^>]*object-fit:contain/.test(videoGallery),
+    true
+  );
+  check('only the image goes to resolveImageSrc', sentToResolver.join(), 'https://example.com/photo.png');
+  check('and is embedded', videoGallery.includes(`<img src="${INLINED}"`), true);
+
   console.log('\n== edited label ==');
   const editedAt = new Date(5000).toISOString();
   const editedText = await render([message({ content: 'with text', edited_timestamp: editedAt })]);

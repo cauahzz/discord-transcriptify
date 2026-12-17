@@ -16,9 +16,15 @@ interface MediaGalleryItemResolved {
   url: string | null;
   description: string | null;
   spoiler: boolean;
-  width: number;
-  height: number;
+  video: boolean;
 }
+
+const cellMediaStyle = {
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  display: 'block',
+} as const;
 
 interface DiscordMediaGalleryProps {
   component: MediaGalleryComponent;
@@ -39,16 +45,16 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
   const resolved: MediaGalleryItemResolved[] = await Promise.all(
     imagesToShow.map(async (media) => {
       const rawUrl = getMediaUrl(media);
-      const { url: resolvedUrl } = resolveAttachmentReference(rawUrl, attachments);
+      const { url: resolvedUrl, attachment } = resolveAttachmentReference(rawUrl, attachments);
       const rawMedia = media.media?.data;
-      const width = rawMedia?.width ?? 0;
-      const height = rawMedia?.height ?? 0;
+      const video = Boolean((rawMedia?.content_type ?? attachment?.contentType)?.startsWith('video/'));
 
+      // only images are embedded; a video keeps its URL, like a video attachment does
       const url =
-        resolveImageSrc && message
+        !video && resolveImageSrc && message
           ? await resolveImageUrl(resolvedUrl, resolveImageSrc, message, {
-              width,
-              height,
+              width: rawMedia?.width ?? 0,
+              height: rawMedia?.height ?? 0,
               filename: media.description || 'media.png',
             })
           : resolvedUrl;
@@ -57,8 +63,7 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
         url,
         description: media.description,
         spoiler: media.spoiler,
-        width,
-        height,
+        video,
       };
     })
   );
@@ -76,23 +81,22 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
       }}
     >
       {resolvedItems.map((item, idx) => {
-        const imageElement = (
-          <img
+        const mediaElement = item.video ? (
+          <video
             src={item.url!}
-            alt={item.description || 'Media content'}
-            loading="lazy"
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              display: 'block',
-            }}
+            controls
+            preload="metadata"
+            aria-label={item.description || 'Video'}
+            // the client letterboxes a video in its cell instead of cropping it
+            style={{ ...cellMediaStyle, objectFit: 'contain' }}
           />
+        ) : (
+          <img src={item.url!} alt={item.description || 'Media content'} loading="lazy" style={cellMediaStyle} />
         );
 
         return (
           <div key={idx} style={{ ...getImageStyle(idx, count), position: 'relative' }}>
-            {item.spoiler ? <DiscordSpoiler>{imageElement}</DiscordSpoiler> : imageElement}
+            {item.spoiler ? <DiscordSpoiler>{mediaElement}</DiscordSpoiler> : mediaElement}
             {hasMore && idx === resolvedItems.length - 1 && (
               <div
                 style={{

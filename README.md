@@ -92,7 +92,7 @@ push.
   headers, and consecutive messages from the same author grouped under one header.
 - **Embeds**: every field, including author, footer, thumbnail and image.
 - **Components V2**: container (accent colour, spoiler), text display, section with a thumbnail or
-  button accessory, media gallery, file and separator.
+  button accessory, media gallery (images and videos), file and separator.
 - **Buttons and select menus**: all styles, link buttons, emoji and the disabled state. A select
   menu opens on a click and lists its options, with their emoji and descriptions. A user, role or
   channel select shows the values it starts with as the client does, with avatars, role colours and

@@ -20,6 +20,8 @@ All notable changes to this project are listed here. The format follows
   `http`, `https`, `mailto` or `discord` is left out, and the button loses its "open link" icon.
 - A string select with a default option shows that option in the closed menu, as the client does,
   instead of its placeholder.
+- A video in a Components V2 media gallery plays in place instead of showing as a broken image, and
+  `saveImages` no longer drops it.
 
 ### Removed
 
