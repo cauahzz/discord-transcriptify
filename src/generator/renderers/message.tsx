@@ -180,6 +180,10 @@ export default async function DiscordMessage({
         >
           {message.thread.lastMessage ? (
             <DiscordThreadMessage profile={message.thread.lastMessage.author.id}>
+              {/* the client stands in for a message that is only files */}
+              {!message.thread.lastMessage.content && message.thread.lastMessage.attachments.size > 0 && (
+                <em>Click to see attachment</em>
+              )}
               <MessageContent
                 content={
                   message.thread.lastMessage.content.length > 128

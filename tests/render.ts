@@ -1779,6 +1779,24 @@ async function main() {
       .includes('started a thread: <strong>Billing &lt;b&gt;q&lt;/b&gt;</strong>. See all <strong>threads</strong>.'),
     true
   );
+  const filesOnly = messageWithThread(1);
+  const lastFile = messageIn(filesOnly.thread, {
+    content: '',
+    attachments: [imageFile(9)],
+    author: { id: '8', username: 'helper', discriminator: '0', global_name: 'Helper', avatar: null, bot: true },
+  });
+  filesOnly.thread.lastMessageId = lastFile.id;
+  const filesCard = await render([filesOnly.parent]);
+  check(
+    'a thread card whose last message is only files says to click for them',
+    /<discord-thread-message\b[^]*?<em>Click to see attachment<\/em>/.test(filesCard),
+    true
+  );
+  check(
+    'and calls an app an app there too',
+    /\.discord-thread-message > \.discord-application-tag:not\(\.discord-application-tag-op\)::after/.test(filesCard),
+    true
+  );
   const standalone = messageWithThread(2);
   // as Discord sends it: the system message has the id of the thread and carries the thread flag itself
   const standaloneMessage = () =>

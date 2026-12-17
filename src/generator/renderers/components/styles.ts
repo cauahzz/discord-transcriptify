@@ -1229,12 +1229,14 @@ export const globalStyles = `
 
   /* the library spells it "Bot"; the client calls these accounts apps */
   .discord-author-info > .discord-application-tag:not(.discord-application-tag-op),
-  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op) {
+  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op),
+  .discord-thread-message > .discord-application-tag:not(.discord-application-tag-op) {
     font-size: 0;
   }
 
   .discord-author-info > .discord-application-tag:not(.discord-application-tag-op)::after,
-  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op)::after {
+  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op)::after,
+  .discord-thread-message > .discord-application-tag:not(.discord-application-tag-op)::after {
     content: 'APP';
     font-size: 10px;
     font-weight: 400;

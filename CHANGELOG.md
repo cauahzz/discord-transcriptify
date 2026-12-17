@@ -32,6 +32,8 @@ All notable changes to this project are listed here. The format follows
   wide and an attachment gallery 550px, leading cells are never taller than 280px, the rest are
   square, a single image keeps its own shape, and a video is letterboxed instead of cropped.
 - A reply that pings the author it answers shows their name with an @, as the client does.
+- The card under a message with a thread tags an app as "APP", as the message header does, and when
+  the thread's last message is only files it says "Click to see attachment" instead of nothing.
 - System messages name their author by server nickname, like a message header does.
 - System messages follow the client's wording: the welcome line is one of the 13 the client uses,
   picked the same way, and boosts say how many times and which level the server reached.
