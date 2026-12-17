@@ -1,9 +1,18 @@
 import { DiscordReply } from '../discordComponents';
-import { type Message, MessageReferenceType, UserFlags } from 'discord.js';
+import { type GuildMember, type Message, MessageReferenceType, type User, UserFlags } from 'discord.js';
 import type { RenderMessageContext } from '..';
 import React from 'react';
-import { roleColor } from '../../utils/buildProfiles';
+import { displayName, roleColor } from '../../utils/buildProfiles';
 import MessageContent, { RenderType } from './content';
+
+function authorProps(member: GuildMember | null, user: User) {
+  return {
+    author: displayName(member, user),
+    avatar: user.avatarURL({ size: 32 }) ?? undefined,
+    roleColor: roleColor(member),
+    verified: user.flags?.has(UserFlags.VerifiedBot),
+  };
+}
 
 export default async function MessageReply({ message, context }: { message: Message; context: RenderMessageContext }) {
   if (!message.reference) return null;
@@ -11,40 +20,55 @@ export default async function MessageReply({ message, context }: { message: Mess
   if (message.reference.type === MessageReferenceType.Forward) return null;
   if (message.reference.guildId !== message.guild?.id) return null;
 
-  const referencedMessage = context.messages.find((m) => m.id === message.reference!.messageId);
+  const referencedId = message.reference.messageId;
+  const exported = context.messages.find((m) => m.id === referencedId);
+  // discord.js caches the message a reply points at, so one older than the export still shows; a partial one
+  // has no author to show
+  const cached = referencedId ? message.channel.messages.cache.get(referencedId) : undefined;
+  const referencedMessage = exported ?? (cached?.partial ? undefined : cached);
 
-  if (!referencedMessage) return <DiscordReply slot="reply">Message could not be loaded.</DiscordReply>;
+  if (!referencedMessage) {
+    const repliedUser = message.mentions.repliedUser;
+    const author = repliedUser
+      ? { ...authorProps(message.guild?.members.cache.get(repliedUser.id) ?? null, repliedUser), bot: repliedUser.bot }
+      : {};
+    return (
+      <DiscordReply slot="reply" {...author}>
+        <em>Message could not be loaded.</em>
+      </DiscordReply>
+    );
+  }
 
   const isCrossPost = referencedMessage.reference && referencedMessage.reference.guildId !== message.guild?.id;
   const isCommand = referencedMessage.interaction !== null;
   const isOp = message.channel?.isThread() && referencedMessage.author.id === message.channel.ownerId;
+  // only a message on the page can be jumped to
+  const goto = exported ? referencedMessage.id : undefined;
+  const placeholder = (what: string) => (
+    <em data-goto={goto}>{goto ? `Click to see ${what}.` : what.charAt(0).toUpperCase() + what.slice(1)}</em>
+  );
 
   return (
     <DiscordReply
       slot="reply"
+      {...authorProps(referencedMessage.member, referencedMessage.author)}
       edited={!isCommand && referencedMessage.editedAt !== null}
       attachment={referencedMessage.attachments.size > 0}
-      author={
-        referencedMessage.member?.nickname ?? referencedMessage.author.displayName ?? referencedMessage.author.username
-      }
-      avatar={referencedMessage.author.avatarURL({ size: 32 }) ?? undefined}
-      roleColor={roleColor(referencedMessage.member)}
       bot={!isCrossPost && referencedMessage.author.bot}
-      verified={referencedMessage.author.flags?.has(UserFlags.VerifiedBot)}
       op={isOp}
       server={isCrossPost ?? undefined}
       command={isCommand}
     >
       {referencedMessage.content ? (
-        <span data-goto={referencedMessage.id}>
+        <span data-goto={goto}>
           <MessageContent content={referencedMessage.content} context={{ ...context, type: RenderType.REPLY }} />
         </span>
       ) : isCommand ? (
-        <em data-goto={referencedMessage.id}>Click to see command.</em>
+        placeholder('command')
       ) : referencedMessage.stickers?.size > 0 && referencedMessage.attachments.size === 0 ? (
-        <em data-goto={referencedMessage.id}>Click to see sticker.</em>
+        placeholder('sticker')
       ) : (
-        <em data-goto={referencedMessage.id}>Click to see attachment.</em>
+        placeholder('attachment')
       )}
     </DiscordReply>
   );

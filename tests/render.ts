@@ -239,6 +239,48 @@ async function main() {
   ]);
   check('missing reply target still reported', reply.includes('Message could not be loaded'), true);
 
+  const olderMessage = {
+    id: '998',
+    channel_id: CHANNEL_ID,
+    author: { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null },
+    content: 'is it still on sale?',
+    timestamp: new Date(0).toISOString(),
+    edited_timestamp: null,
+    tts: false,
+    mention_everyone: false,
+    mentions: [],
+    mention_roles: [],
+    attachments: [],
+    embeds: [],
+    pinned: false,
+    type: 0,
+    flags: 0,
+  };
+  const replyTo = (target: Record<string, unknown>) =>
+    message({
+      content: 'yes',
+      type: 19,
+      message_reference: { type: 0, message_id: target.id, channel_id: CHANNEL_ID, guild_id: GUILD_ID },
+      referenced_message: target,
+    });
+  const replyMessage = replyTo(olderMessage);
+  const cachedReply = await render([replyMessage]);
+  check(
+    'a reply to a message older than the export previews it from the cache',
+    cachedReply.includes('author="Bob"') && cachedReply.includes('is it still on sale'),
+    true
+  );
+  check('without a jump to a message that is not on the page', cachedReply.includes('data-goto="998"'), false);
+
+  const evictedReply = replyTo({ ...olderMessage, id: '997' });
+  channel.messages.cache.delete('997');
+  const unloadedReply = await render([evictedReply]);
+  check(
+    'once evicted, it still names who was replied to',
+    unloadedReply.includes('author="Bob"') && unloadedReply.includes('Message could not be loaded.'),
+    true
+  );
+
   console.log('\n== thread created system message ==');
   const thread = await render([message({ type: 18, content: 'Billing question' })]);
   check('thread created rendered', thread.includes('started a thread'), true);
