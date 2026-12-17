@@ -1004,7 +1004,7 @@ async function main() {
   const dropSecond = (attachment: APIAttachment) => (attachment.id === '902' ? null : undefined);
   const dropped = await render([message({ attachments: images(3) })], dropSecond);
   check('a dropped image is left out of the gallery', imgCount(dropped), 2);
-  check('and the grid is laid out for two', dropped.includes('grid-template-rows:auto'), true);
+  check('and the grid is laid out for two', (dropped.match(/grid-column:span 3/g) ?? []).length === 2, true);
   const allDropped = await render([message({ attachments: images(3) })], () => null);
   check('a gallery whose images are all dropped renders nothing', allDropped.includes(galleryMarkup), false);
   check('and leaves no image behind', imgCount(allDropped), 0);
@@ -2020,7 +2020,7 @@ async function main() {
   );
   check('a dropped media gallery item is omitted', droppedMedia.includes('m2.png'), false);
   check('the others stay', droppedMedia.includes('m1.png') && droppedMedia.includes('m3.png'), true);
-  check('and the grid is laid out for two', droppedMedia.includes('grid-template-rows:auto'), true);
+  check('and the grid is laid out for two', (droppedMedia.match(/grid-column:span 3/g) ?? []).length === 2, true);
 
   console.log('\n== components v2 file and container ==');
   const v2File = await render([
@@ -2094,10 +2094,33 @@ async function main() {
         },
       ],
     });
-  const wideCells = async (count: number) => (await render([galleryOf(count)])).split('aspect-ratio:2 / 1').length - 1;
-  check('the image leading a gallery of seven is drawn wide', await wideCells(7), 1);
-  check('and so is the one leading a gallery of ten', await wideCells(10), 1);
-  check('a gallery of four has no leading image', await wideCells(4), 0);
+  // cell spans out of six columns, in order, as the client lays them out
+  const spans = async (count: number) =>
+    [...(await render([galleryOf(count)])).matchAll(/grid-column:span (\d)/g)].map((match) => match[1]).join();
+  check('a gallery of two is two half-width cells', await spans(2), '3,3');
+  check('five lead with a pair over a row of three', await spans(5), '3,3,2,2,2');
+  check('seven lead with one full-width cell', await spans(7), '6,2,2,2,2,2,2');
+  check('nine are three rows of three', await spans(9), '2,2,2,2,2,2,2,2,2');
+  check('ten lead with one full-width cell', await spans(10), '6,2,2,2,2,2,2,2,2,2');
+  const leadCells = async (count: number) => (await render([galleryOf(count)])).split('max-height:280px').length - 1;
+  const capped = await render([galleryOf(2)]);
+  check(
+    'a media gallery is at most 600px wide',
+    /> \.discord-media-gallery \{\s*max-width: min\(100%, 600px\)/.test(capped),
+    true
+  );
+  check(
+    'an attachment gallery at most 550px',
+    /> \.discord-attachment-gallery \{\s*max-width: min\(100%, 550px\)/.test(capped),
+    true
+  );
+  check('a leading cell is never taller than 280px', await leadCells(8), 2);
+  check('and the squares below it are not capped', await leadCells(9), 0);
+  check(
+    'three fill a block as tall as a single image may be',
+    (await render([galleryOf(3)])).includes('aspect-ratio:600 / 350'),
+    true
+  );
 
   const sentToResolver: string[] = [];
   const videoGallery = await render(

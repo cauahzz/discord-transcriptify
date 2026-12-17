@@ -201,6 +201,11 @@ export const globalStyles = `
     overflow: hidden;
   }
 
+  /* the client draws a Components V2 gallery up to 600px wide */
+  .discord-media-gallery {
+    max-width: 600px;
+  }
+
   .discord-v2-container .discord-media-gallery {
     max-width: none;
   }
@@ -222,6 +227,15 @@ export const globalStyles = `
   discord-messages discord-attachments.discord-attachments > * {
     min-width: 0;
     max-width: 100%;
+  }
+
+  /* the rule above is more specific than the galleries' own caps, so they are restated at its weight */
+  discord-messages discord-attachments.discord-attachments > .discord-media-gallery {
+    max-width: min(100%, 600px);
+  }
+
+  discord-messages discord-attachments.discord-attachments > .discord-attachment-gallery {
+    max-width: min(100%, 550px);
   }
 
   discord-action-row.discord-action-row {

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { APIMessage, Attachment as AttachmentType, MediaGalleryComponent } from 'discord.js';
 import { DiscordSpoiler } from '../../discordComponents';
-import { getGalleryLayout, getImageStyle } from './utils';
+import { getGalleryLayout, getGalleryMediaStyle, getImageStyle } from './utils';
 import type { ResolveImageCallback } from '../../../downloader/images';
 import { resolveAttachmentReference } from '../../../utils/attachmentReference';
 import { resolveImageUrl } from '../../../utils/resolveImage';
@@ -18,13 +18,6 @@ interface MediaGalleryItemResolved {
   spoiler: boolean;
   video: boolean;
 }
-
-const cellMediaStyle = {
-  width: '100%',
-  height: '100%',
-  objectFit: 'cover',
-  display: 'block',
-} as const;
 
 interface DiscordMediaGalleryProps {
   component: MediaGalleryComponent;
@@ -77,7 +70,7 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
     <div
       className="discord-media-gallery"
       style={{
-        ...getGalleryLayout(count),
+        ...getGalleryLayout(count, 600),
       }}
     >
       {resolvedItems.map((item, idx) => {
@@ -87,11 +80,15 @@ async function DiscordMediaGallery({ component, attachments, resolveImageSrc, me
             controls
             preload="metadata"
             aria-label={item.description || 'Video'}
-            // the client letterboxes a video in its cell instead of cropping it
-            style={{ ...cellMediaStyle, objectFit: 'contain' }}
+            style={getGalleryMediaStyle(count, true)}
           />
         ) : (
-          <img src={item.url!} alt={item.description || 'Media content'} loading="lazy" style={cellMediaStyle} />
+          <img
+            src={item.url!}
+            alt={item.description || 'Media content'}
+            loading="lazy"
+            style={getGalleryMediaStyle(count)}
+          />
         );
 
         return (

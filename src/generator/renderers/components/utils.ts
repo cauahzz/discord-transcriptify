@@ -1,4 +1,5 @@
 import { ComponentType } from 'discord.js';
+import type { CSSProperties } from 'react';
 import { baseImageStyle, containerStyle } from './styles';
 
 const SELECT_LABEL_MAP = {
@@ -13,158 +14,68 @@ export function getSelectTypeLabel(type: ComponentType): string {
   return SELECT_LABEL_MAP[type as keyof typeof SELECT_LABEL_MAP] ?? 'Select Option';
 }
 
-export function getGalleryLayout(count: number) {
+/*
+ * The client's mosaic, as measured in the client. One item keeps its own shape, up to 350px tall.
+ * Three and four items fill a block 350px tall. Any other count leads with the items left over
+ * from rows of three, as one full-width or two half-width cells, and draws the rest as squares
+ * three to a row. Leading cells are square but never taller than 280px, which is why a pair is
+ * 298x280 in a 600px gallery and square in a 550px one.
+ */
+const BLOCK_HEIGHT = 350;
+const LEAD_MAX_HEIGHT = '280px';
+
+function leadingCells(count: number) {
+  return count === 2 ? 2 : count % 3;
+}
+
+/** `maxWidth` is the gallery's cap, which sets the shape of the 350px block. */
+export function getGalleryLayout(count: number, maxWidth: number): CSSProperties {
   switch (count) {
     case 1:
-      return {
-        ...containerStyle,
-        gridTemplateColumns: '1fr',
-        gridTemplateRows: 'auto',
-      };
-    case 2:
-      return {
-        ...containerStyle,
-        gridTemplateColumns: '1fr 1fr',
-        gridTemplateRows: 'auto',
-      };
+      return { display: 'block', width: 'fit-content' };
     case 3:
       return {
         ...containerStyle,
         gridTemplateColumns: '2fr 1fr',
         gridTemplateRows: '1fr 1fr',
-        // the client's mosaic: a 2:1 split whose cells are a little wider than tall
-        aspectRatio: '1.71',
+        aspectRatio: `${maxWidth} / ${BLOCK_HEIGHT}`,
       };
     case 4:
       return {
         ...containerStyle,
         gridTemplateColumns: '1fr 1fr',
         gridTemplateRows: '1fr 1fr',
-      };
-    case 5:
-      return {
-        ...containerStyle,
-        gridTemplateColumns: '1fr 1fr 1fr',
-        gridTemplateRows: 'auto auto',
+        aspectRatio: `${maxWidth} / ${BLOCK_HEIGHT}`,
       };
     default:
-      if (count >= 7) {
-        return {
-          ...containerStyle,
-          gridTemplateColumns: '1fr 1fr 1fr',
-          gridTemplateRows: 'auto auto auto auto',
-        };
-      } else {
-        return {
-          ...containerStyle,
-          gridTemplateColumns: '1fr 1fr 1fr',
-          gridTemplateRows: 'auto',
-        };
-      }
+      // six columns, so a row holds one, two or three cells
+      return { ...containerStyle, gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' };
   }
 }
 
-// the client draws the image that leads a 7 or 10 item gallery twice as wide as tall, not at its own shape
-const LEAD_IMAGE_RATIO = '2 / 1';
+export function getImageStyle(idx: number, count: number): CSSProperties {
+  if (count === 1 || count === 4) return baseImageStyle;
+  if (count === 3) return idx === 0 ? { ...baseImageStyle, gridRow: '1 / span 2' } : baseImageStyle;
 
-export function getImageStyle(idx: number, count: number) {
-  switch (count) {
-    case 3:
-      if (idx === 0) {
-        return {
-          ...baseImageStyle,
-          gridRow: '1 / span 2',
-          gridColumn: '1',
-        };
-      }
-      break;
-
-    case 5:
-      if (idx < 2) {
-        return {
-          ...baseImageStyle,
-          gridRow: '1',
-          gridColumn: idx === 0 ? '1 / span 2' : '3',
-        };
-      } else {
-        return {
-          ...baseImageStyle,
-          gridRow: '2',
-          gridColumn: `${idx - 2 + 1}`,
-        };
-      }
-
-    case 7:
-      if (idx === 0) {
-        return {
-          ...baseImageStyle,
-          gridRow: '1',
-          gridColumn: '1 / span 3',
-          aspectRatio: LEAD_IMAGE_RATIO,
-        };
-      } else if (idx <= 3) {
-        return {
-          ...baseImageStyle,
-          gridRow: '2',
-          gridColumn: `${idx - 0}`,
-        };
-      } else {
-        return {
-          ...baseImageStyle,
-          gridRow: '3',
-          gridColumn: `${idx - 3}`,
-        };
-      }
-
-    case 8:
-      if (idx < 2) {
-        return {
-          ...baseImageStyle,
-          gridRow: '1',
-          gridColumn: idx === 0 ? '1 / span 2' : '3',
-        };
-      } else if (idx < 5) {
-        return {
-          ...baseImageStyle,
-          gridRow: '2',
-          gridColumn: `${idx - 2 + 1}`,
-        };
-      } else {
-        return {
-          ...baseImageStyle,
-          gridRow: '3',
-          gridColumn: `${idx - 5 + 1}`,
-        };
-      }
-
-    case 10:
-      if (idx === 0) {
-        return {
-          ...baseImageStyle,
-          gridRow: '1',
-          gridColumn: '1 / span 3',
-          aspectRatio: LEAD_IMAGE_RATIO,
-        };
-      } else if (idx <= 3) {
-        return {
-          ...baseImageStyle,
-          gridRow: '2',
-          gridColumn: `${idx - 0}`,
-        };
-      } else if (idx <= 6) {
-        return {
-          ...baseImageStyle,
-          gridRow: '3',
-          gridColumn: `${idx - 3}`,
-        };
-      } else {
-        return {
-          ...baseImageStyle,
-          gridRow: '4',
-          gridColumn: `${idx - 6}`,
-        };
-      }
+  const lead = leadingCells(count);
+  if (idx < lead) {
+    // a set width keeps the cell full width when the height cap applies, instead of shrinking it square
+    return {
+      ...baseImageStyle,
+      gridColumn: `span ${6 / lead}`,
+      width: '100%',
+      aspectRatio: '1',
+      maxHeight: LEAD_MAX_HEIGHT,
+    };
   }
+  return { ...baseImageStyle, gridColumn: 'span 2', aspectRatio: '1' };
+}
 
-  return baseImageStyle;
+/** The style of the image or video inside a cell. */
+export function getGalleryMediaStyle(count: number, video = false): CSSProperties {
+  if (count === 1) {
+    return { display: 'block', width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: `${BLOCK_HEIGHT}px` };
+  }
+  // the client crops an image to its cell but letterboxes a video
+  return { display: 'block', width: '100%', height: '100%', objectFit: video ? 'contain' : 'cover' };
 }

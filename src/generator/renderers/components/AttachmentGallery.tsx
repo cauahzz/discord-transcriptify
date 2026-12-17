@@ -2,17 +2,12 @@ import React from 'react';
 import { DiscordSpoiler } from '../../discordComponents';
 import type { APIAttachment, APIMessage, Attachment as AttachmentType, Message } from 'discord.js';
 import type { RenderMessageContext } from '../..';
-import { getGalleryLayout, getImageStyle } from './utils';
+import { getGalleryLayout, getGalleryMediaStyle, getImageStyle } from './utils';
 
 const MAX_VISIBLE = 10;
 
-const image = (src: string, attachment: AttachmentType) => (
-  <img
-    src={src}
-    alt={attachment.name ?? 'Image attachment'}
-    loading="lazy"
-    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-  />
+const image = (src: string, attachment: AttachmentType, count: number) => (
+  <img src={src} alt={attachment.name ?? 'Image attachment'} loading="lazy" style={getGalleryMediaStyle(count)} />
 );
 
 /**
@@ -55,13 +50,17 @@ export async function AttachmentGallery({
       className="discord-attachment-gallery"
       slot={inline ? undefined : 'attachments'}
       style={{
-        ...getGalleryLayout(count),
+        ...getGalleryLayout(count, 550),
       }}
     >
       {shown.map(({ attachment, src }, idx) => {
         return (
           <div key={attachment.id} style={{ ...getImageStyle(idx, count), position: 'relative' }}>
-            {attachment.spoiler ? <DiscordSpoiler>{image(src, attachment)}</DiscordSpoiler> : image(src, attachment)}
+            {attachment.spoiler ? (
+              <DiscordSpoiler>{image(src, attachment, count)}</DiscordSpoiler>
+            ) : (
+              image(src, attachment, count)
+            )}
             {overflow > 0 && idx === count - 1 && (
               <div
                 style={{
