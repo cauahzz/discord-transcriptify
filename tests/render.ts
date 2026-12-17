@@ -2464,6 +2464,27 @@ async function main() {
   check('opens the thread around it', threadDetails.open, true);
   check('and closes the panel', pinsPanel.classList.contains('is-open'), false);
 
+  const pinLinePage = await renderWith(
+    [
+      message({ id: '100000000000000060', content: 'kept', pinned: true }),
+      message({ type: 6, message_reference: { type: 0, message_id: '100000000000000060', channel_id: CHANNEL_ID } }),
+    ],
+    {}
+  );
+  check(
+    'a pin line offers to see all pinned messages',
+    pinLinePage.replace(/<!-- -->/g, '').includes('to this channel. See all <i data-open-pins="">pinned messages</i>.'),
+    true
+  );
+  const pinLineDom = dom(pinLinePage);
+  pinLineDom.run(source(uiPinnedMessagesFeature));
+  pinLineDom.fire(pinLineDom.one('[data-open-pins]'), 'click', clickInit);
+  check(
+    'which opens the pins panel',
+    pinLineDom.one('.discord-transcript-pins-panel').classList.contains('is-open'),
+    true
+  );
+
   pinsDom.fire(pinsButton, 'click', clickInit);
   pinsDom.run(source(uiMemberListFeature));
   const secondMembers = pinsDom.one('.discord-transcript-members-panel');

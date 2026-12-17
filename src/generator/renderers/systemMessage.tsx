@@ -110,7 +110,8 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
 
   [MessageType.ChannelPinnedMessage]: authorDid('pin', (message) => (
     <>
-      pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel.
+      pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel. See all{' '}
+      <i data-open-pins="">pinned messages</i>.
       {message.reactions.cache.size > 0 && (
         <DiscordReactions slot="reactions">
           {message.reactions.cache.map((reaction, id) => (

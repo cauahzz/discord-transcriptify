@@ -561,6 +561,19 @@ export const enablePinnedMessages = `
     const dropdown = t.dropdown('pins', (panel) => renderPanel(panel, pinned));
     if (!dropdown) return;
 
+    // a pin line's "See all pinned messages" opens this panel, as it does in the client
+    document.querySelectorAll('[data-open-pins]').forEach((link) => {
+      link.setAttribute('role', 'button');
+      link.style.cursor = 'pointer';
+      link.addEventListener('click', (event) => {
+        // left to bubble, the click would reach the listener that closes every panel
+        event.stopPropagation();
+        if (!dropdown.panel.classList.contains('is-open')) {
+          document.querySelector('[data-transcript-action="pins"]').click();
+        }
+      });
+    });
+
     dropdown.panel.addEventListener('click', (event) => {
       const row = event.target.closest('.discord-transcript-pins-row[data-pin-index]');
       if (!row) return;

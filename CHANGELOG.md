@@ -18,6 +18,7 @@ All notable changes to this project are listed here. The format follows
   the server member they are.
 - System messages for calls (with their length, and missed calls), channel renames and icon changes,
   followed channels, AutoMod alerts, server subscriptions, Stage events and security incidents.
+- A pin line ends with "See all pinned messages", which opens the pinned messages panel.
 
 ### Fixed
 
