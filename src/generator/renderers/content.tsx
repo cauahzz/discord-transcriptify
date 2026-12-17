@@ -150,8 +150,14 @@ export async function MessageSingleASTNode({ node, context }: { node: SingleASTN
     case 'user': {
       const id = node.id as string;
       const user = await context.callbacks.resolveUser(id);
+      // in a server the client shows the member's nickname
+      const member = 'guild' in context.channel ? context.channel.guild.members.cache.get(id) : undefined;
 
-      return <DiscordMention type="user">{user ? (user.displayName ?? user.username) : `<@${id}>`}</DiscordMention>;
+      return (
+        <DiscordMention type="user">
+          {member?.nickname ?? (user ? (user.displayName ?? user.username) : `<@${id}>`)}
+        </DiscordMention>
+      );
     }
 
     case 'here':

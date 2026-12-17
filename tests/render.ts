@@ -3121,6 +3121,14 @@ async function main() {
     true
   );
 
+  memberOf('100000000000000063', [], { nick: 'Server Nick' });
+  const nicknameMention = await render([message({ content: 'hi <@100000000000000063>' })]);
+  check(
+    'a mention of a server member shows their nickname',
+    /discord-mention[^>]*>Server Nick</.test(nicknameMention),
+    true
+  );
+
   const membershipThread = (client.channels as any)._add(
     {
       id: '900',

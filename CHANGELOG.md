@@ -30,6 +30,7 @@ All notable changes to this project are listed here. The format follows
 - System messages name their author by server nickname, like a message header does.
 - System messages follow the client's wording: the welcome line is one of the 13 the client uses,
   picked the same way, and boosts say how many times and which level the server reached.
+- A user mention shows the member's server nickname, as the client does.
 - A reply to a message older than the export shows that message from the discord.js cache instead
   of "Message could not be loaded."; when it is not cached, the reply still names who was replied to.
 - Adding someone to a thread or a group DM reads "X added Y to the thread" (or "group") instead of
