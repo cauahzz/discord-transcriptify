@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The checkbox and radio group renderers. Discord only accepts these components in modals, so a
+  message never carries them.
+
 ## [1.1.3] - 2026-11-23
 
 ### Changed

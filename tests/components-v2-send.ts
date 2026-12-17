@@ -209,75 +209,7 @@ async function runAllTests(channel: TextChannel) {
     ],
   });
 
-  // --- Test 7: Checkbox component ---
-  await channel.send({
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      {
-        type: ComponentType.Container,
-        components: [
-          {
-            type: ComponentType.TextDisplay,
-            content: '**Checkbox Components:**',
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.Checkbox,
-                label: 'I agree to the terms',
-                value: true,
-              },
-            ],
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.Checkbox,
-                label: 'Subscribe to newsletter',
-                value: false,
-              },
-            ],
-          },
-        ],
-      },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ] as any,
-  });
-
-  // --- Test 8: RadioGroup component ---
-  await channel.send({
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      {
-        type: ComponentType.Container,
-        components: [
-          {
-            type: ComponentType.TextDisplay,
-            content: '**Radio Group Component:**',
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.RadioGroup,
-                options: [
-                  { label: 'Option A', value: 'a', description: 'The first option' },
-                  { label: 'Option B', value: 'b', description: 'The second option' },
-                  { label: 'Option C', value: 'c', description: 'The third option' },
-                ],
-                default_values: ['b'],
-              },
-            ],
-          },
-        ],
-      },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ] as any,
-  });
-
-  // --- Test 9: Nested containers ---
+  // --- Test 7: Nested containers ---
   await channel.send({
     flags: MessageFlags.IsComponentsV2,
     components: [

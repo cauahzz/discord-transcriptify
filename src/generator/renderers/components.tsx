@@ -18,8 +18,6 @@ import DiscordMediaGallery from './components/Media Gallery';
 import DiscordSeparator from './components/Spacing';
 import DiscordButton from './components/Button';
 import DiscordThumbnail from './components/Thumbnail';
-import DiscordCheckbox from './components/Checkbox';
-import DiscordRadioGroup from './components/RadioGroup';
 import MessageContent from './content';
 import { RenderType } from './content';
 import { resolveImageUrl } from '../../utils/resolveImage';
@@ -216,22 +214,6 @@ export async function Component({
         />
       );
     }
-
-    case ComponentType.Checkbox:
-      return <DiscordCheckbox key={id} label={(component as any).label} checked={(component as any).value} />;
-
-    case ComponentType.RadioGroup:
-      return (
-        <DiscordRadioGroup
-          key={id}
-          options={(component as any).options.map((opt: any) => ({
-            label: opt.label,
-            value: opt.value,
-            description: opt.description ?? undefined,
-          }))}
-          defaultValues={(component as any).defaultValues}
-        />
-      );
 
     default:
       return undefined;
