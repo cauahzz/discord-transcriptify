@@ -13,6 +13,8 @@ All notable changes to this project are listed here. The format follows
 - User, role, mentionable and channel select menus show the values they start with, in the closed
   menu and in its list, drawn as the client draws them: an avatar, the role's shield in its colour
   or a channel's #, then the name, and as chips when the menu takes more than one value.
+- System messages for calls (with their length, and missed calls), channel renames and icon changes,
+  followed channels, AutoMod alerts, server subscriptions, Stage events and security incidents.
 
 ### Fixed
 
@@ -23,6 +25,8 @@ All notable changes to this project are listed here. The format follows
 - A video in a Components V2 media gallery plays in place instead of showing as a broken image, and
   `saveImages` no longer drops it.
 - System messages name their author by server nickname, like a message header does.
+- System messages follow the client's wording: the welcome line is one of the 13 the client uses,
+  picked the same way, and boosts say how many times and which level the server reached.
 - Adding someone to a thread or a group DM reads "X added Y to the thread" (or "group") instead of
   a server welcome, and removing or leaving is shown too.
 

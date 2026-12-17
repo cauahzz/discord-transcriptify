@@ -17,81 +17,132 @@ interface SystemLine {
 
 type SystemLineRenderer = (message: Message, context: RenderMessageContext) => SystemLine | null;
 
+// most lines are the author followed by what they did
+function authorDid(
+  icon: SystemIcon,
+  action: (message: Message, context: RenderMessageContext) => React.ReactNode
+): SystemLineRenderer {
+  return (message, context) => ({
+    icon,
+    body: (
+      <>
+        <Author message={message} /> {action(message, context)}
+      </>
+    ),
+  });
+}
+
+// the four boost types differ only in the level the server reached, if any
+function boosted(level?: number): SystemLineRenderer {
+  return authorDid('boost', (message) => (
+    <>
+      just boosted the server
+      {message.content && (
+        <>
+          {' '}
+          <strong>{message.content}</strong> times
+        </>
+      )}
+      !
+      {level && (
+        <>
+          {' '}
+          {guildName(message)} has achieved <strong>Level {level}!</strong>
+        </>
+      )}
+    </>
+  ));
+}
+
 // a system message whose type has no entry is left out of the transcript
 const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
-  [MessageType.RecipientAdd]: (message) => {
-    const added = message.mentions.users.first();
-    return {
-      icon: 'join',
-      body: (
-        <>
-          <Author message={message} /> added {added ? <Mentioned message={message} user={added} /> : 'someone'} to the{' '}
-          {membershipPlace(message)}.
-        </>
-      ),
-    };
-  },
-  [MessageType.RecipientRemove]: (message) => {
-    const removed = message.mentions.users.first();
-    if (!removed || removed.id === message.author.id) {
-      return {
-        icon: 'leave',
-        body: (
-          <>
-            <Author message={message} /> left the {membershipPlace(message)}.
-          </>
-        ),
-      };
-    }
-    return {
-      icon: 'leave',
-      body: (
-        <>
-          <Author message={message} /> removed <Mentioned message={message} user={removed} /> from the{' '}
-          {membershipPlace(message)}.
-        </>
-      ),
-    };
-  },
-
   [MessageType.UserJoin]: (message) => ({ icon: 'join', body: <JoinMessage message={message} /> }),
 
-  [MessageType.ChannelPinnedMessage]: (message) => ({
-    icon: 'pin',
-    body: (
+  [MessageType.RecipientAdd]: authorDid('join', (message) => {
+    const added = message.mentions.users.first();
+    return (
       <>
-        <Author message={message} /> pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel.
-        {message.reactions.cache.size > 0 && (
-          <DiscordReactions slot="reactions">
-            {message.reactions.cache.map((reaction, id) => (
-              <DiscordReaction
-                key={`${message.id}r${id}`}
-                name={reaction.emoji.name!}
-                emoji={parseDiscordEmoji(reaction.emoji)}
-                count={reaction.count}
-              />
-            ))}
-          </DiscordReactions>
-        )}
+        added {added ? <Mentioned message={message} user={added} /> : 'someone'} to the {membershipPlace(message)}.
       </>
-    ),
+    );
   }),
 
-  [MessageType.GuildBoost]: boostLine,
-  [MessageType.GuildBoostTier1]: boostLine,
-  [MessageType.GuildBoostTier2]: boostLine,
-  [MessageType.GuildBoostTier3]: boostLine,
-
-  [MessageType.ThreadCreated]: (message, context) => ({
-    icon: 'thread',
-    body: (
+  [MessageType.RecipientRemove]: authorDid('leave', (message) => {
+    const removed = message.mentions.users.first();
+    if (!removed || removed.id === message.author.id) return `left the ${membershipPlace(message)}.`;
+    return (
       <>
-        <Author message={message} /> started a thread: <strong>{message.content}</strong>. See all{' '}
-        <strong>threads</strong>.
-        <ThreadPreviewBox message={message} context={context} />
+        removed <Mentioned message={message} user={removed} /> from the {membershipPlace(message)}.
       </>
-    ),
+    );
   }),
+
+  [MessageType.Call]: (message) => {
+    const call = message.call;
+    // a call nobody else picked up is one the other side missed
+    const missed = call?.endedTimestamp != null && call.participants.length <= 1;
+    const lasted =
+      call?.endedTimestamp != null
+        ? ` that lasted ${humanizeDuration(call.endedTimestamp - message.createdTimestamp)}`
+        : '';
+    return {
+      icon: missed ? 'missed-call' : 'call',
+      body: (
+        <>
+          <Author message={message} /> started a call{lasted}.
+        </>
+      ),
+    };
+  },
+
+  [MessageType.ChannelNameChange]: authorDid('edit', (message) => {
+    // a group DM whose name was cleared sends the change with no content
+    if (!message.content) return 'removed the custom group name.';
+    const forumPost = message.channel.isThread() && message.channel.parent?.isThreadOnly();
+    return (
+      <>
+        changed the {forumPost ? 'post title' : 'channel name'}: <strong>{message.content}</strong>.
+      </>
+    );
+  }),
+
+  [MessageType.ChannelIconChange]: authorDid('edit', () => 'changed the channel icon.'),
+
+  [MessageType.ChannelPinnedMessage]: authorDid('pin', (message) => (
+    <>
+      pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel.
+      {message.reactions.cache.size > 0 && (
+        <DiscordReactions slot="reactions">
+          {message.reactions.cache.map((reaction, id) => (
+            <DiscordReaction
+              key={`${message.id}r${id}`}
+              name={reaction.emoji.name!}
+              emoji={parseDiscordEmoji(reaction.emoji)}
+              count={reaction.count}
+            />
+          ))}
+        </DiscordReactions>
+      )}
+    </>
+  )),
+
+  [MessageType.GuildBoost]: boosted(),
+  [MessageType.GuildBoostTier1]: boosted(1),
+  [MessageType.GuildBoostTier2]: boosted(2),
+  [MessageType.GuildBoostTier3]: boosted(3),
+
+  [MessageType.ChannelFollowAdd]: authorDid('join', (message) => (
+    <>
+      has added <strong>{message.content}</strong> to this channel. Its most important updates will show up here.
+    </>
+  )),
+
+  [MessageType.ThreadCreated]: authorDid('thread', (message, context) => (
+    <>
+      started a thread: <strong>{message.content}</strong>. See all <strong>threads</strong>.
+      <ThreadPreviewBox message={message} context={context} />
+    </>
+  )),
 
   [MessageType.ThreadStarterMessage]: (message) => ({
     icon: 'thread',
@@ -104,8 +155,89 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
     ),
   }),
 
+  [MessageType.AutoModerationAction]: (message) => {
+    const fields = embedFields(message);
+    const rule = fields.get('rule_name');
+    const channelId = fields.get('channel_id');
+    // named in plain text: a mention pill does not fit the line
+    const channel = channelId ? message.client.channels.cache.get(channelId) : undefined;
+    const channelName = channel && 'name' in channel ? channel.name : undefined;
+    return {
+      icon: 'alert',
+      body: (
+        <>
+          AutoMod flagged a message from <Author message={message} />
+          {channelName && (
+            <>
+              {' in '}
+              <strong>#{channelName}</strong>
+            </>
+          )}
+          {rule && (
+            <>
+              {' for the rule '}
+              <strong>{rule}</strong>
+            </>
+          )}
+          .
+        </>
+      ),
+    };
+  },
+
+  [MessageType.RoleSubscriptionPurchase]: authorDid('boost', (message) => {
+    const subscription = message.roleSubscriptionData;
+    if (!subscription) return 'joined a server subscription!';
+    const months = subscription.totalMonthsSubscribed;
+    return (
+      <>
+        {subscription.isRenewal ? 'renewed' : 'joined'} <strong>{subscription.tierName}</strong> and has been a
+        subscriber of {guildName(message)} for {months} {months === 1 ? 'month' : 'months'}!
+      </>
+    );
+  }),
+
+  [MessageType.StageStart]: authorDid('call', (message) => (
+    <>
+      started <strong>{message.content}</strong>
+    </>
+  )),
+  [MessageType.StageEnd]: authorDid('call', (message) => (
+    <>
+      ended <strong>{message.content}</strong>
+    </>
+  )),
+  [MessageType.StageSpeaker]: authorDid('call', () => 'is now a speaker.'),
+  [MessageType.StageTopic]: authorDid('edit', (message) => (
+    <>
+      changed the Stage topic: <strong>{message.content}</strong>
+    </>
+  )),
+
+  [MessageType.GuildIncidentAlertModeEnabled]: authorDid('alert', (message, context) => {
+    // the content is when the actions expire, drawn like a timestamp in a message
+    const until = Date.parse(message.content);
+    if (Number.isNaN(until)) return 'enabled security actions.';
+    return (
+      <>
+        enabled security actions until{' '}
+        <MessageContent
+          content={`<t:${Math.floor(until / 1000)}:f>`}
+          context={{ ...context, type: RenderType.NORMAL }}
+        />
+        .
+      </>
+    );
+  }),
+  [MessageType.GuildIncidentAlertModeDisabled]: authorDid('alert', () => 'disabled security actions.'),
+  [MessageType.GuildIncidentReportRaid]: authorDid('alert', (message) => `reported a raid in ${guildName(message)}.`),
+  [MessageType.GuildIncidentReportFalseAlarm]: authorDid(
+    'alert',
+    (message) => `reported a false alarm in ${guildName(message)}.`
+  ),
+
   [MessageType.PollResult]: (message) => {
-    const fields = new Map((message.embeds[0]?.fields ?? []).map((field) => [field.name, field.value] as const));
+    const fields = embedFields(message);
     const question = fields.get('poll_question_text');
     const winner = fields.get('victor_answer_text');
     const winnerVotes = fields.get('victor_answer_votes');
@@ -134,15 +266,24 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
   },
 };
 
-function boostLine(message: Message): SystemLine {
-  return {
-    icon: 'boost',
-    body: (
-      <>
-        <Author message={message} /> boosted the server!
-      </>
-    ),
-  };
+function guildName(message: Message) {
+  return message.guild?.name ?? 'the server';
+}
+
+// some system messages carry their data as the fields of an embed the client never shows
+function embedFields(message: Message) {
+  return new Map((message.embeds[0]?.fields ?? []).map((field) => [field.name, field.value] as const));
+}
+
+// worded like the client's own call log
+function humanizeDuration(milliseconds: number) {
+  const minutes = Math.round(milliseconds / 60_000);
+  const hours = Math.round(milliseconds / 3_600_000);
+  if (milliseconds < 45_000) return 'a few seconds';
+  if (milliseconds < 90_000) return 'a minute';
+  if (minutes < 45) return `${minutes} minutes`;
+  if (minutes < 90) return 'an hour';
+  return `${hours} hours`;
 }
 
 export default async function SystemMessage({ message, context }: { message: Message; context: RenderMessageContext }) {
@@ -241,48 +382,25 @@ function Highlight({ children, color }: { children: React.ReactNode; color?: str
   return <i style={color ? { color } : undefined}>{children}</i>;
 }
 
+// the client's current welcome lines, in its order: it picks one by the message timestamp
 const allJoinMessages = [
-  '{user} just joined the server - glhf!',
-  '{user} just joined. Everyone, look busy!',
-  '{user} just joined. Can I get a heal?',
-  '{user} joined your party.',
-  '{user} joined. You must construct additional pylons.',
-  'Ermagherd. {user} is here.',
-  'Welcome, {user}. Stay awhile and listen.',
-  'Welcome, {user}. We were expecting you ( ͡° ͜ʖ ͡°)',
+  '{user} joined the party.',
+  '{user} is here.',
   'Welcome, {user}. We hope you brought pizza.',
-  'Welcome {user}. Leave your weapons by the door.',
   'A wild {user} appeared.',
-  'Swoooosh. {user} just landed.',
-  'Brace yourselves {user} just joined the server.',
-  '{user} just joined. Hide your bananas.',
-  '{user} just arrived. Seems OP - please nerf.',
+  '{user} just landed.',
   '{user} just slid into the server.',
-  'A {user} has spawned in the server.',
-  'Big {user} showed up!',
-  "Where's {user}? In the server!",
-  '{user} hopped into the server. Kangaroo!!',
-  '{user} just showed up. Hold my beer.',
-  'Challenger approaching - {user} has appeared!',
-  "It's a bird! It's a plane! Nevermind, it's just {user}.",
-  "It's {user}! Praise the sun! \\\\[T]/",
-  'Never gonna give {user} up. Never gonna let {user} down.',
-  'Ha! {user} has joined! You activated my trap card!',
-  'Cheers, love! {user} is here!',
-  'Hey! Listen! {user} has joined!',
-  "We've been expecting you {user}",
-  "It's dangerous to go alone, take {user}!",
-  "{user} has joined the server! It's super effective!",
-  'Cheers, love! {user} is here!',
-  '{user} is here, as the prophecy foretold.',
-  "{user} has arrived. Party's over.",
-  'Ready player {user}',
-  '{user} is here to kick butt and chew bubblegum. And {user} is all out of gum.',
-  "Hello. Is it {user} you're looking for?",
+  '{user} just showed up!',
+  'Welcome {user}. Say hi!',
+  '{user} hopped into the server.',
+  'Everyone welcome {user}!',
+  "Glad you're here, {user}.",
+  'Good to see you, {user}.',
+  'Yay you made it, {user}!',
 ];
 
 function JoinMessage({ message }: { message: Message }) {
-  // picked from the date, so exporting the same channel twice gives the same text
+  // picked from the date as the client does, so the line matches what Discord showed
   const template = allJoinMessages[message.createdTimestamp % allJoinMessages.length];
 
   return template

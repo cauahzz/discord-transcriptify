@@ -186,6 +186,11 @@ async function main() {
   };
   const joinedAt = Date.parse('2026-01-01T00:00:00Z');
   check('the same join message always gets the same text', await joinText(joinedAt), await joinText(joinedAt));
+  check(
+    'the welcome line is the one the client picks',
+    await joinText(joinedAt - (joinedAt % 13)),
+    'Alice joined the party.'
+  );
   check('another date can get another text', (await joinText(joinedAt)) !== (await joinText(joinedAt + 1)), true);
 
   console.log('\n== forwarded message ==');
@@ -3063,8 +3068,11 @@ async function main() {
   (guild.members as any).fetch = originalFetch;
 
   console.log('\n== system messages ==');
+  const withoutMarkers = (html: string) => html.replace(/<!-- -->/g, '');
   memberOf('63', [COLOURED_ROLE], { nick: 'Nicky' });
-  const pinnedBy = await render([message({ type: 6, author: authorOf('63'), message_reference: { message_id: '1' } })]);
+  const pinnedBy = withoutMarkers(
+    await render([message({ type: 6, author: authorOf('63'), message_reference: { message_id: '1' } })])
+  );
   check(
     'a system message names its author as the header would, with the role colour',
     pinnedBy.includes('<i style="color:#2ecc71">Nicky</i> pinned'),
@@ -3084,7 +3092,6 @@ async function main() {
   );
   const groupDm = (client.channels as any)._add({ id: '901', type: 3, recipients: [] });
   const bob = { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null };
-  const withoutMarkers = (html: string) => html.replace(/<!-- -->/g, '');
   const membership = withoutMarkers(
     await render([
       messageIn(membershipThread, { type: 1, mentions: [bob] }),
@@ -3104,6 +3111,83 @@ async function main() {
   check('in a group DM the same types speak of the group', membership.includes('added <i>Bob</i> to the group.'), true);
   check('and of removing from it', membership.includes('removed <i>Bob</i> from the group.'), true);
   check('someone who removes nobody left', membership.includes('<i>Alice</i> left the group.'), true);
+
+  const at = (timestamp: number) => SnowflakeUtil.generate({ timestamp }).toString();
+  const events = withoutMarkers(
+    await render([
+      message({
+        id: at(0),
+        type: 3,
+        call: { participants: ['1', '2'], ended_timestamp: new Date(300_000).toISOString() },
+      }),
+      message({ id: at(0), type: 3, call: { participants: ['1'], ended_timestamp: new Date(10_000).toISOString() } }),
+      message({ type: 4, content: 'vip-support' }),
+      message({ type: 5 }),
+      message({ type: 12, content: 'Acme #announcements' }),
+      message({
+        type: 24,
+        embeds: [
+          {
+            fields: [
+              { name: 'rule_name', value: 'Block invites' },
+              { name: 'channel_id', value: CHANNEL_ID },
+            ],
+          },
+        ],
+      }),
+      message({
+        type: 25,
+        role_subscription_data: {
+          role_subscription_listing_id: '1',
+          tier_name: 'Gold',
+          total_months_subscribed: 3,
+          is_renewal: true,
+        },
+      }),
+      message({ type: 27, content: 'Town Hall' }),
+      message({ type: 29 }),
+      message({ type: 38 }),
+      message({ type: 4, content: '' }),
+      message({ type: 9, content: '2' }),
+      message({ type: 8 }),
+      message({ type: 36, content: '2026-12-18T00:00:00.000Z' }),
+    ])
+  );
+  check('a call says how long it lasted', events.includes('<i>Alice</i> started a call that lasted 5 minutes.'), true);
+  check('a call nobody picked up is a missed one', events.includes('type="missed-call"'), true);
+  check('and a short one lasted a few seconds', events.includes('that lasted a few seconds.'), true);
+  check('a channel rename', events.includes('changed the channel name: <strong>vip-support</strong>.'), true);
+  check('a channel icon change', events.includes('<i>Alice</i> changed the channel icon.'), true);
+  check('a followed channel', events.includes('has added <strong>Acme #announcements</strong> to this channel.'), true);
+  check(
+    'an AutoMod alert names the author, the channel and the rule',
+    /AutoMod flagged a message from <i>Alice<\/i> in <strong>#tickets<\/strong> for the rule <strong>Block invites<\/strong>\./.test(
+      events
+    ),
+    true
+  );
+  check(
+    'a subscription renewal',
+    events.includes('renewed <strong>Gold</strong> and has been a subscriber of Test Guild for 3 months!'),
+    true
+  );
+  check(
+    'a Stage that starts',
+    events.includes('<i>Alice</i> started <strong>Town Hall</strong></discord-system-message>'),
+    true
+  );
+  check('a new Stage speaker', events.includes('<i>Alice</i> is now a speaker.'), true);
+  check('a cleared group name', events.includes('<i>Alice</i> removed the custom group name.'), true);
+  check(
+    'a boost that reaches a level',
+    events.includes(
+      'just boosted the server <strong>2</strong> times! Test Guild has achieved <strong>Level 1!</strong>'
+    ),
+    true
+  );
+  check('a single boost', events.includes('<i>Alice</i> just boosted the server!</discord-system-message>'), true);
+  check('security actions say until when', /enabled security actions until [^]*?1797552000[^]*?\./.test(events), true);
+  check('a raid report', events.includes('<i>Alice</i> reported a raid in Test Guild.'), true);
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   await client.destroy();

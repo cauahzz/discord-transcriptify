@@ -107,8 +107,9 @@ push.
   the thread.
 - **Stickers**: PNG, APNG and GIF as images. Lottie stickers show a placeholder with the sticker
   name, since they need a player script.
-- **System messages**: joins, members added to or removed from a thread or group, pins, boosts and
-  thread creation.
+- **System messages**: joins, members added to or removed from a thread or group, calls, pins, boosts,
+  channel renames and icon changes, followed channels, thread creation, poll results, AutoMod alerts,
+  Stage events, server subscriptions and security incidents.
 - **Server tags and role icons** next to author names.
 
 ![A Components V2 container with a section, a thumbnail, a media gallery and buttons, followed by a voice message, a file card and a thread preview](./.github/assets/components.png)
