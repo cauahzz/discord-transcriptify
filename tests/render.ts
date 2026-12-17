@@ -3079,6 +3079,15 @@ async function main() {
   check('fetchMembers: false asks for nothing', memberRequests.length, 0);
   check('fetchMembers is on by default', resolveFeatures({}).members.enabled, true);
   (guild.members as any).fetch = originalFetch;
+
+  console.log('\n== system messages ==');
+  memberOf('63', [COLOURED_ROLE], { nick: 'Nicky' });
+  const pinnedBy = await render([message({ type: 6, author: authorOf('63'), message_reference: { message_id: '1' } })]);
+  check(
+    'a system message names its author as the header would, with the role colour',
+    pinnedBy.includes('<i style="color:#2ecc71">Nicky</i> pinned'),
+    true
+  );
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   await client.destroy();

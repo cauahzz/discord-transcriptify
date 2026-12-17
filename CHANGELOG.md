@@ -22,6 +22,7 @@ All notable changes to this project are listed here. The format follows
   instead of its placeholder.
 - A video in a Components V2 media gallery plays in place instead of showing as a broken image, and
   `saveImages` no longer drops it.
+- System messages name their author by server nickname, like a message header does.
 
 ### Removed
 

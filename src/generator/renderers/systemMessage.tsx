@@ -1,5 +1,5 @@
 import { DiscordReaction, DiscordReactions, DiscordSystemMessage } from '../discordComponents';
-import { MessageType, type GuildMember, type Message, type User } from 'discord.js';
+import { MessageType, type Message } from 'discord.js';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
@@ -7,114 +7,81 @@ import MessageContent, { RenderType } from './content';
 import { parseDiscordEmoji } from '../../utils/utils';
 import { ThreadMessages } from './threadMessages';
 
-export default async function SystemMessage({ message, context }: { message: Message; context: RenderMessageContext }) {
-  switch (message.type) {
-    case MessageType.RecipientAdd:
-    case MessageType.UserJoin:
-      return (
-        <DiscordSystemMessage
-          id={`m-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="join"
-        >
-          <JoinMessage member={message.member} fallbackUser={message.author} timestamp={message.createdTimestamp} />
-        </DiscordSystemMessage>
-      );
+type SystemIcon = 'join' | 'leave' | 'call' | 'missed-call' | 'boost' | 'edit' | 'thread' | 'pin' | 'alert';
 
-    case MessageType.ChannelPinnedMessage:
-      return (
-        <DiscordSystemMessage
-          id={`m-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="pin"
-        >
-          <Highlight color={message.member?.roles.color?.hexColor}>
-            {message.author.displayName ?? message.author.username}
-          </Highlight>{' '}
-          pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel.
-          {message.reactions.cache.size > 0 && (
-            <DiscordReactions slot="reactions">
-              {message.reactions.cache.map((reaction, id) => (
-                <DiscordReaction
-                  key={`${message.id}r${id}`}
-                  name={reaction.emoji.name!}
-                  emoji={parseDiscordEmoji(reaction.emoji)}
-                  count={reaction.count}
-                />
-              ))}
-            </DiscordReactions>
-          )}
-        </DiscordSystemMessage>
-      );
+interface SystemLine {
+  icon: SystemIcon;
+  body: React.ReactNode;
+  idPrefix?: string;
+}
 
-    case MessageType.GuildBoost:
-    case MessageType.GuildBoostTier1:
-    case MessageType.GuildBoostTier2:
-    case MessageType.GuildBoostTier3:
-      return (
-        <DiscordSystemMessage
-          id={`m-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="boost"
-        >
-          <Highlight color={message.member?.roles.color?.hexColor}>
-            {message.author.displayName ?? message.author.username}
-          </Highlight>{' '}
-          boosted the server!
-        </DiscordSystemMessage>
-      );
+type SystemLineRenderer = (message: Message, context: RenderMessageContext) => SystemLine | null;
 
-    case MessageType.ThreadCreated:
-      return (
-        <DiscordSystemMessage
-          id={`m-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="thread"
-        >
-          <Highlight color={message.member?.roles.color?.hexColor}>
-            {message.author.displayName ?? message.author.username}
-          </Highlight>{' '}
-          started a thread: <strong>{message.content}</strong>. See all <strong>threads</strong>.
-          <ThreadPreviewBox message={message} context={context} />
-        </DiscordSystemMessage>
-      );
+// a system message whose type has no entry is left out of the transcript
+const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
+  [MessageType.RecipientAdd]: joinLine,
+  [MessageType.UserJoin]: joinLine,
 
-    case MessageType.ThreadStarterMessage:
-      return (
-        <DiscordSystemMessage
-          id={`ms-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="thread"
-        >
-          <Highlight color={message.member?.roles.color?.hexColor}>
-            {message.author.displayName ?? message.author.username}
-          </Highlight>{' '}
-          started a thread: <i data-goto={message.reference?.messageId}>{message.content}</i>
-        </DiscordSystemMessage>
-      );
+  [MessageType.ChannelPinnedMessage]: (message) => ({
+    icon: 'pin',
+    body: (
+      <>
+        <Author message={message} /> pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel.
+        {message.reactions.cache.size > 0 && (
+          <DiscordReactions slot="reactions">
+            {message.reactions.cache.map((reaction, id) => (
+              <DiscordReaction
+                key={`${message.id}r${id}`}
+                name={reaction.emoji.name!}
+                emoji={parseDiscordEmoji(reaction.emoji)}
+                count={reaction.count}
+              />
+            ))}
+          </DiscordReactions>
+        )}
+      </>
+    ),
+  }),
 
-    case MessageType.PollResult: {
-      const fields = new Map((message.embeds[0]?.fields ?? []).map((field) => [field.name, field.value] as const));
-      const question = fields.get('poll_question_text');
-      const winner = fields.get('victor_answer_text');
-      const winnerVotes = fields.get('victor_answer_votes');
-      const totalVotes = fields.get('total_votes');
+  [MessageType.GuildBoost]: boostLine,
+  [MessageType.GuildBoostTier1]: boostLine,
+  [MessageType.GuildBoostTier2]: boostLine,
+  [MessageType.GuildBoostTier3]: boostLine,
 
-      return (
-        <DiscordSystemMessage
-          id={`m-${message.id}`}
-          key={message.id}
-          timestamp={message.createdAt.toISOString()}
-          type="thread"
-        >
-          <Highlight color={message.member?.roles.color?.hexColor}>
-            {message.author.displayName ?? message.author.username}
-          </Highlight>
+  [MessageType.ThreadCreated]: (message, context) => ({
+    icon: 'thread',
+    body: (
+      <>
+        <Author message={message} /> started a thread: <strong>{message.content}</strong>. See all{' '}
+        <strong>threads</strong>.
+        <ThreadPreviewBox message={message} context={context} />
+      </>
+    ),
+  }),
+
+  [MessageType.ThreadStarterMessage]: (message) => ({
+    icon: 'thread',
+    // the starter message has the id of the message the thread came from, which the page already uses
+    idPrefix: 'ms',
+    body: (
+      <>
+        <Author message={message} /> started a thread: <i data-goto={message.reference?.messageId}>{message.content}</i>
+      </>
+    ),
+  }),
+
+  [MessageType.PollResult]: (message) => {
+    const fields = new Map((message.embeds[0]?.fields ?? []).map((field) => [field.name, field.value] as const));
+    const question = fields.get('poll_question_text');
+    const winner = fields.get('victor_answer_text');
+    const winnerVotes = fields.get('victor_answer_votes');
+    const totalVotes = fields.get('total_votes');
+
+    return {
+      icon: 'thread',
+      body: (
+        <>
+          <Author message={message} />
           {"'s poll "}
           {question && <strong>{question}</strong>}
           {question && ' '}
@@ -127,44 +94,48 @@ export default async function SystemMessage({ message, context }: { message: Mes
               {totalVotes && ` (${totalVotes} total)`}.
             </>
           )}
-        </DiscordSystemMessage>
-      );
-    }
+        </>
+      ),
+    };
+  },
+};
 
-    // these types have no rendering of their own
-    case MessageType.Default:
-    case MessageType.RecipientRemove:
-    case MessageType.Call:
-    case MessageType.ChannelNameChange:
-    case MessageType.ChannelIconChange:
-    case MessageType.ChannelFollowAdd:
-    case MessageType.GuildDiscoveryDisqualified:
-    case MessageType.GuildDiscoveryRequalified:
-    case MessageType.GuildDiscoveryGracePeriodInitialWarning:
-    case MessageType.GuildDiscoveryGracePeriodFinalWarning:
-    case MessageType.Reply:
-    case MessageType.ChatInputCommand:
-    case MessageType.GuildInviteReminder:
-    case MessageType.ContextMenuCommand:
-    case MessageType.AutoModerationAction:
-    case MessageType.RoleSubscriptionPurchase:
-    case MessageType.InteractionPremiumUpsell:
-    case MessageType.StageStart:
-    case MessageType.StageEnd:
-    case MessageType.StageSpeaker:
-    case MessageType.StageRaiseHand:
-    case MessageType.StageTopic:
-    case MessageType.GuildApplicationPremiumSubscription:
-    case MessageType.GuildIncidentAlertModeEnabled:
-    case MessageType.GuildIncidentAlertModeDisabled:
-    case MessageType.GuildIncidentReportRaid:
-    case MessageType.GuildIncidentReportFalseAlarm:
-    case MessageType.PurchaseNotification:
-      return undefined;
+function joinLine(message: Message): SystemLine {
+  return {
+    icon: 'join',
+    body: <JoinMessage message={message} />,
+  };
+}
 
-    default:
-      return undefined;
-  }
+function boostLine(message: Message): SystemLine {
+  return {
+    icon: 'boost',
+    body: (
+      <>
+        <Author message={message} /> boosted the server!
+      </>
+    ),
+  };
+}
+
+export default async function SystemMessage({ message, context }: { message: Message; context: RenderMessageContext }) {
+  const line = SYSTEM_LINES[message.type]?.(message, context);
+  if (!line) return undefined;
+
+  return (
+    <DiscordSystemMessage
+      id={`${line.idPrefix ?? 'm'}-${message.id}`}
+      key={message.id}
+      timestamp={message.createdAt.toISOString()}
+      type={line.icon}
+    >
+      {line.body}
+    </DiscordSystemMessage>
+  );
+}
+
+function Author({ message }: { message: Message }) {
+  return <Highlight color={roleColor(message.member)}>{displayName(message.member, message.author)}</Highlight>;
 }
 
 /**
@@ -270,25 +241,12 @@ const allJoinMessages = [
   "Hello. Is it {user} you're looking for?",
 ];
 
-export function JoinMessage({
-  member,
-  fallbackUser,
-  timestamp,
-}: {
-  member: GuildMember | null;
-  fallbackUser: User;
-  timestamp: number;
-}) {
+function JoinMessage({ message }: { message: Message }) {
   // picked from the date, so exporting the same channel twice gives the same text
-  const template = allJoinMessages[timestamp % allJoinMessages.length];
+  const template = allJoinMessages[message.createdTimestamp % allJoinMessages.length];
 
   return template
     .split('{user}')
-    .flatMap((item, i) => [
-      item,
-      <Highlight color={member?.roles.color?.hexColor} key={i}>
-        {member?.nickname ?? fallbackUser.displayName ?? fallbackUser.username}
-      </Highlight>,
-    ])
+    .flatMap((item, i) => [item, <Author message={message} key={i} />])
     .slice(0, -1);
 }
