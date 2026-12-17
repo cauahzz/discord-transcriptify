@@ -1,5 +1,5 @@
 import { DiscordReaction, DiscordReactions, DiscordSystemMessage } from '../discordComponents';
-import { MessageType, type Message } from 'discord.js';
+import { MessageType, type GuildMember, type Message, type User } from 'discord.js';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
@@ -19,8 +19,42 @@ type SystemLineRenderer = (message: Message, context: RenderMessageContext) => S
 
 // a system message whose type has no entry is left out of the transcript
 const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
-  [MessageType.RecipientAdd]: joinLine,
-  [MessageType.UserJoin]: joinLine,
+  [MessageType.RecipientAdd]: (message) => {
+    const added = message.mentions.users.first();
+    return {
+      icon: 'join',
+      body: (
+        <>
+          <Author message={message} /> added {added ? <Mentioned message={message} user={added} /> : 'someone'} to the{' '}
+          {membershipPlace(message)}.
+        </>
+      ),
+    };
+  },
+  [MessageType.RecipientRemove]: (message) => {
+    const removed = message.mentions.users.first();
+    if (!removed || removed.id === message.author.id) {
+      return {
+        icon: 'leave',
+        body: (
+          <>
+            <Author message={message} /> left the {membershipPlace(message)}.
+          </>
+        ),
+      };
+    }
+    return {
+      icon: 'leave',
+      body: (
+        <>
+          <Author message={message} /> removed <Mentioned message={message} user={removed} /> from the{' '}
+          {membershipPlace(message)}.
+        </>
+      ),
+    };
+  },
+
+  [MessageType.UserJoin]: (message) => ({ icon: 'join', body: <JoinMessage message={message} /> }),
 
   [MessageType.ChannelPinnedMessage]: (message) => ({
     icon: 'pin',
@@ -100,13 +134,6 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
   },
 };
 
-function joinLine(message: Message): SystemLine {
-  return {
-    icon: 'join',
-    body: <JoinMessage message={message} />,
-  };
-}
-
 function boostLine(message: Message): SystemLine {
   return {
     icon: 'boost',
@@ -134,8 +161,21 @@ export default async function SystemMessage({ message, context }: { message: Mes
   );
 }
 
+function Person({ member, user }: { member: GuildMember | null; user: User }) {
+  return <Highlight color={roleColor(member)}>{displayName(member, user)}</Highlight>;
+}
+
 function Author({ message }: { message: Message }) {
-  return <Highlight color={roleColor(message.member)}>{displayName(message.member, message.author)}</Highlight>;
+  return <Person member={message.member} user={message.author} />;
+}
+
+function Mentioned({ message, user }: { message: Message; user: User }) {
+  return <Person member={message.mentions.members?.get(user.id) ?? null} user={user} />;
+}
+
+// Discord uses the same two types for members of a group DM and of a thread
+function membershipPlace(message: Message) {
+  return message.channel.isThread() ? 'thread' : 'group';
 }
 
 /**

@@ -66,11 +66,12 @@ const channel: TextChannel = (client.channels as any)._add(
 );
 
 let nextId = 1000;
-function message(data: Record<string, unknown>): Message {
-  return (channel.messages as any)._add({
+// a message lands in the channel it is added to: the ticket channel, a thread or a DM
+function messageIn(target: any, data: Record<string, unknown>): Message {
+  return target.messages._add({
     id: String(nextId++),
-    channel_id: CHANNEL_ID,
-    guild_id: GUILD_ID,
+    channel_id: target.id,
+    guild_id: target.guildId ?? undefined,
     author: { id: '1', username: 'alice', discriminator: '0', global_name: 'Alice', avatar: null },
     content: '',
     timestamp: new Date(0).toISOString(),
@@ -86,6 +87,10 @@ function message(data: Record<string, unknown>): Message {
     flags: 0,
     ...data,
   });
+}
+
+function message(data: Record<string, unknown>): Message {
+  return messageIn(channel, data);
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -103,29 +108,6 @@ function render(messages: Message[], resolveImageSrc?: (attachment: APIAttachmen
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// thread messages live in the thread, not in the main channel
-function threadMessage(thread: any, data: Record<string, unknown>): Message {
-  return (thread.messages as any)._add({
-    id: String(nextId++),
-    channel_id: thread.id,
-    guild_id: GUILD_ID,
-    author: { id: '1', username: 'alice', discriminator: '0', global_name: 'Alice', avatar: null },
-    content: '',
-    timestamp: new Date(0).toISOString(),
-    edited_timestamp: null,
-    tts: false,
-    mention_everyone: false,
-    mentions: [],
-    mention_roles: [],
-    attachments: [],
-    embeds: [],
-    pinned: false,
-    type: 0,
-    flags: 0,
-    ...data,
-  });
-}
-
 type ThreadStub = { calls: number; inFlight: number; maxInFlight: number; limits: number[] };
 
 // builds a parent message whose thread offers `total` messages through a counting `messages.fetch`
@@ -144,7 +126,7 @@ function messageWithThread(total: number, options: { fail?: boolean; delay?: boo
   const parent = message({ id, content: 'parent', flags: 32, thread: payload });
   const stub: ThreadStub = { calls: 0, inFlight: 0, maxInFlight: 0, limits: [] };
   const all = Array.from({ length: total }, (_, i) =>
-    threadMessage(thread, {
+    messageIn(thread, {
       content: `thread message ${i}`,
       author:
         options.carol && i % 2
@@ -1928,7 +1910,7 @@ async function main() {
     avatar: null,
   });
   const hostileThread = messageWithThread(1);
-  const hostileReply = threadMessage(hostileThread.thread, {
+  const hostileReply = messageIn(hostileThread.thread, {
     content: 'hostile thread message',
     author: hostileAuthor('77', HOSTILE),
   });
@@ -3088,6 +3070,40 @@ async function main() {
     pinnedBy.includes('<i style="color:#2ecc71">Nicky</i> pinned'),
     true
   );
+
+  const membershipThread = (client.channels as any)._add(
+    {
+      id: '900',
+      type: 11,
+      name: 'membership',
+      guild_id: GUILD_ID,
+      parent_id: CHANNEL_ID,
+      thread_metadata: { archived: false, auto_archive_duration: 60, archive_timestamp: new Date(0).toISOString() },
+    },
+    guild
+  );
+  const groupDm = (client.channels as any)._add({ id: '901', type: 3, recipients: [] });
+  const bob = { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null };
+  const withoutMarkers = (html: string) => html.replace(/<!-- -->/g, '');
+  const membership = withoutMarkers(
+    await render([
+      messageIn(membershipThread, { type: 1, mentions: [bob] }),
+      messageIn(membershipThread, { type: 2, mentions: [bob] }),
+      messageIn(groupDm, { type: 1, mentions: [bob] }),
+      messageIn(groupDm, { type: 2, mentions: [bob] }),
+      messageIn(groupDm, { type: 2, mentions: [] }),
+    ])
+  );
+  check(
+    'adding someone to a thread says so',
+    membership.includes('<i>Alice</i> added <i>Bob</i> to the thread.'),
+    true
+  );
+  check('and removing them', membership.includes('<i>Alice</i> removed <i>Bob</i> from the thread.'), true);
+  check('removals and leaves carry the leave icon', membership.split('type="leave"').length - 1, 3);
+  check('in a group DM the same types speak of the group', membership.includes('added <i>Bob</i> to the group.'), true);
+  check('and of removing from it', membership.includes('removed <i>Bob</i> from the group.'), true);
+  check('someone who removes nobody left', membership.includes('<i>Alice</i> left the group.'), true);
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   await client.destroy();
