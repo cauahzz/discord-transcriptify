@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Premium buttons, with the brand colour, a shop icon and a "Shop" label, since the message carries
+  only the SKU id. A button style the package does not know yet draws as a secondary button.
+
 ### Fixed
 
 - Link buttons and embed links follow the same scheme check as message links: a target that is not

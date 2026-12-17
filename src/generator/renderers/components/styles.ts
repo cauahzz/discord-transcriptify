@@ -19,6 +19,7 @@ export const ButtonStyleMapping = {
   [ButtonStyle.Success]: 'success',
   [ButtonStyle.Danger]: 'destructive',
   [ButtonStyle.Link]: 'link',
+  [ButtonStyle.Premium]: 'premium',
 } as const;
 
 export const globalStyles = `
@@ -259,7 +260,8 @@ export const globalStyles = `
     align-items: center;
   }
 
-  .discord-button-emoji {
+  .discord-button-emoji,
+  .discord-button-premium-icon {
     width: 19px;
     height: 19px;
     margin-right: 4px;
@@ -274,10 +276,12 @@ export const globalStyles = `
     margin-left: 8px;
   }
 
-  .discord-button-primary {
+  .discord-button-primary,
+  .discord-button-premium {
     background-color: var(--dt-brand);
   }
-  .discord-button-primary:hover {
+  .discord-button-primary:hover,
+  .discord-button-premium:hover {
     background-color: #4452bb;
   }
 

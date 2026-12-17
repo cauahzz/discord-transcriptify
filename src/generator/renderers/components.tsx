@@ -166,7 +166,8 @@ export async function Component({
       return (
         <DiscordButton
           key={id}
-          type={ButtonStyleMapping[(component as any).style as keyof typeof ButtonStyleMapping]}
+          // a style Discord adds later still draws as a neutral button
+          type={ButtonStyleMapping[(component as any).style as keyof typeof ButtonStyleMapping] ?? 'secondary'}
           url={(component as any).url ?? undefined}
           disabled={!!(component as any).disabled}
           emoji={(component as any).emoji ? parseDiscordEmoji((component as any).emoji) : undefined}

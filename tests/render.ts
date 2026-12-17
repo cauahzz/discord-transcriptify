@@ -443,18 +443,6 @@ async function main() {
     true
   );
 
-  const unsafeLinks = await render([
-    message({
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Bad', url: 'javascript:alert(1)' }] }],
-      embeds: [{ title: 'Bad', url: 'javascript:alert(2)', author: { name: 'Bad', url: 'javascript:alert(3)' } }],
-    }),
-  ]);
-  check('no link from a button or an embed opens javascript:', unsafeLinks.includes('javascript:'), false);
-  check(
-    'a link button without a safe url has no launch icon',
-    unsafeLinks.includes('class="discord-button-launch"'),
-    false
-  );
   check('select menu shows the placeholder', buttonRows.includes('Pick one</div>'), true);
   check(
     'a select menu with options opens without a script',
@@ -483,6 +471,45 @@ async function main() {
   check(
     'disabled select menu is marked',
     buttonRows.includes('discord-select-menu discord-select-menu-disabled'),
+    true
+  );
+
+  const unsafeLinks = await render([
+    message({
+      components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Bad', url: 'javascript:alert(1)' }] }],
+      embeds: [{ title: 'Bad', url: 'javascript:alert(2)', author: { name: 'Bad', url: 'javascript:alert(3)' } }],
+    }),
+  ]);
+  check('no link from a button or an embed opens javascript:', unsafeLinks.includes('javascript:'), false);
+  check(
+    'a link button without a safe url has no launch icon',
+    unsafeLinks.includes('class="discord-button-launch"'),
+    false
+  );
+
+  const otherButtons = await render([
+    message({
+      components: [
+        {
+          type: 1,
+          components: [
+            { type: 2, style: 6, sku_id: '999000111' },
+            { type: 2, style: 99, label: 'Future', custom_id: 'future' },
+          ],
+        },
+      ],
+    }),
+  ]);
+  check(
+    'a premium button gets its own style, a shop icon and a label',
+    /<span class="discord-button discord-button-premium"><span class="discord-button-content"><svg class="discord-button-premium-icon"[^]*?<span class="discord-button-label">Shop<\/span>/.test(
+      otherButtons
+    ),
+    true
+  );
+  check(
+    'a button style this release does not know draws as secondary',
+    otherButtons.includes('<span class="discord-button discord-button-secondary">'),
     true
   );
 
