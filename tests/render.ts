@@ -3154,6 +3154,35 @@ async function main() {
   check('and of removing from it', membership.includes('removed <i>Bob</i> from the group.'), true);
   check('someone who removes nobody left', membership.includes('<i>Alice</i> left the group.'), true);
 
+  console.log('\n== command headers ==');
+  const invoker = { id: '888', username: 'invoker', discriminator: '0', global_name: 'Invoker', avatar: null };
+  const metadataUser = { ...invoker, id: '889', username: 'meta', global_name: 'Meta' };
+  const metadata = (type: number) => ({ id: '700', type, user: metadataUser, authorizing_integration_owners: {} });
+  const commandHtml = await render([
+    message({ content: 'slash', interaction: { id: '701', type: 2, name: 'ping', user: invoker } }),
+    message({ content: 'metadata only', interaction_metadata: metadata(2) }),
+  ]);
+  check('a command message names the command', commandHtml.includes('command="/ping"'), true);
+  check('one with only interaction metadata says a command', commandHtml.includes('command="a command"'), true);
+  check('and its user gets a profile', profileOf(commandHtml, '889') !== undefined, true);
+  const memberCommand = await render([
+    message({ content: 'x', interaction: { id: '703', type: 2, name: 'ping', user: authorOf('63') } }),
+  ]);
+  check(
+    'a server member who runs a command is named and coloured as in the header',
+    JSON.stringify(profileOf(memberCommand, '63')),
+    JSON.stringify({ ...(profileOf(memberCommand, '63') as object), author: 'Nicky', roleColor: '#2ecc71' })
+  );
+  const componentResponse = await render([
+    message({
+      content: 'clicked',
+      type: 19,
+      interaction_metadata: metadata(3),
+      message_reference: { type: 0, message_id: '1', channel_id: CHANNEL_ID, guild_id: GUILD_ID },
+    }),
+  ]);
+  check('a component response shows the reply, not a command', componentResponse.includes('<discord-command'), false);
+
   const at = (timestamp: number) => SnowflakeUtil.generate({ timestamp }).toString();
   const events = withoutMarkers(
     await render([

@@ -3,6 +3,7 @@ import { type GuildMember, type Message, MessageReferenceType, type User, UserFl
 import type { RenderMessageContext } from '..';
 import React from 'react';
 import { displayName, roleColor } from '../../utils/buildProfiles';
+import { commandInvocation } from '../../utils/commandInvocation';
 import MessageContent, { RenderType } from './content';
 
 function authorProps(member: GuildMember | null, user: User) {
@@ -40,7 +41,7 @@ export default async function MessageReply({ message, context }: { message: Mess
   }
 
   const isCrossPost = referencedMessage.reference && referencedMessage.reference.guildId !== message.guild?.id;
-  const isCommand = referencedMessage.interaction !== null;
+  const isCommand = commandInvocation(referencedMessage) !== null;
   const isOp = message.channel?.isThread() && referencedMessage.author.id === message.channel.ownerId;
   // only a message on the page can be jumped to
   const goto = exported ? referencedMessage.id : undefined;

@@ -12,6 +12,7 @@ import { MessageFlags, MessageReferenceType, type Message as MessageType } from 
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName } from '../../utils/buildProfiles';
+import { commandInvocation } from '../../utils/commandInvocation';
 import { continuesGroup } from '../../utils/messageGroups';
 import { hasFlag, parseDiscordEmoji } from '../../utils/utils';
 import { Attachments } from './attachment';
@@ -110,6 +111,7 @@ export default async function DiscordMessage({
   // the component prints its label after the text, which for a message without text is right under the name
   const trailingEdited = edited && !(message.content && !hasFlag(message.flags, MessageFlags.IsComponentsV2));
   const isCrosspost = !forwarded && message.reference && message.reference.guildId !== message.guild?.id;
+  const invocation = commandInvocation(message);
 
   return (
     <DiscordMessageComponent
@@ -128,13 +130,7 @@ export default async function DiscordMessage({
     >
       <MessageReply message={message} context={context} />
 
-      {message.interaction && (
-        <DiscordCommand
-          slot="reply"
-          profile={message.interaction.user.id}
-          command={'/' + message.interaction.commandName}
-        />
-      )}
+      {invocation && <DiscordCommand slot="reply" profile={invocation.user.id} command={invocation.command} />}
 
       {forwarded ? (
         <div className="discord-forwarded">

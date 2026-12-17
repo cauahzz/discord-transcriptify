@@ -1,5 +1,6 @@
 import { type GuildMember, type Message, type User, UserFlags } from 'discord.js';
 import { parseDiscordEmoji } from './utils';
+import { commandInvocation } from './commandInvocation';
 
 export type Profile = {
   author: string; // author of the message
@@ -34,11 +35,9 @@ export async function buildProfiles(
       profiles[author.id] = buildProfile(message.member, author, options);
     }
 
-    if (message.interaction) {
-      const user = message.interaction.user;
-      if (!profiles[user.id]) {
-        profiles[user.id] = buildProfile(null, user, options);
-      }
+    const invoker = commandInvocation(message)?.user;
+    if (invoker && !profiles[invoker.id]) {
+      profiles[invoker.id] = buildProfile(message.guild?.members.cache.get(invoker.id) ?? null, invoker, options);
     }
 
     // the preview card under a thread shows its last message
