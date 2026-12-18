@@ -31,10 +31,10 @@ export const globalStyles = `
     background-color: var(--dt-mod-subtle);
     border: 1px solid var(--dt-border-subtle);
     border-radius: 24px;
-    padding: 11px;
+    padding: 7px 11px 7px 7px;
     margin-top: 8px;
     width: fit-content;
-    max-width: min(400px, 100%);
+    max-width: min(434px, 100%);
     min-width: 0;
     box-sizing: border-box;
     overflow: hidden;
@@ -56,7 +56,7 @@ export const globalStyles = `
     min-width: 32px;
     border-radius: 50%;
     border: 0;
-    background-color: var(--dt-brand);
+    background-color: #505ddb;
     color: white;
     align-items: center;
     justify-content: center;
@@ -65,8 +65,14 @@ export const globalStyles = `
     padding: 0;
   }
 
-  .discord-voice-play-button.is-playing {
-    background-color: #4452bb;
+  .discord-voice-message.is-playing {
+    background-color: #505ddb;
+    color: #fff;
+  }
+
+  .discord-voice-message .discord-voice-play-button.is-playing {
+    background-color: #fff;
+    color: #505ddb;
   }
 
   .discord-voice-icon-pause,
@@ -93,20 +99,79 @@ export const globalStyles = `
   .discord-voice-waveform {
     display: flex;
     align-items: center;
-    gap: 2px;
-    height: 24px;
+    gap: 4px;
+    height: 32px;
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
   }
 
   .discord-voice-waveform-bar {
-    width: 3px;
-    flex: 0 0 3px;
+    width: 2px;
+    flex: 0 0 2px;
     min-height: 4px;
-    border-radius: 2px;
+    border-radius: 1px;
     background-color: var(--dt-text-interactive);
     transition: background-color 0.15s;
+  }
+
+  .is-playing .discord-voice-waveform-bar {
+    background-color: rgba(255, 255, 255, 0.4);
+  }
+
+  .is-playing .discord-voice-waveform-bar.is-played {
+    background-color: #fff;
+  }
+
+  .discord-voice-message.is-enhanced .discord-voice-waveform {
+    cursor: pointer;
+  }
+
+  .discord-voice-speed,
+  .discord-audio-volume {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--dt-text-interactive);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .discord-voice-speed {
+    width: 32px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--dt-mod-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .discord-audio-volume {
+    width: 24px;
+    height: 24px;
+  }
+
+  .discord-audio-volume svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .discord-audio-icon-off,
+  .is-muted .discord-audio-icon-on {
+    display: none;
+  }
+
+  .is-muted .discord-audio-icon-off {
+    display: inline;
+  }
+
+  .is-playing .discord-voice-duration,
+  .is-playing .discord-voice-speed,
+  .discord-voice-message.is-playing .discord-audio-volume {
+    color: #fff;
   }
 
   .discord-voice-duration {
@@ -587,8 +652,92 @@ export const globalStyles = `
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
   }
 
-  .discord-custom-file-base:has(audio) {
+  .discord-custom-file-base + .discord-custom-file-base {
+    margin-top: 4px;
+  }
+
+  .discord-audio-card {
     flex-wrap: wrap;
+    background-color: var(--dt-bg);
+  }
+
+  .discord-audio-card .discord-custom-file-icon {
+    margin: 4px 0;
+  }
+
+  .discord-audio-card.is-enhanced audio {
+    display: none;
+  }
+
+  .discord-audio-player {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 32px;
+    margin-top: -4px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    color: #fff;
+  }
+
+  .discord-audio-player .discord-voice-play-button {
+    display: flex;
+    border-radius: 8px;
+    background: none;
+    color: #dcdce0;
+  }
+
+  .discord-audio-player .discord-voice-play-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .discord-audio-player .discord-audio-volume {
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    color: #dcdce0;
+  }
+
+  .discord-audio-time {
+    flex: none;
+    margin: 0 4px 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 12px;
+  }
+
+  .discord-audio-track {
+    --progress: 0%;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 6px;
+    margin: 0 7px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--dt-brand) var(--progress), rgba(201, 202, 206, 0.3) var(--progress));
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+
+  .discord-audio-track::-webkit-slider-thumb {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dt-brand);
+    -webkit-appearance: none;
+  }
+
+  .discord-audio-track::-moz-range-thumb {
+    width: 6px;
+    height: 6px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--dt-brand);
   }
 
   .discord-custom-file-base audio {

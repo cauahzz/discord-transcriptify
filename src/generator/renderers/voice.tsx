@@ -2,7 +2,9 @@ import React from 'react';
 import type { APIAttachment, APIMessage, Attachment as AttachmentType, Message } from 'discord.js';
 import type { RenderMessageContext } from '..';
 
-const MAX_BARS = 32;
+// a bar for about every second, as many as the widest message of the client has room for
+const MAX_BARS = 42;
+const barCount = (seconds: number) => Math.min(MAX_BARS, Math.round(6 + 0.966 * seconds));
 const MIN_BAR_HEIGHT = 4;
 const MAX_BAR_HEIGHT = 24;
 
@@ -11,14 +13,16 @@ const MAX_BAR_HEIGHT = 24;
  * A missing or undecodable waveform gives flat bars rather than none, so the
  * message still reads as a voice message.
  */
-export function waveformBars(waveform: string | null | undefined): number[] {
+export function waveformBars(waveform: string | null | undefined, seconds: number): number[] {
+  const count = barCount(seconds);
   const bytes = waveform ? Buffer.from(waveform, 'base64') : Buffer.alloc(0);
-  if (bytes.length === 0) return Array.from({ length: MAX_BARS }, () => MIN_BAR_HEIGHT);
+  if (bytes.length === 0) return Array.from({ length: count }, () => MIN_BAR_HEIGHT);
 
-  const count = Math.min(MAX_BARS, bytes.length);
   return Array.from({ length: count }, (_, index) => {
-    const value = bytes[Math.floor((index * bytes.length) / count)];
-    return Math.round(MIN_BAR_HEIGHT + (value / 255) * (MAX_BAR_HEIGHT - MIN_BAR_HEIGHT));
+    const start = Math.floor((index * bytes.length) / count);
+    const samples = bytes.subarray(start, Math.max(start + 1, Math.floor(((index + 1) * bytes.length) / count)));
+    const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+    return Math.max(MIN_BAR_HEIGHT, Math.round((average / 255) * MAX_BAR_HEIGHT));
   });
 }
 
@@ -53,13 +57,21 @@ export async function VoiceMessage({
   return (
     <div className="discord-voice-message" slot="attachment">
       <button type="button" className="discord-voice-play-button" aria-label="Play voice message">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path className="discord-voice-icon-play" fill="currentColor" d="M8 5.14v14l11-7-11-7z" />
-          <path className="discord-voice-icon-pause" fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            className="discord-voice-icon-play"
+            fill="currentColor"
+            d="M9.25 3.35C7.87 2.45 6 3.38 6 4.96v14.08c0 1.58 1.87 2.5 3.25 1.61l10.85-7.04a1.9 1.9 0 0 0 0-3.22L9.25 3.35Z"
+          />
+          <path
+            className="discord-voice-icon-pause"
+            fill="currentColor"
+            d="M6 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H6ZM15 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3Z"
+          />
         </svg>
       </button>
       <div className="discord-voice-waveform" aria-hidden="true">
-        {waveformBars(waveform).map((height, index) => (
+        {waveformBars(waveform, duration ?? 0).map((height, index) => (
           <div className="discord-voice-waveform-bar" style={{ height: `${height}px` }} key={index} />
         ))}
       </div>

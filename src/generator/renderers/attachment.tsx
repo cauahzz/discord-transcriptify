@@ -12,6 +12,7 @@ import type { AttachmentTypes } from '../../types';
 import { formatBytes } from '../../utils/utils';
 import { AttachmentGallery } from './components/AttachmentGallery';
 import { VoiceMessage } from './voice';
+import { FileIcon } from './fileIcons';
 
 /**
  * @param attachments - the attachments to render; a forwarded message passes its snapshot's
@@ -54,9 +55,20 @@ export async function Attachments(props: {
   );
 }
 
+// a Photoshop file is an image and a Matroska file a video, but no browser shows them, and the client gives them a card
+const SHOWN_FORMATS = {
+  image: ['png', 'apng', 'jpeg', 'jpg', 'gif', 'webp', 'avif', 'bmp', 'svg+xml'],
+  video: ['mp4', 'webm', 'quicktime', 'ogg', 'x-m4v'],
+};
+
+function mediaTypeOf(attachment: AttachmentType) {
+  return attachment.contentType?.split(';')[0].trim().toLowerCase() ?? '';
+}
+
 function getAttachmentType(attachment: AttachmentType): AttachmentTypes {
-  const type = attachment.contentType?.split('/')?.[0] ?? 'unknown';
-  if (['audio', 'video', 'image'].includes(type)) return type as AttachmentTypes;
+  const [type, format = ''] = mediaTypeOf(attachment).split('/');
+  if (type === 'audio') return type;
+  if ((type === 'image' || type === 'video') && SHOWN_FORMATS[type].includes(format)) return type;
   return 'file';
 }
 
@@ -80,9 +92,10 @@ export async function Attachment({
   const width = attachment.width;
   const height = attachment.height;
 
-  const type = getAttachmentType(attachment);
+  let type = getAttachmentType(attachment);
 
-  if (type === 'image') {
+  // asked for every image, shown or not: it may save the file, leave it out or convert it to a format that is shown
+  if (mediaTypeOf(attachment).startsWith('image/')) {
     const downloaded = await context.callbacks.resolveImageSrc(
       attachment.toJSON() as APIAttachment,
       message.toJSON() as APIMessage
@@ -91,6 +104,8 @@ export async function Attachment({
     // null means the caller wants the image left out of the transcript
     if (downloaded === null) return <></>;
     url = downloaded ?? url;
+    const saved = /^data:image\/([^;,]+)/i.exec(url);
+    if (saved && SHOWN_FORMATS.image.includes(saved[1].toLowerCase())) type = 'image';
   }
 
   const rendered =
@@ -135,26 +150,20 @@ export function FileCard({
   audio?: boolean;
 }) {
   return (
-    <div className="discord-custom-file-base" slot={slotted ? 'attachment' : undefined}>
+    <div
+      className={`discord-custom-file-base${audio ? ' discord-audio-card' : ''}`}
+      slot={slotted ? 'attachment' : undefined}
+    >
       <div className="discord-custom-file-icon">
-        <svg width="30" height="40" viewBox="0 0 30 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M18 0H4C1.79086 0 0 1.79086 0 4V36C0 38.2091 1.79086 40 4 40H26C28.2091 40 30 38.2091 30 36V12L18 0Z"
-            fill={audio ? '#D3D6FD' : '#C9CDD3'}
-          />
-          <path d="M18 0L30 12H18V0Z" fill={audio ? '#939BF9' : '#88919E'} />
-          {audio && (
-            <path
-              d="M14 16.5v13a.6.6 0 0 1-1 .4L9 26H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l4-3.9a.6.6 0 0 1 1 .4Zm2.5 2.2v1.9a2.6 2.6 0 0 1 0 4.8v1.9a4.4 4.4 0 0 0 0-8.6Zm0-3.7v1.8a6.3 6.3 0 0 1 0 12.4V31a8.1 8.1 0 0 0 0-16Z"
-              fill="#5865F2"
-            />
-          )}
-        </svg>
+        <FileIcon name={name} audio={audio} />
       </div>
       <div className="discord-custom-file-inner">
-        <a className="discord-custom-file-name" href={url} target="_blank" rel="noopener noreferrer">
+        {/* browsers refuse to open a data url as a page, so an embedded file is downloaded */}
+        <a
+          className="discord-custom-file-name"
+          href={url}
+          {...(url.startsWith('data:') ? { download: name ?? true } : { target: '_blank', rel: 'noopener noreferrer' })}
+        >
           {name ?? 'file'}
         </a>
         {size && <div className="discord-custom-file-size">{size}</div>}

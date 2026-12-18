@@ -30,7 +30,7 @@ import { uiSearchFeature } from '../src/features/ui/search';
 import { uiServerTagsFeature } from '../src/features/ui/serverTags';
 import { uiThreadModalFeature } from '../src/features/ui/threadModal';
 import { uiVoicePlayerFeature } from '../src/features/ui/voicePlayer';
-import { applyServerTags, enableVoicePlayback } from '../src/static/client';
+import { applyServerTags, enableAudioPlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
@@ -795,7 +795,7 @@ async function main() {
     true
   );
   check('duration as m:ss', voice.includes('>1:05<'), true);
-  check('32 waveform bars', voice.split('discord-voice-waveform-bar"').length - 1, 32);
+  check('a bar for about every second, up to 42', voice.split('discord-voice-waveform-bar"').length - 1, 42);
   check('tallest bar is capped at 24px', voice.includes('height:24px'), true);
 
   check('the play button is in the markup', voice.includes('class="discord-voice-play-button"'), true);
@@ -813,11 +813,13 @@ async function main() {
     /<audio controls="" preload="none" src="https:\/\/cdn\.discordapp\.com/.test(voiceWithoutScript),
     true
   );
-  check('and the voice player script is absent', voiceWithoutScript.includes(enableVoicePlayback), false);
-  check('with the script the page carries it', voice.includes(enableVoicePlayback), true);
+  check('and the voice player script is absent', voiceWithoutScript.includes(enableAudioPlayback), false);
+  check('with the script the page carries it', voice.includes(enableAudioPlayback), true);
 
   const flat = await render([message({ flags: 8192, attachments: [voiceFile({ waveform: undefined })] })]);
-  check('missing waveform gives 32 minimum bars', flat.split('height:4px').length - 1, 32);
+  check('missing waveform gives as many minimum bars', flat.split('height:4px').length - 1, 42);
+  const shortVoice = await render([message({ flags: 8192, attachments: [voiceFile({ duration_secs: 12 })] })]);
+  check('a short message has a short waveform', shortVoice.split('discord-voice-waveform-bar"').length - 1, 18);
 
   const embedded = await renderVoice(() => 'data:audio/ogg;base64,VOICE');
   check('resolveVoiceSrc result becomes the audio src', embedded.includes('src="data:audio/ogg;base64,VOICE"'), true);
@@ -958,12 +960,66 @@ async function main() {
     message({ attachments: [docFile({ filename: 'a.png', content_type: 'image/png' })] }),
   ]);
   check('an image is not a card', imageCard.includes('class="discord-custom-file-base"'), false);
+  const iconOf = async (filename: string) => {
+    const html = await render([message({ attachments: [docFile({ filename, content_type: 'application/x-any' })] })]);
+    return (/discord-custom-file-icon"><svg[^]*?<\/svg>/.exec(html)?.[0] ?? '').split('<path').length - 1;
+  };
+  check(
+    'a file has the icon of its type, and a plain page for any other',
+    [await iconOf('a.zip'), await iconOf('A.PDF'), await iconOf('a.bin'), await iconOf('constructor')].join(),
+    '3,3,2,2'
+  );
+  const cardFor = async (filename: string, content_type: string) =>
+    (await render([message({ attachments: [docFile({ filename, content_type })] })])).includes(
+      'class="discord-custom-file-base"'
+    );
+  check(
+    'an image or a video no browser shows is a file',
+    [
+      await cardFor('a.psd', 'image/vnd.adobe.photoshop'),
+      await cardFor('a.mkv', 'video/x-matroska'),
+      await cardFor('a.png', 'image/png'),
+      await cardFor('a.mp4', 'video/mp4; codecs=avc1'),
+    ].join(),
+    'true,true,false,false'
+  );
+  const askedFor: string[] = [];
+  const scanWith = (answer: string | null | undefined, content_type = 'image/tiff') =>
+    render([message({ attachments: [docFile({ filename: 'scan.tiff', content_type })] })], (attachment) => {
+      askedFor.push(attachment.filename);
+      return answer;
+    });
+  const converted = await scanWith('data:image/webp;base64,AAAA');
+  check(
+    'an image no browser shows is shown once it was converted',
+    `${converted.includes('data:image/webp;base64,AAAA')} ${converted.includes('class="discord-custom-file-base"')}`,
+    'true false'
+  );
+  const embeddedScan = await scanWith('data:image/tiff;base64,AAAA');
+  check(
+    'one saved as it was is in its card, to download',
+    /<a class="discord-custom-file-name" href="data:image\/tiff;base64,AAAA" download="scan.tiff">/.test(embeddedScan),
+    true
+  );
+  check(
+    'one hosted elsewhere is linked there',
+    (await scanWith('https://files.example/scan.tiff')).includes(
+      'class="discord-custom-file-name" href="https://files.example/scan.tiff" target="_blank"'
+    ),
+    true
+  );
+  check('and one that is refused is left out', (await scanWith(null)).includes('scan.tiff'), false);
+  check('the callback is asked each time', askedFor.length, 4);
+  await scanWith(null, 'application/pdf');
+  check('but not for a file that is no image', askedFor.length, 4);
   const audioCard = await render([
     message({ attachments: [docFile({ filename: 'a.mp3', content_type: 'audio/mpeg' })] }),
   ]);
   check(
     'audio is a card with a player',
-    /class="discord-custom-file-base"(?:(?!<audio).)*<audio controls="" preload="metadata" src="https:/.test(audioCard),
+    /class="discord-custom-file-base discord-audio-card"(?:(?!<audio).)*<audio controls="" preload="metadata" src="https:/.test(
+      audioCard
+    ),
     true
   );
 
@@ -2183,7 +2239,7 @@ async function main() {
     v2Echoed.includes('>report.csv</a>'),
     true
   );
-  check('and its size too', v2Echoed.includes('>50 Bytes</div>'), true);
+  check('and its size too', v2Echoed.includes('>50 bytes</div>'), true);
 
   const galleryOf = (count: number) =>
     message({
@@ -2715,6 +2771,14 @@ async function main() {
   );
   stepDom.mutated(stepDom.one('#m-2'));
   check('a change in the messages keeps the current match', `${stepCount.textContent}/${activeId()}`, '3 of 4/m-4');
+  const playing = stepDom.doc.createElement('div');
+  playing.className = 'discord-voice-message';
+  stepDom.one('#m-2').appendChild(playing as never);
+  stepDom.one('#m-1').remove();
+  stepDom.mutated(playing);
+  check('the clock of an audio player does not search again', stepCount.textContent, '3 of 4');
+  stepDom.mutated(stepDom.one('#m-2'));
+  check('where any other change does', stepCount.textContent?.endsWith('of 3'), true);
 
   // the image preview
   const previewDom = dom(domPage);
@@ -2817,8 +2881,150 @@ async function main() {
   voiceDom.fire(voiceButtons[1], 'click', clickInit);
   check('the button pauses what is playing', played.join(), 'play1,play2,pause1,pause2');
   voiceDom.fire(voiceButtons[0], 'click', clickInit);
+  // a browser pauses the audio before it says that it ended
+  (voiceAudio[0] as unknown as { paused: boolean }).paused = true;
   voiceDom.fire(voiceAudio[0], 'ended', mediaInit);
   check('the end of a message resets its button', voiceButtons[0].classList.contains('is-playing'), false);
+
+  // the controls the script adds
+  const cardDom = dom(
+    '<body><div class="discord-voice-message"><button type="button" class="discord-voice-play-button"></button>' +
+      '<div class="discord-voice-waveform">' +
+      '<div class="discord-voice-waveform-bar"></div>'.repeat(4) +
+      '</div><div class="discord-voice-duration">0:10</div><audio controls="" src="v.ogg"></audio></div>' +
+      '<div class="discord-custom-file-base discord-audio-card"><audio controls="" src="s.mp3"></audio></div></body>'
+  );
+  cardDom.run(source(uiVoicePlayerFeature));
+  type AudioState = {
+    paused: boolean;
+    muted: boolean;
+    currentTime: number;
+    duration: number;
+    playbackRate: number;
+    defaultPlaybackRate: number;
+    readyState: number;
+    error: unknown;
+    load: () => void;
+    onloadedmetadata: (() => void) | null;
+  };
+  const [voiceSound, cardSound] = cardDom.all('audio');
+  [voiceSound, cardSound].forEach((audio) =>
+    Object.assign(audio, { paused: false, muted: false, currentTime: 5, duration: 10, playbackRate: 1 })
+  );
+  cardDom.fire(voiceSound, 'timeupdate', mediaInit);
+  cardDom.fire(cardSound, 'timeupdate', mediaInit);
+  check(
+    'a voice message fills its waveform and counts down',
+    `${cardDom.all('.is-played').length} ${cardDom.one('.discord-voice-duration').textContent}`,
+    '2 0:05'
+  );
+  check('an audio file shows where it is', cardDom.one('.discord-audio-time').textContent, '0:05 / 0:10');
+  const speedButton = cardDom.one('.discord-voice-speed');
+  const speeds = [1, 2, 3].map(() => {
+    cardDom.fire(speedButton, 'click', clickInit);
+    const { playbackRate, defaultPlaybackRate } = voiceSound as unknown as AudioState;
+    return `${speedButton.getAttribute('aria-label')}:${playbackRate}:${defaultPlaybackRate}`;
+  });
+  check(
+    'the speed goes round, says which it is and outlasts loading the file',
+    speeds.join(),
+    'Playback speed, 1.5X:1.5:1.5,Playback speed, 2X:2:2,Playback speed, 1X:1:1'
+  );
+  cardDom.fire(cardDom.all('.discord-audio-volume')[1], 'click', clickInit);
+  check(
+    'each player mutes its own audio',
+    [voiceSound, cardSound].map((audio) => (audio as unknown as AudioState).muted).join(),
+    'false,true'
+  );
+  check(
+    'and says so',
+    cardDom
+      .all('.discord-audio-volume')
+      .map((volume) => volume.getAttribute('aria-pressed'))
+      .join(),
+    'false,true'
+  );
+  const playLabels = () =>
+    cardDom
+      .all('.discord-voice-play-button')
+      .map((play) => play.getAttribute('aria-label'))
+      .join();
+  const whilePlaying = playLabels();
+  [voiceSound, cardSound].forEach((audio) => {
+    (audio as unknown as AudioState).paused = true;
+    cardDom.fire(audio, 'pause', mediaInit);
+  });
+  check(
+    'the play button is named after what it does',
+    `${whilePlaying} / ${playLabels()}`,
+    'Pause voice message,Pause / Play voice message,Play'
+  );
+  const wave = cardDom.one('.discord-voice-waveform');
+  (wave as unknown as { getBoundingClientRect: () => unknown }).getBoundingClientRect = () => ({
+    left: 100,
+    width: 200,
+  });
+  const voiceState = voiceSound as unknown as AudioState;
+  const clickWave = (clientX: number) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const event = new (cardDom.doc.defaultView as any).MouseEvent('click', clickInit);
+    event.clientX = clientX;
+    wave.dispatchEvent(event);
+    return voiceState.currentTime;
+  };
+  check('a click on the waveform seeks', [clickWave(150), clickWave(300)].join(), '2.5,10');
+  const pressWave = (key: string) => {
+    cardDom.fire(wave, 'keydown', keyInit(key));
+    return voiceState.currentTime;
+  };
+  check(
+    'and so do the keys of a slider',
+    ['Home', 'ArrowRight', 'ArrowLeft', 'End', 'a'].map(pressWave).join(),
+    '0,5,0,10,10'
+  );
+  check('which it is', `${wave.getAttribute('role')} ${wave.getAttribute('tabindex')}`, 'slider 0');
+
+  Object.assign(voiceState, { error: {}, paused: false });
+  cardDom.fire(voiceSound, 'error', mediaInit);
+  const brokenPlay = cardDom.one('.discord-voice-play-button');
+  check(
+    'audio that cannot be loaded says so and does not look like it plays',
+    `${cardDom.one('.discord-voice-duration').textContent} ${brokenPlay.getAttribute('aria-label')} ${brokenPlay.classList.contains('is-playing')}`,
+    'Unavailable Unavailable, try again false'
+  );
+  const retried: string[] = [];
+  Object.assign(voiceState, {
+    load: () => {
+      retried.push('load');
+      Object.assign(voiceState, { error: null, paused: true });
+    },
+    play: () => {
+      retried.push('play');
+      return Promise.resolve();
+    },
+  });
+  cardDom.fire(brokenPlay, 'click', clickInit);
+  check('and is loaded again by its button', retried.join(), 'load,play');
+
+  let loads = 0;
+  Object.assign(voiceState, { duration: NaN, readyState: 0, currentTime: 0, load: () => loads++ });
+  clickWave(200);
+  Object.assign(voiceState, { duration: 10, readyState: 1 });
+  voiceState.onloadedmetadata?.();
+  check('a voice message that was never played is loaded to seek in it', `${loads} ${voiceState.currentTime}`, '1 5');
+  Object.assign(voiceState, { duration: Infinity, currentTime: 3 });
+  cardDom.one('.discord-voice-duration').textContent = '0:10';
+  cardDom.fire(voiceSound, 'timeupdate', mediaInit);
+  clickWave(200);
+  check(
+    'audio that does not know its length keeps the one it came with, and does not seek',
+    `${cardDom.one('.discord-voice-duration').textContent} ${voiceState.currentTime} ${loads}`,
+    '0:10 3 1'
+  );
+  const trackInput = cardDom.one('.discord-audio-track') as unknown as { value: string };
+  trackInput.value = '0.2';
+  cardDom.fire(trackInput, 'input', mediaInit);
+  check('the track seeks', (cardSound as unknown as AudioState).currentTime, 2);
 
   // the time of a message, in the format of whoever reads it
   const stamp = '2026-01-02T15:04:00.000Z';

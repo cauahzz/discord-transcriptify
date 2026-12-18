@@ -441,6 +441,13 @@ export function buildShowcase(kit: DemoKit): Message[] {
     ...extra,
   });
   add(mia, 1, {
+    content: 'Files, each with the icon of its type',
+    attachments: ['invoice.pdf', 'photos.zip', 'stock.xlsx', 'care-guide.docx', 'mug.sketch', 'firmware.bin'].map(
+      (name, i) =>
+        file(`64${i}`, name, 'application/octet-stream', `https://cdn.discordapp.com/attachments/1/64${i}/${name}`)
+    ),
+  });
+  add(mia, 1, {
     content: 'A video and a song',
     attachments: [
       file('625', 'unboxing.mp4', 'video/mp4', clip, { width: 480, height: 270 }),

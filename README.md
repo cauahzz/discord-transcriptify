@@ -101,7 +101,7 @@ push.
   chips.
 - **Attachments**: images and videos inline; audio with a player; several images as one grid; any other file as a
   card with its name, size and a download link.
-- **Voice messages**: waveform, duration and a play button.
+- **Voice messages and audio files**: waveform, speed, seeking and mute, like the client.
 - **Polls**: answers, vote bars and the poll result message. The closing time is shown as a date,
   never as time left.
 - **Forwarded messages**: content, attachments, embeds and components of the forwarded snapshot.
@@ -223,7 +223,7 @@ await createTranscript(channel, {
     search: true, // search the messages
     memberList: true, // members and how many messages each one sent
     pinnedMessages: true, // list of pinned messages
-    voicePlayer: true, // play button and waveform on voice messages
+    voicePlayer: true, // the player of voice messages and audio files
     threadModal: true, // open a thread in a panel beside the channel, and list the saved threads in the header
     serverTags: true, // server tag next to the author's name
     selectMenus: true, // close an open select menu on a click elsewhere or Escape

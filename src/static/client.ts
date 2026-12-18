@@ -371,11 +371,12 @@ export const enableMessageSearch = `
     });
   };
 
-  // the header is inside the observed element, and the search itself writes to it (the counter), so its changes are not page changes
+  // the header is inside the observed element, and the search itself writes to it (the counter), so its changes are
+  // not page changes; neither is the clock of an audio player, which changes several times a second
   const onPageChange = (records) => {
     const outside = records.some((record) => {
       const node = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-      return !(node && node.closest('.discord-transcript-header-bar'));
+      return !(node && node.closest('.discord-transcript-header-bar, .discord-voice-message, .discord-custom-file-base'));
     });
     if (outside) scheduleSearchRefresh();
   };
@@ -647,59 +648,215 @@ export const enablePinnedMessages = `
   });
 })();
 `;
-export const enableVoicePlayback = `
+/**
+ * The player of voice messages and audio files. Both keep the native controls
+ * in the markup for a page without this script, which builds its own instead.
+ */
+export const enableAudioPlayback = `
 (() => {
   const t = window.__transcript;
   const PLAYING = 'is-playing';
+  const SPEEDS = [1, 1.5, 2];
+  const SEEK_STEP = 5;
+  const UNAVAILABLE = 'Unavailable';
+  const PLAYERS = '.discord-voice-message, .discord-custom-file-base';
 
-  const playersIn = (audio) => audio.closest('.discord-voice-message');
-  const isVoiceAudio = (node) => node instanceof Element && node.tagName === 'AUDIO' && playersIn(node) !== null;
-  const buttonOf = (audio) => {
-    const message = playersIn(audio);
-    return message ? message.querySelector('.discord-voice-play-button') : null;
+  const icon = (paths) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
+  const path = (className, d) => '<path class="' + className + '" fill="currentColor" d="' + d + '" />';
+  const PLAY_ICON = icon(
+    path('discord-voice-icon-play', 'M9.25 3.35C7.87 2.45 6 3.38 6 4.96v14.08c0 1.58 1.87 2.5 3.25 1.61l10.85-7.04a1.9 1.9 0 0 0 0-3.22L9.25 3.35Z') +
+      path('discord-voice-icon-pause', 'M6 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H6ZM15 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3Z')
+  );
+  const VOLUME_ICON = icon(
+    path('', 'M12 3a1 1 0 0 0-1-1h-.06a1 1 0 0 0-.74.32L5.92 7H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2.92l4.28 4.68a1 1 0 0 0 .74.32H11a1 1 0 0 0 1-1V3Z') +
+      path('discord-audio-icon-on', 'M15.1 20.75c-.58.14-1.1-.33-1.1-.92v-.03c0-.5.37-.92.85-1.05a7 7 0 0 0 0-13.5A1.11 1.11 0 0 1 14 4.2v-.03c0-.6.52-1.06 1.1-.92a9 9 0 0 1 0 17.5ZM15.16 16.51c-.57.28-1.16-.2-1.16-.83v-.14c0-.43.28-.8.63-1.02a3 3 0 0 0 0-5.04c-.35-.23-.63-.6-.63-1.02v-.14c0-.63.59-1.1 1.16-.83a5 5 0 0 1 0 9.02Z') +
+      path('discord-audio-icon-off', 'M22.7 8.3a1 1 0 0 1 0 1.4L20.42 12l2.3 2.3a1 1 0 0 1-1.42 1.4L19 13.42l-2.3 2.3a1 1 0 0 1-1.4-1.42L17.58 12l-2.3-2.3a1 1 0 0 1 1.42-1.4L19 10.58l2.3-2.3a1 1 0 0 1 1.4 0Z')
+  );
+
+  const clock = (seconds) => {
+    if (!Number.isFinite(seconds)) return '-:--';
+    const total = Math.max(0, Math.floor(seconds));
+    return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+  };
+
+  const button = (className, label, html) => {
+    const element = document.createElement('button');
+    element.setAttribute('type', 'button');
+    element.className = className;
+    element.setAttribute('aria-label', label);
+    element.innerHTML = html;
+    return element;
+  };
+
+  const playerOf = (audio) => (audio instanceof Element && audio.tagName === 'AUDIO' ? audio.closest(PLAYERS) : null);
+
+  // a stream or a recording without a length in its header reports Infinity
+  const hasLength = (audio) => Number.isFinite(audio.duration) && audio.duration > 0;
+
+  const write = (element, text) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+
+  // everything a player shows about its audio, whatever happened to it
+  const update = (audio) => {
+    const player = playerOf(audio);
+    if (!player) return;
+    // a file that cannot be loaded, such as an expired link, still counts as playing for the browser
+    const broken = Boolean(audio.error);
+    const playing = !audio.paused && !broken;
+    const progress = hasLength(audio) ? audio.currentTime / audio.duration : 0;
+    const play = player.querySelector('.discord-voice-play-button');
+    player.classList.toggle(PLAYING, playing);
+    player.classList.toggle('is-muted', Boolean(audio.muted));
+    if (play) {
+      play.classList.toggle(PLAYING, playing);
+      const voice = player.classList.contains('discord-voice-message');
+      play.setAttribute(
+        'aria-label',
+        broken ? UNAVAILABLE + ', try again' : (playing ? 'Pause' : 'Play') + (voice ? ' voice message' : '')
+      );
+    }
+    const volume = player.querySelector('.discord-audio-volume');
+    if (volume) volume.setAttribute('aria-pressed', String(Boolean(audio.muted)));
+    const position = broken ? UNAVAILABLE : clock(audio.currentTime) + ' / ' + clock(audio.duration);
+
+    const bars = player.querySelectorAll('.discord-voice-waveform-bar');
+    bars.forEach((bar, index) => bar.classList.toggle('is-played', index < progress * bars.length));
+    const duration = player.querySelector('.discord-voice-duration');
+    // a voice message counts down, and goes back to its length once it is over
+    if (duration && broken) {
+      write(duration, UNAVAILABLE);
+    } else if (duration && hasLength(audio)) {
+      write(duration, clock(progress < 1 ? Math.ceil(audio.duration - audio.currentTime) : audio.duration));
+    }
+    const waveform = player.querySelector('.discord-voice-waveform');
+    if (waveform) {
+      waveform.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+      waveform.setAttribute('aria-valuetext', position);
+    }
+
+    const time = player.querySelector('.discord-audio-time');
+    const track = player.querySelector('.discord-audio-track');
+    if (!time || !track) return;
+    write(time, position);
+    track.value = progress;
+    track.setAttribute('aria-valuetext', position);
+    track.style.setProperty('--progress', progress * 100 + '%');
+  };
+
+  const seek = (audio, ratio) => {
+    if (hasLength(audio)) {
+      audio.currentTime = Math.min(1, Math.max(0, ratio)) * audio.duration;
+      return;
+    }
+    if (audio.readyState !== 0) return;
+    // a voice message is not loaded until it is used, and has no length before that
+    audio.onloadedmetadata = () => {
+      audio.onloadedmetadata = null;
+      seek(audio, ratio);
+    };
+    audio.preload = 'metadata';
+    // one that is about to play is loading already, and loading it again would stop it
+    if (audio.paused) audio.load();
+  };
+
+  const volumeButton = (audio) => {
+    const element = button('discord-audio-volume', 'Mute', VOLUME_ICON);
+    element.addEventListener('click', () => {
+      audio.muted = !audio.muted;
+      update(audio);
+    });
+    return element;
+  };
+
+  const enhanceVoice = (player, audio) => {
+    const speed = button('discord-voice-speed', 'Playback speed, 1X', '1X');
+    speed.addEventListener('click', () => {
+      const next = SPEEDS[(SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length];
+      // the default too: starting a file that was not loaded yet goes back to it
+      audio.defaultPlaybackRate = audio.playbackRate = next;
+      speed.textContent = next + 'X';
+      speed.setAttribute('aria-label', 'Playback speed, ' + next + 'X');
+    });
+    player.insertBefore(speed, audio);
+    player.insertBefore(volumeButton(audio), audio);
+
+    const waveform = player.querySelector('.discord-voice-waveform');
+    if (!waveform) return;
+    waveform.addEventListener('click', (event) => {
+      const box = waveform.getBoundingClientRect();
+      seek(audio, (event.clientX - box.left) / box.width);
+    });
+
+    // without the script the waveform is a picture; here it is the only way to seek
+    waveform.removeAttribute('aria-hidden');
+    Object.entries({ role: 'slider', tabindex: '0', 'aria-label': 'Seek', 'aria-valuemin': '0', 'aria-valuemax': '100' }).forEach(
+      ([name, value]) => waveform.setAttribute(name, value)
+    );
+    waveform.addEventListener('keydown', (event) => {
+      const steps = { ArrowLeft: -SEEK_STEP, ArrowDown: -SEEK_STEP, ArrowRight: SEEK_STEP, ArrowUp: SEEK_STEP };
+      const step = steps[event.key];
+      if (step === undefined && event.key !== 'Home' && event.key !== 'End') return;
+      event.preventDefault();
+      if (step === undefined) seek(audio, event.key === 'Home' ? 0 : 1);
+      else seek(audio, hasLength(audio) ? (audio.currentTime + step) / audio.duration : 0);
+    });
+    update(audio);
+  };
+
+  const enhanceCard = (player, audio) => {
+    const controls = document.createElement('div');
+    controls.className = 'discord-audio-player';
+    const time = document.createElement('span');
+    time.className = 'discord-audio-time';
+    const track = document.createElement('input');
+    track.className = 'discord-audio-track';
+    Object.entries({ type: 'range', min: '0', max: '1', step: 'any', 'aria-label': 'Seek' }).forEach(([name, value]) =>
+      track.setAttribute(name, value)
+    );
+    track.addEventListener('input', () => seek(audio, Number(track.value)));
+    [button('discord-voice-play-button', 'Play', PLAY_ICON), time, track, volumeButton(audio)].forEach((part) =>
+      controls.appendChild(part)
+    );
+    player.insertBefore(controls, audio);
+    update(audio);
   };
 
   t.onReady(() => {
-    document.querySelectorAll('.discord-voice-message audio').forEach((audio) => {
-      // the native controls stay in the markup for pages without this script
+    document.querySelectorAll('.discord-voice-message audio, .discord-custom-file-base audio').forEach((audio) => {
+      const player = playerOf(audio);
       audio.removeAttribute('controls');
-      playersIn(audio).classList.add('is-enhanced');
+      player.classList.add('is-enhanced');
+      if (player.classList.contains('discord-voice-message')) enhanceVoice(player, audio);
+      else enhanceCard(player, audio);
     });
   });
 
   document.addEventListener('click', (event) => {
-    const button = event.target instanceof Element ? event.target.closest('.discord-voice-play-button') : null;
-    const message = button && button.closest('.discord-voice-message');
-    const audio = message && message.querySelector('audio');
+    const play = event.target instanceof Element ? event.target.closest('.discord-voice-play-button') : null;
+    const player = play && play.closest(PLAYERS);
+    const audio = player && player.querySelector('audio');
     if (!audio) return;
 
+    if (audio.error) audio.load();
     if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   });
 
-  // media events do not bubble; the capture phase sees them for every audio element. They also cover a message paused because another one started
+  // media events do not bubble; the capture phase sees them for every audio element
   document.addEventListener(
     'play',
     (event) => {
-      const audio = event.target;
-      if (!isVoiceAudio(audio)) return;
-      document.querySelectorAll('.discord-voice-message audio').forEach((other) => {
-        if (other !== audio && !other.paused) other.pause();
+      if (!playerOf(event.target)) return;
+      document.querySelectorAll('.discord-voice-message audio, .discord-custom-file-base audio').forEach((other) => {
+        if (other !== event.target && !other.paused) other.pause();
       });
-      const button = buttonOf(audio);
-      if (button) button.classList.add(PLAYING);
     },
     true
   );
-
-  const stopped = (event) => {
-    const audio = event.target;
-    if (!isVoiceAudio(audio)) return;
-    const button = buttonOf(audio);
-    if (button) button.classList.remove(PLAYING);
-  };
-  document.addEventListener('pause', stopped, true);
-  document.addEventListener('ended', stopped, true);
+  ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'volumechange', 'error'].forEach((type) =>
+    document.addEventListener(type, (event) => update(event.target), true)
+  );
 })();
 `;
 export const enableThreadModal = `

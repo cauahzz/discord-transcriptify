@@ -6,6 +6,15 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Voice messages have the speed and mute buttons of the client, count down while they play, fill their
+  waveform and can be sought by clicking on it. Audio files get the player of the client instead of the
+  one of the browser. Both work with the keyboard and are part of `ui.voicePlayer`, and without it the
+  native controls stay. Audio that can no longer be loaded says "Unavailable".
+- A file has the icon of its type: archive, PDF, document, spreadsheet, After Effects, Illustrator and
+  Sketch.
+
 ### Fixed
 
 - The card of a thread always said "1m ago". It now says how long ago the last message was when the
@@ -26,6 +35,10 @@ All notable changes to this project are listed here. The format follows
   at most 100 per transcript.
 - The time of a message follows the locale of the reader. It was always on a 12-hour clock, and with
   `hydrate` it was in the time zone of the server.
+- An image or video that browsers cannot show, such as `.psd` or `.mkv`, is a file card instead of a
+  broken picture or an empty player. `resolveImageSrc` is still called for such an image, which is
+  shown if it comes back in a format browsers have.
+- The waveform of a voice message is as long as the message, with the bars of the client.
 
 ## [1.3.0] - 2026-12-18
 
