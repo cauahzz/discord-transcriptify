@@ -1,12 +1,14 @@
 /**
  * Builds the live demo and the README screenshots from a made-up support
- * ticket, so neither needs a bot or a real server.
+ * ticket and a showcase of everything else, so neither needs a bot or a real
+ * server.
  * Run with: npm run demo -- [outDir]
  */
 import { Client, Collection, SnowflakeUtil, type Message, type TextChannel, type ThreadChannel } from 'discord.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExportReturnType, generateFromMessages, type GenerateFromMessagesOptions } from '../src';
+import { buildShowcase, fillPictures, resolveInvite, type DemoKit } from './showcase';
 
 const outDir = process.argv[2] ?? join(__dirname, 'out');
 
@@ -16,11 +18,13 @@ const THREAD_ID = '1427001234567890456';
 
 // placeholder pictures drawn inline, so the demo loads nothing it does not carry
 function picture(label: string, from: string, to: string, width = 800, height = 500) {
+  // one or two letters are an icon, anything longer a caption
+  const fontSize = Math.round(height / (label.length <= 2 ? 2.2 : 9));
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
     `<rect width="${width}" height="${height}" fill="url(#g)"/>` +
-    `<text x="50%" y="52%" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${Math.round(height / 9)}" font-weight="700" fill="rgba(255,255,255,0.92)">${label}</text>` +
+    `<text x="50%" y="${label.length <= 2 ? 66 : 52}%" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="rgba(255,255,255,0.92)">${label}</text>` +
     '</svg>';
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
 }
@@ -426,6 +430,21 @@ const threadMessages = [
 thread.messages.fetch = (async () =>
   new Collection([...threadMessages].reverse().map((message) => [message.id, message]))) as any;
 
+const kit: DemoKit = {
+  client,
+  guild,
+  channel,
+  cast: { mia, leo, sam, bot },
+  roles: { support: '1290000000000000021', manager: '1290000000000000022' },
+  post: post as DemoKit['post'],
+  user,
+  role,
+  picture,
+  image,
+  chime,
+};
+const showcase = buildShowcase(kit);
+
 const voice = chime(4);
 const options: GenerateFromMessagesOptions<ExportReturnType.String> = {
   returnType: ExportReturnType.String,
@@ -438,14 +457,15 @@ const options: GenerateFromMessagesOptions<ExportReturnType.String> = {
     resolveUser: (id) => client.users.cache.get(id) ?? null,
     resolveRole: (id) => guild.roles.cache.get(id) ?? null,
     resolveVoiceSrc: () => voice,
+    resolveInvite,
   },
 };
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
-  const pages = { index: [...conversation, ...components], conversation, components };
+  const pages = { index: [...conversation, ...components, ...showcase], conversation, components, showcase };
   for (const [name, messages] of Object.entries(pages)) {
-    const html = await generateFromMessages(messages, channel, options);
+    const html = await fillPictures(await generateFromMessages(messages, channel, options), kit);
     writeFileSync(join(outDir, `${name}.html`), html);
     console.log(`${name}.html  ${(html.length / 1024).toFixed(0)} kB`);
   }
