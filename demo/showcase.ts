@@ -35,6 +35,8 @@ export interface DemoKit {
 }
 
 const ACME_GUILD = '412345678901234567';
+const GLAZE_GUILD = '612345678901234567';
+const KILN_GUILD = '712345678901234567';
 const MAKERS_GUILD = '812345678901234567';
 
 const INVITES: Record<string, InviteData | null> = {
@@ -65,18 +67,62 @@ const INVITES: Record<string, InviteData | null> = {
   },
 };
 
+INVITES['acme-demo-glaze'] = {
+  code: 'acme-demo-glaze',
+  guild: {
+    id: GLAZE_GUILD,
+    name: 'Glaze Lab',
+    icon: 'glazeicon',
+    description:
+      'Recipes, test tiles and kiln logs from people who cannot leave a good glaze alone. Bring your failures too, they are the interesting part.',
+    features: ['COMMUNITY', 'DISCOVERABLE', 'PARTNERED'],
+  },
+  profile: { traits: [{ label: 'Hidden by the long description' }] },
+  approximate_member_count: 9_871,
+  approximate_presence_count: 804,
+};
+INVITES['acme-demo-kiln'] = {
+  code: 'acme-demo-kiln',
+  guild: {
+    id: KILN_GUILD,
+    name: 'Kiln Games',
+    icon: 'kilnicon',
+    description: 'The games we play while it cools.',
+    features: ['COMMUNITY', 'DISCOVERABLE', 'MEMBER_VERIFICATION_MANUAL_APPROVAL'],
+  },
+  games: ['Mug Quest', 'Clay Racers', 'Potters Online', 'Kiln Panic', 'Saucers'].map((name, i) => ({
+    id: `51234567890123456${i}`,
+    name,
+    icon: `gameicon${i}`,
+  })),
+  profile: {
+    game_application_ids: ['0', '1', '2', '3', '4', '5', '6'],
+    game_activity: { '512345678901234560': { activity_level: 2 } },
+    traits: [{ label: 'Co-op' }, { label: 'Cosy' }],
+  },
+  approximate_member_count: 2_455,
+  approximate_presence_count: 391,
+};
+
 export const resolveInvite = (code: string) => INVITES[code] ?? null;
 
 /** Puts drawn pictures where the page would ask Discord for files that do not exist. */
 export async function fillPictures(html: string, { picture }: DemoKit) {
   // the card blows this one up for its banner, which browsers draw from pixels and not from an SVG
-  const svg = picture('M', '#0f766e', '#0f766e', 128, 128).split(',')[1];
+  const svg = picture('M', '#0f766e', '#14b8a6', 128, 128).split(',')[1];
+  const gameIcons = ['#5865f2', '#f0883e', '#2d7d46', '#ed4245', '#0f766e'].map((color, i) => [
+    `gameicon${i}`,
+    picture('', color, '#1a1a1e', 64, 64),
+  ]);
   const makersIcon = await sharp(Buffer.from(svg, 'base64')).png().toBuffer();
 
   const pictures: Record<string, string> = {
     acmebanner: picture('', '#5865f2', '#eb459e', 600, 144),
     acmeicon: picture('A', '#5865f2', '#3c45a5', 128, 128),
     makersicon: `data:image/png;base64,${makersIcon.toString('base64')}`,
+    ...Object.fromEntries(gameIcons),
+    glazeicon: picture('G', '#9d174d', '#f472b6', 128, 128),
+    kilnicon: picture('K', '#b45309', '#f59e0b', 128, 128),
     acmebadge: picture('', '#fee75c', '#f0883e', 32, 32),
     designicon: picture('', '#eb459e', '#5865f2', 64, 64),
     SPOILER_surprise: picture('Surprise!', '#eb459e', '#5865f2'),
@@ -230,6 +276,8 @@ export function buildShowcase(kit: DemoKit): Message[] {
   section('Invites', 'The card under an invite link');
   add(nova, 1, { content: 'Join us: https://discord.gg/acme-demo-community' });
   add(nova, 1, { content: 'A smaller one: https://discord.gg/acme-demo-makers' });
+  add(nova, 1, { content: 'A partner with a lot to say: https://discord.gg/acme-demo-glaze' });
+  add(nova, 1, { content: 'One with games, that you apply to: https://discord.gg/acme-demo-kiln' });
   add(nova, 1, { content: 'And one that expired: https://discord.gg/acme-demo-expired' });
 
   section('Buttons and select menus', 'Every style and every kind');

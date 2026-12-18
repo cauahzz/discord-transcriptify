@@ -10,7 +10,7 @@ import {
 import { prerenderToNodeStream } from 'react-dom/static';
 import React from 'react';
 import { buildProfiles } from '../utils/buildProfiles';
-import { revealSpoiler, scrollToMessage, showRelativeTimes } from '../static/client';
+import { finishInvites, revealSpoiler, scrollToMessage, showTimes } from '../static/client';
 import { prelude as clientPrelude } from '../static/prelude';
 import { readFileSync } from 'fs';
 import path from 'path';
@@ -97,7 +97,9 @@ export default async function render({
           }}
         />
 
-        <script dangerouslySetInnerHTML={{ __html: showRelativeTimes }} />
+        <script dangerouslySetInnerHTML={{ __html: showTimes }} />
+
+        {callbacks.resolveInvite && <script dangerouslySetInnerHTML={{ __html: finishInvites }} />}
 
         {/* scripts of the enabled features, after the prelude they share */}
         {featureScripts.length > 0 && <script dangerouslySetInnerHTML={{ __html: clientPrelude }} />}

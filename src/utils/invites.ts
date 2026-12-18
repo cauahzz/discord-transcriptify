@@ -13,11 +13,15 @@ export type InviteData = {
     description: string | null;
     features: string[];
   };
+  /** the first games of `profile.game_application_ids`; Discord's answer does not name them, the built-in lookup adds them */
+  games?: { id: string; name: string; icon: string | null }[];
   profile?: {
     custom_banner_hash?: string | null;
     tag?: string | null;
     badge_hash?: string | null;
     premium_tier?: number;
+    game_application_ids?: string[];
+    game_activity?: Record<string, { activity_score?: number; activity_level?: number } | undefined>;
     traits?: { label: string; emoji_id?: string | null; emoji_name?: string | null; emoji_animated?: boolean }[];
   } | null;
   approximate_member_count?: number;
@@ -35,6 +39,9 @@ export type ResolveInviteCallback = (code: string) => Awaitable<InviteData | nul
 // message authors choose the links, so one transcript must not turn into any number of requests
 const MAX_LOOKUPS = 100;
 const MAX_CARDS_PER_MESSAGE = 10;
+
+/** How many games a card shows before it counts the rest. */
+export const MAX_GAMES = 5;
 
 const CODE = /(`+)[^]*?\1/g;
 const INVITE_LINK =

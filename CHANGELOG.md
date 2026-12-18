@@ -18,6 +18,12 @@ All notable changes to this project are listed here. The format follows
 - With `saveThreadMessages`, the card of a thread always shows the last saved message, and a search
   finds that message once instead of also in the message above it.
 - A message with a thread always has its avatar and name, which the line to the thread starts from.
+- The card of an invite shows the badge of a partnered and of a discoverable server, the games of the
+  server, every trait instead of one row of them, and "Apply to Join" where members are reviewed. A
+  long description fades out on its third line when the card would grow too tall, a game that is played
+  a lot has its flame, and a server without a banner gets the main colour of
+  its icon. The built-in lookup asks for the first five games of each server, one request per game and
+  at most 100 per transcript.
 
 ## [1.3.0] - 2026-12-18
 

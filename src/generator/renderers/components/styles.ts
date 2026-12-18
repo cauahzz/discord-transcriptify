@@ -1760,6 +1760,11 @@ export const globalStyles = `
     height: 20px;
   }
 
+  /* the globe is a pixel taller than the row in the client, which can decide whether the card is cut */
+  .discord-invite-card-title:has(.discord-invite-card-badge--discoverable) {
+    height: 21px;
+  }
+
   .discord-invite-card-name {
     overflow: hidden;
     color: var(--dt-text-strong);
@@ -1783,6 +1788,10 @@ export const globalStyles = `
 
   .discord-invite-card-badge--verified {
     color: #3d9e60;
+  }
+
+  .discord-invite-card-badge--partnered {
+    color: #5865f2;
   }
 
   .discord-invite-card-badge svg + svg {
@@ -1830,8 +1839,80 @@ export const globalStyles = `
     background: #3d9e60;
   }
 
-  .discord-invite-card-description {
+  .discord-invite-card-body {
+    display: grid;
+    gap: 16px;
     margin: 0 16px 16px;
+  }
+
+  /* a card that would grow too tall under a description past two lines shows none of the rest, and fades it out on the third */
+  .discord-invite-card-body.is-collapsed {
+    position: relative;
+    height: 64px;
+    margin-bottom: 0;
+    overflow: hidden;
+  }
+
+  .discord-invite-card-info:has(.discord-invite-card-badge--discoverable) + .is-collapsed {
+    height: 63px;
+  }
+
+  .discord-invite-card-body.is-collapsed::after {
+    content: '';
+    position: absolute;
+    inset: 8px 0 0;
+    background: linear-gradient(transparent, var(--dt-surface) 48px);
+  }
+
+  .discord-invite-card-games {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--dt-text);
+    font-weight: 500;
+  }
+
+  .discord-invite-card-games img,
+  .discord-invite-card-games span {
+    box-sizing: border-box;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 4px;
+  }
+
+  .discord-invite-card-game {
+    position: relative;
+    height: 26px;
+  }
+
+  .discord-invite-card-game:only-child {
+    margin-right: 4px;
+  }
+
+  .discord-invite-card-game svg {
+    position: absolute;
+    top: -4px;
+    left: 16px;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--dt-surface);
+  }
+
+  .discord-invite-card-games span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .discord-invite-card-description {
     overflow-wrap: anywhere;
   }
 
@@ -1839,9 +1920,6 @@ export const globalStyles = `
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    height: 28px;
-    margin: 0 16px 16px;
-    overflow: hidden;
   }
 
   .discord-invite-card-trait {

@@ -34,7 +34,7 @@ import { applyServerTags, enableVoicePlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
-import { showRelativeTimes } from '../src/static/client';
+import { finishInvites, showTimes } from '../src/static/client';
 import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { hasFlag } from '../src/utils/utils';
@@ -1281,7 +1281,8 @@ async function main() {
       features: resolveFeatures({ fetchMembers: false }),
       threads: new Map(),
       filtered: false,
-      callbacks: everywhereCallbacks,
+      // any lookup will do: the messages have no invite, but the page has the script of the cards
+      callbacks: { ...everywhereCallbacks, resolveInvite: () => undefined },
       poweredBy: true,
       footerText: 'Exported {number} message{s}.',
       favicon: 'guild',
@@ -2910,13 +2911,81 @@ async function main() {
   boxDom.fire(boxes[1], 'click', clickInit);
   check('a box without messages does nothing', boxOverlay.classList.contains('is-open'), false);
 
+  // the cards of invites: one is cut short when its description passes two lines and the card the height of a cut one
+  const cutCards = { short: [36, 200], long: [54, 98], fits: [54, 96] };
+  const inviteDom = dom(
+    Object.keys(cutCards)
+      .map((id) => `<div></div><div id="${id}"><div class="discord-invite-card-description"></div><p></p></div>`)
+      .join('')
+  );
+  Object.entries(cutCards).forEach(([id, [, height]]) => {
+    const card = inviteDom.one(`#${id}`);
+    const sized = (element: unknown, sizes: object) =>
+      Object.entries(sizes).forEach(([key, value]) => Object.defineProperty(element, key, { value }));
+    sized(card.previousElementSibling, { offsetHeight: 56 });
+    sized(card.firstElementChild, { offsetTop: 0 });
+    sized(card.lastElementChild, { offsetTop: height - 26, offsetHeight: 26 });
+  });
+  new Function('document', 'ResizeObserver', finishInvites)(
+    inviteDom.doc,
+    class {
+      constructor(private report: (entries: unknown[]) => void) {}
+      observe(target: { parentElement: { id: keyof typeof cutCards } }) {
+        this.report([{ target, contentRect: { height: cutCards[target.parentElement.id][0] } }]);
+      }
+    }
+  );
+  inviteDom.fire(inviteDom.doc, 'DOMContentLoaded', {});
+  check(
+    'an invite card is cut only when the description is long and the card too tall',
+    inviteDom
+      .all('.is-collapsed')
+      .map((body) => body.id)
+      .join(),
+    'long'
+  );
+
+  const bannerDom = dom(
+    '<body><div id="banner"><img class="discord-invite-card-banner-icon" src="i.png"></div></body>'
+  );
+  const createElement = bannerDom.doc.createElement.bind(bannerDom.doc);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (bannerDom.doc as any).createElement = (tag: string) =>
+    tag === 'canvas'
+      ? {
+          getContext: () => ({
+            drawImage() {},
+            getImageData: () => ({ data: Array.from({ length: 64 * 64 }, () => [200, 40, 40, 255]).flat() }),
+          }),
+        }
+      : createElement(tag);
+  new Function('document', 'ResizeObserver', 'Image', finishInvites)(
+    bannerDom.doc,
+    class {
+      observe() {}
+    },
+    class {
+      onload = () => {};
+      set src(_: string) {
+        this.onload();
+      }
+    }
+  );
+  bannerDom.fire(bannerDom.doc, 'DOMContentLoaded', {});
+  const banner = bannerDom.one('#banner');
+  check(
+    'a server without a banner gets the colour of its icon',
+    `${/rgb\(204,44,44\) 85/.test(banner.getAttribute('style') ?? '')} ${banner.querySelector('img')}`,
+    'true null'
+  );
+
   // how long ago the last message of a thread was
   const agoOf = (minutes: number) => {
     const iso = new Date(Date.now() - minutes * 60_000 - 1000).toISOString();
     const agoDom = dom(
       `<body><time data-relative-time="${iso}">x</time><discord-thread-message data-relative-time="${iso}"><span class="discord-thread-message-timestamp">x</span></discord-thread-message></body>`
     );
-    agoDom.run(showRelativeTimes);
+    agoDom.run(showTimes);
     agoDom.fire(agoDom.doc, 'DOMContentLoaded', {});
     const bar = agoDom.one('discord-thread-message');
     const texts = [agoDom.one('time').textContent, bar.getAttribute('relative-timestamp'), bar.textContent];
@@ -3688,13 +3757,50 @@ async function main() {
       true
     );
 
+    const withGuild = (features: string[], extra: Partial<InviteData> = {}) =>
+      cardsFor(['discord.gg/djs'], () => ({ ...server, guild: { ...server.guild!, features }, ...extra }));
+    const badges: string[] = [];
+    for (const features of [
+      ['COMMUNITY', 'DISCOVERABLE', 'PARTNERED', 'VERIFIED'],
+      ['COMMUNITY', 'DISCOVERABLE', 'PARTNERED'],
+      ['COMMUNITY', 'DISCOVERABLE'],
+      ['COMMUNITY'],
+      [],
+    ]) {
+      const html = await withGuild(features);
+      badges.push(/card-badge--(\w+)" title="([^"]*)"/.exec(html)?.slice(1).join(':') ?? 'none');
+    }
+    check(
+      'a server shows one badge, the one the client picks',
+      badges.join(' '),
+      'verified:Verified &amp; Partnered partnered:Discord Partner discoverable:Discoverable Server community:Community Server none'
+    );
+    check(
+      'a server that reviews its members is applied to',
+      (await withGuild(['MEMBER_VERIFICATION_MANUAL_APPROVAL'])).includes('>Apply to Join</a>'),
+      true
+    );
+    const gamesOf = async (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => String(i + 1));
+      const html = await withGuild([], {
+        games: ids.slice(0, 5).map((id) => ({ id, name: `Game ${id}`, icon: 'ic' })),
+        profile: { game_application_ids: ids },
+      });
+      const row = /class="discord-invite-card-games">([^]*?)<\/div>/.exec(html)?.[1] ?? '';
+      return `${row.split('<img').length - 1} ${row.replace(/<!-- -->|<[^>]*>/g, '')}`;
+    };
+    check('one game is named', await gamesOf(1), '1 Game 1');
+    check('several are icons, and past five they are counted', await gamesOf(8), '5 +3');
+
     const bare = await cardsFor(['discord.gg/djs'], () => ({
       code: 'djs',
       guild: { id: '222078108977594368', name: "Bob's Shop", icon: null, description: null, features: [] },
     }));
     check(
       'a server with nothing but a name',
-      bare.includes('<span>BS</span>') && !bare.includes('card-badge') && !bare.includes('card-description'),
+      bare.includes('<span>BS</span>') &&
+        !bare.includes('class="discord-invite-card-badge') &&
+        !bare.includes('class="discord-invite-card-body'),
       true
     );
     const invalid = await cardsFor(['discord.gg/gone'], () => null);
@@ -3704,17 +3810,17 @@ async function main() {
       true
     );
     const unknown = await cardsFor(['discord.gg/djs'], () => undefined);
-    check('undefined keeps only the link', unknown.includes('discord-invite-'), false);
+    check('undefined keeps only the link', unknown.includes('class="discord-invite-'), false);
     const failing = await cardsFor(['discord.gg/djs'], () => {
       throw new Error('offline');
     });
     check(
       'a lookup that throws keeps the transcript',
-      failing.includes('discord.gg/djs') && !failing.includes('discord-invite-'),
+      failing.includes('discord.gg/djs') && !failing.includes('class="discord-invite-'),
       true
     );
     const dm = await cardsFor(['discord.gg/djs'], () => ({ code: 'djs' }));
-    check('an invite without a server has no card', dm.includes('discord-invite-'), false);
+    check('an invite without a server has no card', dm.includes('class="discord-invite-'), false);
 
     // the built-in lookup, with the request answered here
     const get = client.rest.get;
@@ -3740,6 +3846,73 @@ async function main() {
       true
     );
     check('any other error is not', (await builtIn(rejectWith(500))).includes('class="discord-invite-invalid"'), false);
+    requests.length = 0;
+    const ids = ['11', '12', '13', '14', '15', '16'];
+    client.rest.get = (async (route: string) => {
+      requests.push(route);
+      if (!route.startsWith('/applications/')) {
+        return {
+          ...server,
+          profile: {
+            game_application_ids: ids,
+            game_activity: { '14': { activity_score: 5 }, '16': { activity_score: 9, activity_level: 2 } },
+          },
+        };
+      }
+      if (route.includes('/11/')) throw new Error('gone');
+      return { name: 'Game', icon: route.split('/')[2] };
+    }) as typeof client.rest.get;
+    const withGames = await generateFromMessages([message({ content: 'discord.gg/djs' })], channel, {
+      returnType: ExportReturnType.String,
+    });
+    check(
+      'the first five games are looked up, the most played first',
+      requests.slice(1).join(),
+      ['16', '14', '11', '12', '13'].map((id) => `/applications/${id}/rpc`).join()
+    );
+    check(
+      'only a game that is played a lot has the flame',
+      (withGames.match(/\/app-icons\/\d+\/[^>]*>(?=<svg)/g) ?? []).map((icon) => icon.split('/')[2]).join(),
+      '16'
+    );
+    check(
+      'and one that cannot be is counted with the rest',
+      `${withGames.match(/<img src="[^"]*\/app-icons\//g)?.length} ${/<span>\+(?:<!-- -->)?\d<\/span>/.test(withGames)}`,
+      '4 true'
+    );
+
+    requests.length = 0;
+    await generateFromMessages([message({ content: 'discord.gg/one discord.gg/two' })], channel, {
+      returnType: ExportReturnType.String,
+    });
+    check(
+      'a game that two servers share is looked up once',
+      requests
+        .map((route) => route.split('/')[1])
+        .sort()
+        .join(),
+      'applications,applications,applications,applications,applications,invites,invites'
+    );
+    requests.length = 0;
+    let nextServer = 0;
+    client.rest.get = (async (route: string) => {
+      requests.push(route);
+      if (route.startsWith('/applications/')) return { name: 'Game', icon: null };
+      const first = 5 * nextServer++;
+      return { ...server, profile: { game_application_ids: [1, 2, 3, 4, 5].map((n) => String(first + n)) } };
+    }) as typeof client.rest.get;
+    const manyGames = await generateFromMessages(
+      Array.from({ length: 30 }, (_, i) => message({ content: `discord.gg/many${i}` })),
+      channel,
+      { returnType: ExportReturnType.String }
+    );
+    check('no more than 100 games are', requests.filter((route) => route.startsWith('/applications/')).length, 100);
+    check(
+      'games without an icon are counted instead of leaving an empty row',
+      /discord-invite-card-games"><span>\+(?:<!-- -->)?5<\/span>/.test(manyGames),
+      true
+    );
+
     requests.length = 0;
     const silent = await builtIn(() => server, { fetchInvites: false });
     check(

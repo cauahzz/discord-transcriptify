@@ -17,7 +17,7 @@ const timeAgo = `
  * does. It runs when the page is opened, since a time worked out during the
  * export would be wrong from then on; the server leaves the date in its place.
  */
-export const showRelativeTimes = `
+export const showTimes = `
 (() => {${timeAgo}
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -1010,6 +1010,113 @@ export const applyServerTags = `
       if (!known || typeof known.serverTagText !== 'string' || !known.serverTagText.trim()) return;
       whenRendered(host).then(() => apply(host, known), () => {});
     });
+  });
+})();
+`;
+
+/**
+ * What the card of an invite only knows in the page: whether the description
+ * takes more than two lines, which cuts the card short, and the main colour of
+ * the icon, which fills the banner of a server that has none. Without the
+ * script the card shows all of its text over a blur of the icon.
+ */
+export const finishInvites = `
+(() => {
+  const TWO_LINES = 2 * 18;
+  // the server and the rest of the card in the height that a cut card has
+  const CUT_HEIGHT = 152;
+  const MAX_COLORS = 5;
+  const CHANNELS = [10, 5, 0];
+  const part = (color, channel) => (color >> channel) & 31;
+
+  const boxOf = (cells) => {
+    const spans = CHANNELS.map((channel) => {
+      const values = cells.map(([color]) => part(color, channel));
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      return { channel, min, max, size: max - min + 1 };
+    });
+    return {
+      cells,
+      spans,
+      count: cells.reduce((sum, [, count]) => sum + count, 0),
+      volume: spans.reduce((product, span) => product * span.size, 1),
+    };
+  };
+
+  const cut = (box) => {
+    const { channel, min, max } = box.spans.reduce((widest, span) => (span.size > widest.size ? span : widest));
+    const sorted = box.cells.slice().sort((a, b) => part(a[0], channel) - part(b[0], channel));
+    let seen = 0;
+    const median = part(sorted.find(([, count]) => (seen += count) > box.count / 2)[0], channel);
+    // past the median, into the wider side, so that a small patch of colour is not averaged with the background
+    const at =
+      median - min <= max - median
+        ? Math.min(max - 1, Math.floor(median + (max - median) / 2))
+        : Math.max(min, Math.floor(median - 1 - (median - min) / 2));
+    return [
+      boxOf(sorted.filter(([color]) => part(color, channel) <= at)),
+      boxOf(sorted.filter(([color]) => part(color, channel) > at)),
+    ];
+  };
+
+  // the median cut the client uses: a varied colour wins over a flat background that covers more
+  const mainColor = (pixels) => {
+    const counts = new Map();
+    for (let i = 0; i < pixels.length; i += 40) {
+      const [r, g, b, a] = pixels.slice(i, i + 4);
+      if (a < 125 || (r > 250 && g > 250 && b > 250)) continue;
+      const color = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      counts.set(color, (counts.get(color) || 0) + 1);
+    }
+    if (counts.size === 0) return null;
+
+    const weight = (box) => box.count * box.volume;
+    const boxes = [boxOf(Array.from(counts))];
+    while (boxes.length < MAX_COLORS) {
+      const score = boxes.length < MAX_COLORS - 1 ? (box) => box.count : weight;
+      const next = boxes.filter((box) => box.cells.length > 1).sort((a, b) => score(b) - score(a))[0];
+      if (!next) break;
+      boxes.splice(boxes.indexOf(next), 1, ...cut(next));
+    }
+    const main = boxes.sort((a, b) => weight(b) - weight(a))[0];
+    return CHANNELS.map((channel) =>
+      Math.round(main.cells.reduce((sum, [color, count]) => sum + count * (part(color, channel) + 0.5) * 8, 0) / main.count)
+    );
+  };
+
+  const fillBanner = (icon) => {
+    // loaded again, since the pixels of an image can only be read when it was asked for with CORS
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, 64, 64);
+      const color = mainColor(context.getImageData(0, 0, 64, 64).data);
+      if (!color) return;
+      const light = color.map((value) => Math.min(255, value + 87));
+      icon.parentElement.style.background =
+        'radial-gradient(105.43% 127.05% at 50.1% 127.05%, rgb(' + light + ') 20.65%, rgb(' + color + ') 85.16%)';
+      icon.remove();
+    };
+    image.src = icon.src;
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.discord-invite-card-banner-icon').forEach(fillBanner);
+
+    // observed rather than measured once: a card inside a closed thread has no size until it is opened
+    const observer = new ResizeObserver((entries) => {
+      entries.forEach(({ target, contentRect }) => {
+        const body = target.parentElement;
+        const last = body.lastElementChild;
+        const height = body.previousElementSibling.offsetHeight + last.offsetTop + last.offsetHeight - target.offsetTop;
+        body.classList.toggle('is-collapsed', contentRect.height > TWO_LINES + 1 && height > CUT_HEIGHT);
+      });
+    });
+    document.querySelectorAll('.discord-invite-card-description').forEach((description) => observer.observe(description));
   });
 })();
 `;
