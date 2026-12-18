@@ -7,6 +7,7 @@ import {
   type ObjectType,
 } from './types';
 import { activeFeatures, resolveFeatures, type CollectContext } from './features';
+import { embedAssets } from './downloader/assets';
 import { adoptingSources, EmbeddedFiles } from './downloader/embedded';
 import { getDefaultFilename } from './utils/filename';
 
@@ -20,6 +21,10 @@ if (versionPrefix !== '14' && versionPrefix !== '15') {
   throw new Error(
     `[discord-transcriptify] discord-transcriptify is only compatible with discord.js v14.x.x and v15.x.x, and you are using v${version}.`
   );
+}
+
+function toBuffer(page: string | Buffer) {
+  return typeof page === 'string' ? Buffer.from(page) : page;
 }
 
 /**
@@ -99,13 +104,19 @@ export async function generateFromMessages<T extends ExportReturnType = ExportRe
     hydrate: options.hydrate ?? false,
   });
 
-  const html = files.empty ? rendered : files.splice(typeof rendered === 'string' ? Buffer.from(rendered) : rendered);
+  // the caller's own callback was written for the images of messages, so it is not handed these
+  const page =
+    features.images.enabled && features.images.assets && !options.callbacks?.resolveImageSrc
+      ? await embedAssets(toBuffer(rendered), callbacks.resolveImageSrc)
+      : rendered;
+
+  const html = files.empty ? page : files.splice(toBuffer(page));
 
   if (options.returnType === ExportReturnType.String) {
     return (typeof html === 'string' ? html : html.toString('utf8')) as unknown as ObjectType<T>;
   }
 
-  const file = typeof html === 'string' ? Buffer.from(html) : html;
+  const file = toBuffer(html);
 
   if (options.returnType === ExportReturnType.Buffer) {
     return file as unknown as ObjectType<T>;

@@ -45,6 +45,11 @@ export type SaveImagesOptions = Partial<{
    * `false` turns it off for the whole process. @default true
    */
   sharpCache: boolean;
+  /**
+   * Also embed avatars, custom emoji, server and role icons and server tag
+   * badges, each of them once however often it is shown. @default true
+   */
+  assets: boolean;
 }>;
 
 /** The interactive features that `ui` can switch on and off one by one. */

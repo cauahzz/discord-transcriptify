@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `saveImages` also embeds avatars, custom emoji, server and role icons (the favicon included) and
+  server tag badges, so a transcript keeps them after Discord's links expire. Each image is written
+  once, however often it is shown. `saveImages: { assets: false }` leaves them as links. A
+  `resolveImageSrc` of your own is not called for them.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

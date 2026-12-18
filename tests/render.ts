@@ -19,6 +19,7 @@ import {
 } from 'discord.js';
 import { createRequire } from 'node:module';
 import { ExportReturnType, generateFromMessages } from '../src';
+import { embedAssets } from '../src/downloader/assets';
 import { adoptingSources, EmbeddedFiles } from '../src/downloader/embedded';
 import renderPage from '../src/generator';
 import { activeFeatures, resolveFeatures, type FeatureDescriptor } from '../src/features';
@@ -1306,6 +1307,8 @@ async function main() {
   check('two images at a time by default', on.images.concurrency, 2);
   check('webp off by default', on.images.webp, false);
   check('sharp cache kept by default', on.images.sharpCache, true);
+  check('assets embedded by default', on.images.assets, true);
+  check('assets can be turned off', resolveFeatures({ saveImages: { assets: false } }).images.assets, false);
   const webpNoCache = resolveFeatures({ saveImages: { webp: true, sharpCache: false } }).images;
   check('webp and sharpCache can be set', `${webpNoCache.webp}/${webpNoCache.sharpCache}`, 'true/false');
 
@@ -3375,6 +3378,72 @@ async function main() {
   check('security actions say until when', /enabled security actions until [^]*?1797552000[^]*?\./.test(events), true);
   check('a raid report', events.includes('<i>Alice</i> reported a raid in Test Guild.'), true);
   /* eslint-enable @typescript-eslint/no-explicit-any */
+
+  console.log('\n== avatars, emoji and icons embedded once ==');
+  {
+    const cdn = 'https://cdn.discordapp.com';
+    const body = [
+      `<link rel="icon" type="image/png" href="${cdn}/icons/1/abc.png?size=16"/>`,
+      `<script>profiles:{"1":{"author":"Zoë","avatar":"${cdn}/avatars/1/a.webp?size=64"}}</script></head>`,
+      `<img src="${cdn}/avatars/1/a.webp?size=32"/><img src="${cdn}/emojis/5.png"/><img src="${cdn}/emojis/5.png"/>`,
+      `<img src="${cdn}/emojis/6.gif?size=48&amp;quality=lossless"/><img src="${cdn}/emojis/404.png"/>`,
+      `<a href="${cdn}/emojis/7.png">link</a><img src="${cdn}/attachments/1/2/photo.png"/>`,
+      `<img src="https://evil.test/emojis/8.png"/><p>src=&quot;${cdn}/emojis/9.png&quot;</p>`,
+    ].join('');
+    const asked: string[] = [];
+    const page = (
+      await embedAssets(Buffer.from(body), ({ url }) => {
+        asked.push(url);
+        if (url.includes('404')) return undefined;
+        return `data:image/png;base64,${Buffer.from(url.split('/').pop()!).toString('base64')}`;
+      })
+    ).toString('utf8');
+    const rule = (selector: string, file: string) =>
+      page.includes(
+        `:where(${selector}){content:url("data:image/png;base64,${Buffer.from(file).toString('base64')}");display:inline-block}`
+      );
+
+    check(
+      'each image is asked for once, at the largest size in use',
+      asked.sort().join(' '),
+      [
+        `${cdn}/avatars/1/a.webp?size=64`,
+        `${cdn}/emojis/404.png?size=128`,
+        `${cdn}/emojis/5.png?size=128`,
+        `${cdn}/emojis/6.gif?size=48&quality=lossless`,
+        `${cdn}/icons/1/abc.png?size=16`,
+      ].join(' ')
+    );
+    check(
+      'one rule covers every size of an avatar',
+      rule(`img[src="${cdn}/avatars/1/a.webp?size=64"],img[src="${cdn}/avatars/1/a.webp?size=32"]`, 'a.webp?size=64'),
+      true
+    );
+    check('a repeated emoji is written once', page.split(Buffer.from('5.png?size=128').toString('base64')).length, 2);
+    check(
+      'an escaped query is matched as the browser reads it',
+      rule(`img[src="${cdn}/emojis/6.gif?size=48&quality=lossless"]`, '6.gif?size=48&quality=lossless'),
+      true
+    );
+    check('an image that fails keeps only its url', page.includes('img[src="' + cdn + '/emojis/404.png"]'), false);
+    check(
+      'the favicon link takes the image itself',
+      page.includes('type="image/png" href="data:image/png;base64,'),
+      true
+    );
+    check('text around the images is untouched', page.includes('"author":"Zoë"'), true);
+    const hostile = await embedAssets(Buffer.from(body), () => 'data:image/png;base64,AA")}</style><script>');
+    check('a source that could leave the style is not written', hostile.toString('utf8'), body);
+
+    // through the public function: the caller's own callback never sees an avatar
+    const seen: string[] = [];
+    await generateFromMessages([message({ content: 'hi' })], channel, {
+      returnType: ExportReturnType.String,
+      saveImages: true,
+      callbacks: { resolveImageSrc: ({ url }) => void seen.push(url) },
+    });
+    check('a custom resolveImageSrc is not called for assets', seen.length, 0);
+  }
 
   await client.destroy();
 

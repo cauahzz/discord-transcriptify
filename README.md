@@ -240,7 +240,9 @@ server tag badge is an image served by Discord, like an avatar. Server tags do n
 
 With `saveImages: true`, images are downloaded and written into the file as data URLs. This covers
 image attachments, embed images, thumbnails, author and footer icons, and Components V2 media
-galleries and thumbnails. By default:
+galleries and thumbnails, and the images Discord hosts around the messages: avatars, custom emoji,
+server and role icons, and server tag badges. Each of those is written once, however often it is
+shown. By default:
 
 - images are resized to fit 800×800 and compressed at 75% quality (JPEG and WebP; PNG stays lossless), if `sharp` is installed; without
   it they are embedded untouched
@@ -262,12 +264,13 @@ saveImages: {
   maxHeight: 1200,
   webp: true, // convert to WebP, usually smaller
   sharpCache: false, // turn off sharp's cache of decoded images
+  assets: false, // leave avatars, custom emoji, icons and badges as links
 },
 ```
 
-For full control, give `resolveImageSrc` your own function. It is called once per image and returns
-a string to use as the image source, `undefined` to keep the original URL, or `null` to leave the
-image out of the transcript.
+For full control, give `resolveImageSrc` your own function. It is called once per image of a message,
+not for avatars, emoji or icons, which then stay as links. It returns a string to use as the image
+source, `undefined` to keep the original URL, or `null` to leave the image out of the transcript.
 
 The built-in downloader can also be configured and passed in:
 

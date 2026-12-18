@@ -17,6 +17,7 @@ export type ResolvedFeatures = {
     maxHeight: number;
     webp: boolean;
     sharpCache: boolean;
+    assets: boolean;
   };
   voiceMessages: { enabled: boolean; maxSizeKb: number; maxTotalSizeKb: number };
   threadMessages: { enabled: boolean; limit: number };
