@@ -20,6 +20,12 @@ All notable changes to this project are listed here. The format follows
   followed channels, AutoMod alerts, server subscriptions, Stage events and security incidents.
 - A pin line ends with "See all pinned messages", which opens the pinned messages panel.
 
+### Changed
+
+- discord.js 14.19.2 or newer is required (the peer range was `^14.19.0`). In 14.19.0 and 14.19.1,
+  discord.js throws on a Components V2 message with a thumbnail, gallery or file, which stopped the
+  whole transcript.
+
 ### Fixed
 
 - Link buttons and embed links follow the same scheme check as message links: a target that is not

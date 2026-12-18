@@ -130,7 +130,8 @@ Clicking an image opens it full-screen.
 ## Requirements
 
 - Node.js 18.17 or newer
-- discord.js 14.19 or newer, or v15. Components V2 arrived in 14.19.
+- discord.js 14.19.2 or newer, or v15. Components V2 arrived in 14.19.0, which fails on messages with
+  media in them.
 - [`sharp`](https://sharp.pixelplumbing.com/) is optional. Install it only if you want embedded
   images resized or compressed.
 
