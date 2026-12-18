@@ -130,6 +130,15 @@ export type GenerateFromMessagesOptions<T extends ExportReturnType> = Partial<{
   fetchMembers: boolean;
 
   /**
+   * Asks Discord for the server behind each invite link in the messages, so the
+   * link gets the card the client shows under it, with the member counts of the
+   * moment of the export. This is one request per invite, at most 100 per
+   * transcript, and an invite that cannot be fetched keeps only its link.
+   * @default true
+   */
+  fetchInvites: boolean;
+
+  /**
    * Interactive UI embedded in the file. `false` adds none of it.
    * Pass an object to switch single features, e.g. `{ imagePreview: false }`.
    * @default true
@@ -137,7 +146,7 @@ export type GenerateFromMessagesOptions<T extends ExportReturnType> = Partial<{
   ui: boolean | UiOptions;
 
   /**
-   * Callbacks for resolving channels, users, roles, and image and voice sources.
+   * Callbacks for resolving channels, users, roles, invites, and image and voice sources.
    * They take precedence over the ones the enabled features provide.
    */
   callbacks: Partial<RenderMessageContext['callbacks']>;

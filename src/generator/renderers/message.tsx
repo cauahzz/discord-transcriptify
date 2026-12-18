@@ -20,6 +20,7 @@ import ComponentRow from './components';
 import DiscordPoll from './poll';
 import MessageContent, { RenderType } from './content';
 import { DiscordEmbed } from './embed';
+import { Invites } from './invite';
 import MessageReply from './reply';
 import { Stickers } from './sticker';
 import DiscordSystemMessage from './systemMessage';
@@ -66,6 +67,8 @@ async function MessageBody({
           context={{ ...context, type: message.webhookId ? RenderType.WEBHOOK : RenderType.NORMAL }}
         />
       )}
+
+      {!isComponentsV2 && source.content && <Invites content={source.content} context={context} inline={inline} />}
 
       {!isComponentsV2 && (
         <Attachments

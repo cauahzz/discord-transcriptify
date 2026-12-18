@@ -9,6 +9,7 @@ import {
 import { activeFeatures, resolveFeatures, type CollectContext } from './features';
 import { embedAssets } from './downloader/assets';
 import { adoptingSources, EmbeddedFiles } from './downloader/embedded';
+import { rememberingInvites } from './utils/invites';
 import { getDefaultFilename } from './utils/filename';
 
 export { default as DiscordMessages } from './generator/transcript';
@@ -84,6 +85,8 @@ export async function generateFromMessages<T extends ExportReturnType = ExportRe
     ...Object.assign({}, ...enabledFeatures.map((feature) => feature.callbacks?.(features, collectContext))),
     ...(options.callbacks ?? {}),
   };
+
+  if (callbacks.resolveInvite) callbacks.resolveInvite = rememberingInvites(callbacks.resolveInvite);
 
   // every embedded file, from saveImages or from the caller's own callback, waits here as bytes
   // and goes into the page after it is rendered, so the renderer never holds its base64
@@ -174,3 +177,4 @@ export default {
   generateFromMessages,
 };
 export * from './types';
+export type { InviteData, ResolveInviteCallback } from './utils/invites';

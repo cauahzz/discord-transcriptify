@@ -22,6 +22,7 @@ export type ResolvedFeatures = {
   voiceMessages: { enabled: boolean; maxSizeKb: number; maxTotalSizeKb: number };
   threadMessages: { enabled: boolean; limit: number };
   members: { enabled: boolean };
+  invites: { enabled: boolean };
   uiImagePreview: { enabled: boolean };
   uiSearch: { enabled: boolean };
   uiMemberList: { enabled: boolean };

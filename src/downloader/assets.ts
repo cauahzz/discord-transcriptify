@@ -8,7 +8,7 @@ import { resolveImageUrl } from '../utils/resolveImage';
  * and `serializeForScript` escape the quotes and brackets in it.
  */
 const ASSET_URL =
-  /(?:([\w-]+)="|":")(https:\/\/cdn\.discordapp\.com\/(?:avatars|embed\/avatars|guilds|icons|channel-icons|app-icons|role-icons|guild-tag-badges|emojis)\/[\w./-]+(?:\?(?:[\w=-]|&amp;|\\u0026|&)*)?)"/g;
+  /(?:([\w-]+)="|":")(https:\/\/cdn\.discordapp\.com\/(?:avatars|embed\/avatars|guilds|icons|channel-icons|app-icons|role-icons|guild-tag-badges|discovery-splashes|emojis)\/[\w./-]+(?:\?(?:[\w=-]|&amp;|\\u0026|&)*)?)"/g;
 
 const ICON_LINK = /<link\b[^>]*\brel="icon"[^>]*>/;
 

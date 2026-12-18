@@ -91,6 +91,8 @@ push.
   spoilers, timestamps), mentions in their role colour, replies, edits, reactions, slash command
   headers, and consecutive messages from the same author grouped under one header.
 - **Embeds**: every field, including author, footer, thumbnail and image.
+- **Invite links**: the server card with its banner, icon, tag, member counts and description, as they
+  are at the moment of the export, or the card of an invalid invite.
 - **Components V2**: container (accent colour, spoiler), text display, section with a thumbnail or
   button accessory, media gallery (images and videos), file and separator.
 - **Buttons and select menus**: all styles, link buttons, emoji and the disabled state. A select
@@ -187,12 +189,13 @@ belong to `createTranscript`.
 | `saveVoiceMessages`  | `false`                            | Download voice messages and embed them. Accepts `{ maxSizeKb, maxTotalSizeKb }`. See [Memory use](#memory-use).              |
 | `saveThreadMessages` | `false`                            | Fetch the messages of each thread and show them under its preview. Accepts `{ limit }`, default `500` per thread.            |
 | `fetchMembers`       | `true`                             | Ask Discord for the members behind the authors, so names show in their role colour. See [Role colours](#role-colours).       |
+| `fetchInvites`       | `true`                             | Ask Discord for the server behind each invite link, to show its card. One request per invite, at most 100 per transcript.    |
 | `ui`                 | `true`                             | The interactive interface. `false` removes it; an object switches single features. See [Interactive UI](#interactive-ui).    |
 | `hydrate`            | `false`                            | `true` renders the components on the server. With `false` the page loads the component scripts from a CDN when it is opened. |
 | `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer.                                                                                                          |
 | `poweredBy`          | `true`                             | Show the "Powered by discord-transcriptify" line in the footer.                                                              |
 | `favicon`            | `'guild'`                          | `'guild'` uses the server icon; any other string is used as the icon URL.                                                    |
-| `callbacks`          | built in                           | Your own `resolveChannel`, `resolveUser`, `resolveRole`, `resolveImageSrc` and `resolveVoiceSrc`.                            |
+| `callbacks`          | built in                           | Your own `resolveChannel`, `resolveUser`, `resolveRole`, `resolveInvite`, `resolveImageSrc` and `resolveVoiceSrc`.           |
 
 ### Threads
 

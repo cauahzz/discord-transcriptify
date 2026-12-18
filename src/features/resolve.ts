@@ -7,6 +7,7 @@ export type FeatureOptions = Partial<{
   saveVoiceMessages: boolean | SaveVoiceMessagesOptions;
   saveThreadMessages: boolean | SaveThreadMessagesOptions;
   fetchMembers: boolean;
+  fetchInvites: boolean;
   ui: boolean | UiOptions;
 }>;
 
@@ -50,6 +51,8 @@ export function resolveFeatures(options: FeatureOptions = {}): ResolvedFeatures 
     threadMessages: normalize(options.saveThreadMessages, { limit: 500 }),
     // on unless turned off: it costs one gateway request per 100 authors and fixes the name colours
     members: { enabled: options.fetchMembers !== false },
+    // on unless turned off: one request per invite, and without it the link has no card
+    invites: { enabled: options.fetchInvites !== false },
     uiImagePreview: ui(options.ui, 'imagePreview'),
     uiSearch: ui(options.ui, 'search'),
     uiMemberList: ui(options.ui, 'memberList'),

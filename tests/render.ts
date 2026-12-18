@@ -34,6 +34,7 @@ import { applyServerTags, enableVoicePlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
+import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { hasFlag } from '../src/utils/utils';
 
 let failures = 0;
@@ -1335,7 +1336,7 @@ async function main() {
     activeFeatures(off)
       .map((feature) => feature.key)
       .join(),
-    'members,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'members,invites,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
   );
   check('saveThreadMessages off by default', off.threadMessages.enabled, false);
   check('thread limit defaults to 500', off.threadMessages.limit, 500);
@@ -1354,7 +1355,7 @@ async function main() {
     activeFeatures(on)
       .map((feature) => feature.key)
       .join(),
-    'images,members,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'images,members,invites,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
   );
 
   // `requires` has no real user yet, so it is exercised against a made up registry
@@ -3443,6 +3444,168 @@ async function main() {
       callbacks: { resolveImageSrc: ({ url }) => void seen.push(url) },
     });
     check('a custom resolveImageSrc is not called for assets', seen.length, 0);
+  }
+
+  console.log('\n== invite cards ==');
+  {
+    const codes = (content: string) => findInviteCodes(content).join(' ');
+    check(
+      'a plain link, one without a scheme and the long form',
+      codes('https://discord.gg/a-1 discord.gg/b2 x https://discord.com/invite/c3 discordapp.com/invite/d4'),
+      'a-1 b2 c3 d4'
+    );
+    check(
+      'a masked, a hidden and a bracketed link',
+      codes('[join](https://discord.gg/aa) ||discord.gg/bb|| <https://discord.gg/cc>'),
+      'aa bb cc'
+    );
+    check('the same invite counts once', codes('discord.gg/aa discord.gg/aa'), 'aa');
+    check('code is not a link', codes('`discord.gg/aa` ```\ndiscord.gg/bb\n``` discord.gg/cc'), 'cc');
+    check(
+      'another site is not an invite',
+      codes('https://evil.test/discord.gg/aa notdiscord.gg/bb discord.gg.evil.test/cc me@discord.gg/dd'),
+      ''
+    );
+    check(
+      'a message shows at most ten',
+      findInviteCodes(Array.from({ length: 12 }, (_, i) => `discord.gg/code${i}`).join(' ')).length,
+      10
+    );
+
+    const server: InviteData = {
+      code: 'djs',
+      guild: {
+        id: '222078108977594368',
+        name: 'Acme <b>',
+        icon: 'abc',
+        description: 'A & B',
+        features: ['COMMUNITY', 'VERIFIED'],
+      },
+      profile: {
+        custom_banner_hash: 'ban',
+        tag: 'ACM',
+        badge_hash: 'bad',
+        traits: [
+          { label: 'beep', emoji_name: 'robot' },
+          { label: 'boop', emoji_id: '77', emoji_name: 'x' },
+        ],
+      },
+      approximate_member_count: 55495,
+      approximate_presence_count: 1,
+    };
+    const asked: string[] = [];
+    const cardsFor = async (
+      contents: string[],
+      resolveInvite: (code: string) => InviteData | null | undefined,
+      extra = {}
+    ) =>
+      (
+        await generateFromMessages(
+          contents.map((content) => message({ content })),
+          channel,
+          {
+            returnType: ExportReturnType.String,
+            callbacks: { resolveInvite },
+            ...extra,
+          }
+        )
+      )
+        .replace(/<style>[^]*?<\/style>/g, '')
+        .replace(/<!-- -->/g, '');
+
+    const shown = await cardsFor(['discord.gg/djs', 'again discord.gg/djs'], (code) => {
+      asked.push(code);
+      return server;
+    });
+    check('every message with the link has the card', shown.split('class="discord-invite-card"').length - 1, 2);
+    check('one lookup for one invite', asked.join(), 'djs');
+    check('the server name is text', shown.includes('class="discord-invite-card-name">Acme &lt;b&gt;</span>'), true);
+    check(
+      'counts as the client writes them',
+      shown.includes('>1 Online</span>') && shown.includes('>55,495 Members</span>'),
+      true
+    );
+    check('the creation date comes from the server id', shown.includes('>Est. Sep 2016</div>'), true);
+    check('the banner', shown.includes('/discovery-splashes/222078108977594368/ban.jpg?size=512'), true);
+    check(
+      'the tag and its badge',
+      /guild-tag-badges\/222078108977594368\/bad\.png\?size=32" alt=""\/>ACM</.test(shown),
+      true
+    );
+    check('a verified server has the check', shown.includes('discord-invite-card-badge--verified'), true);
+    check(
+      'a trait keeps its label, and its image only for a custom emoji',
+      /trait">beep<[^]*?trait"><img src="[^"]*emojis\/77\.png" alt=""\/>boop</.test(shown),
+      true
+    );
+    check(
+      'the button opens the invite',
+      shown.includes(
+        'class="discord-invite-card-join" href="https://discord.gg/djs" target="_blank" rel="noopener noreferrer">Join</a>'
+      ),
+      true
+    );
+
+    const bare = await cardsFor(['discord.gg/djs'], () => ({
+      code: 'djs',
+      guild: { id: '222078108977594368', name: "Bob's Shop", icon: null, description: null, features: [] },
+    }));
+    check(
+      'a server with nothing but a name',
+      bare.includes('<span>BS</span>') && !bare.includes('card-badge') && !bare.includes('card-description'),
+      true
+    );
+    const invalid = await cardsFor(['discord.gg/gone'], () => null);
+    check(
+      'an invalid invite says so',
+      /You&#x27;ve been invited, but[^]*Invalid Invite[^]*Ask for a new invite/.test(invalid),
+      true
+    );
+    const unknown = await cardsFor(['discord.gg/djs'], () => undefined);
+    check('undefined keeps only the link', unknown.includes('discord-invite-'), false);
+    const failing = await cardsFor(['discord.gg/djs'], () => {
+      throw new Error('offline');
+    });
+    check(
+      'a lookup that throws keeps the transcript',
+      failing.includes('discord.gg/djs') && !failing.includes('discord-invite-'),
+      true
+    );
+    const dm = await cardsFor(['discord.gg/djs'], () => ({ code: 'djs' }));
+    check('an invite without a server has no card', dm.includes('discord-invite-'), false);
+
+    // the built-in lookup, with the request answered here
+    const get = client.rest.get;
+    const requests: string[] = [];
+    const builtIn = async (answer: () => unknown, extra = {}) => {
+      client.rest.get = (async (route: string, options: { query?: URLSearchParams }) => {
+        requests.push(`${route}?${options.query}`);
+        return answer();
+      }) as typeof client.rest.get;
+      return generateFromMessages([message({ content: 'discord.gg/djs' })], channel, {
+        returnType: ExportReturnType.String,
+        ...extra,
+      });
+    };
+    const rejectWith = (code: number) => () => {
+      throw Object.assign(new Error('failed'), { code });
+    };
+    check('Discord is asked by default', (await builtIn(() => server)).includes('class="discord-invite-card"'), true);
+    check('with the counts', requests.join(), '/invites/djs?with_counts=true');
+    check(
+      'an unknown invite is invalid',
+      (await builtIn(rejectWith(10006))).includes('class="discord-invite-invalid"'),
+      true
+    );
+    check('any other error is not', (await builtIn(rejectWith(500))).includes('class="discord-invite-invalid"'), false);
+    requests.length = 0;
+    const silent = await builtIn(() => server, { fetchInvites: false });
+    check(
+      'fetchInvites: false sends nothing',
+      requests.length + silent.split('class="discord-invite-card"').length - 1,
+      0
+    );
+    client.rest.get = get;
   }
 
   await client.destroy();

@@ -2,6 +2,7 @@ import { imagesFeature } from './images';
 import { voiceMessagesFeature } from './voiceMessages';
 import { threadMessagesFeature } from './threadMessages';
 import { membersFeature } from './members';
+import { invitesFeature } from './invites';
 import { uiImagePreviewFeature } from './ui/imagePreview';
 import { uiSearchFeature } from './ui/search';
 import { uiMemberListFeature } from './ui/memberList';
@@ -22,6 +23,7 @@ export const FEATURES: FeatureDescriptor[] = [
   threadMessagesFeature,
   // after the threads, so their authors are fetched too
   membersFeature,
+  invitesFeature,
   uiImagePreviewFeature,
   uiSearchFeature,
   uiMemberListFeature,

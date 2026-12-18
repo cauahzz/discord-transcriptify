@@ -12,6 +12,10 @@ All notable changes to this project are listed here. The format follows
   server tag badges, so a transcript keeps them after Discord's links expire. Each image is written
   once, however often it is shown. `saveImages: { assets: false }` leaves them as links. A
   `resolveImageSrc` of your own is not called for them.
+- An invite link (`discord.gg/...`) gets the card the client shows under it: banner, icon, name, tag,
+  member counts, description and a Join button, or the "Invalid Invite" card. It costs one request per
+  invite, at most 100 per transcript. `fetchInvites: false` sends none, and `callbacks.resolveInvite`
+  replaces the lookup.
 
 ## [1.2.0] - 2026-12-18
 

@@ -91,6 +91,7 @@ const attachment = await discordTranscripts.generateFromMessages(messages, chann
     saveVoiceMessages: false, // Download voice messages and include the audio data in the HTML (! WILL INCREASE FILE SIZE !)
     saveThreadMessages: false, // Fetch the messages of threads and show them under the preview (! EXTRA API REQUESTS !)
     fetchMembers: true, // Ask Discord for the members behind the authors so names show in their role colour (one gateway request per 100 authors)
+    fetchInvites: true, // Ask Discord for the server behind each invite link and show its card (one request per invite, at most 100)
     ui: true, // Interactive UI (JavaScript) in the file, `false` adds none. Also accepts an object to switch single features
     footerText: "Exported {number} message{s}.", // Change text at footer, don't forget to put {number} to show how much messages got exported, and {s} for plural
     callbacks: {
@@ -98,6 +99,7 @@ const attachment = await discordTranscripts.generateFromMessages(messages, chann
       resolveChannel: (channelId: string) => Awaitable<Channel | null>,
       resolveUser: (userId: string) => Awaitable<User | null>,
       resolveRole: (roleId: string) => Awaitable<Role | null>,
+      resolveInvite: (code: string) => Awaitable<InviteData | null | undefined>,
       resolveImageSrc: (
         attachment: APIAttachment,
         message: APIMessage
@@ -155,6 +157,12 @@ Every thread costs one extra Discord API request per 100 messages, and at most 3
 #### `options.fetchMembers: boolean`
 
 Messages fetched from a channel arrive without the member who wrote them, and an author's role colour lives on the member, so names would show without it. With this option on, the authors that are not cached yet are requested from Discord before the transcript is rendered: one gateway request per 100 authors, into the guild's member cache. It needs no privileged intent. Webhook authors are skipped, a failed request is ignored and only leaves those names uncoloured, and `false` makes no request at all. This also works when you call `generateFromMessages` with your own messages.
+
+The default value is `true`
+
+#### `options.fetchInvites: boolean`
+
+Ask Discord for the server behind each invite link in the messages, and show the card the client shows under the link. The member counts are those of the moment of the export. This is one request per invite, at most 100 per transcript. With `false` nothing is requested and the link stays a link.
 
 The default value is `true`
 
@@ -239,3 +247,9 @@ The default option uses `channel.client.users.fetch(...)`
 A custom function that will be used by the module whenever it needs to resolve a role (for example, if a role is mentioned)
 
 The default option uses `channel.guild?.roles.fetch(...)`
+
+#### `options.callbacks.resolveInvite: (code: string) => Awaitable<InviteData | null | undefined>`
+
+Called once for each invite code in the messages. Return the invite as Discord's API sends it (`GET /invites/{code}?with_counts=true`), `null` to show the card of an invalid invite, or `undefined` to show no card. It is used even with `fetchInvites: false`.
+
+The default option asks Discord through `channel.client.rest`.

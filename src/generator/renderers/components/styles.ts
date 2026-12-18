@@ -1567,6 +1567,285 @@ export const globalStyles = `
     border-color: var(--dt-border-subtle);
   }
 
+  /* Invite cards, as the client lays them out */
+  .discord-invite-cards {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    padding: 2px 0;
+  }
+
+  .discord-invite-card,
+  .discord-invite-invalid {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--dt-border-subtle);
+    background: var(--dt-surface);
+    color: var(--dt-text-interactive);
+    font-family: var(--dt-font);
+    font-size: 14px;
+    line-height: 18px;
+    white-space: normal;
+  }
+
+  .discord-invite-card {
+    width: 302px;
+    border-radius: 16px;
+  }
+
+  .discord-invite-card-banner {
+    position: relative;
+    isolation: isolate;
+    height: 72px;
+    overflow: hidden;
+    background: var(--dt-surface-highest);
+  }
+
+  .discord-invite-card-banner img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* only the edge of the icon, where its background is */
+  .discord-invite-card-banner .discord-invite-card-banner-icon {
+    transform: scale(24);
+    transform-origin: 4% 50%;
+    object-fit: fill;
+    filter: blur(1px);
+  }
+
+  /* lit from below: the dodge keeps the hue while it brightens, the white lifts what the dodge leaves black */
+  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::before,
+  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::after {
+    --light-shape: 105.43% 127.05% at 50.1% 127.05%;
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(var(--light-shape), rgba(255, 255, 255, 0.35) 20.65%, transparent 85.16%);
+  }
+
+  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::before {
+    background: radial-gradient(var(--light-shape), #4d4d4d 20.65%, #000 85.16%);
+    mix-blend-mode: color-dodge;
+  }
+
+  .discord-invite-card-icon {
+    position: relative;
+    box-sizing: border-box;
+    width: 70px;
+    height: 70px;
+    margin: -34px 16px 0;
+    padding: 3px;
+    border-radius: 21px;
+    background: var(--dt-surface);
+  }
+
+  .discord-invite-card-icon > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: 19.2px;
+    object-fit: cover;
+    background: var(--dt-mod-normal);
+    color: var(--dt-text);
+    font-size: 20px;
+  }
+
+  .discord-invite-card-icon > img {
+    background: none;
+  }
+
+  .discord-invite-card-info {
+    margin: 8px 16px;
+  }
+
+  .discord-invite-card-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+  }
+
+  .discord-invite-card-name {
+    overflow: hidden;
+    color: var(--dt-text-strong);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .discord-invite-card-badge {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    color: #fff;
+  }
+
+  .discord-invite-card-badge--verified {
+    color: #3d9e60;
+  }
+
+  .discord-invite-card-badge svg + svg {
+    position: absolute;
+  }
+
+  .discord-invite-card-tag {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 16px;
+    margin-top: -2px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(151, 151, 159, 0.2);
+    color: var(--dt-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .discord-invite-card-tag img {
+    width: 14px;
+    height: 14px;
+  }
+
+  .discord-invite-card-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+
+  .discord-invite-card-count::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: #9d9ea5;
+  }
+
+  .discord-invite-card-count--online::before {
+    background: #3d9e60;
+  }
+
+  .discord-invite-card-description {
+    margin: 0 16px 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .discord-invite-card-traits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    height: 28px;
+    margin: 0 16px 16px;
+    overflow: hidden;
+  }
+
+  .discord-invite-card-trait {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    height: 28px;
+    padding: 4px 8px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 16px;
+    color: var(--dt-text);
+    white-space: nowrap;
+  }
+
+  .discord-invite-card-trait img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+  }
+
+  /* a server with nothing to say about itself leaves the room the client leaves */
+  .discord-invite-card .discord-invite-card-info + .discord-invite-card-join {
+    margin-top: 16px;
+  }
+
+  .discord-invite-card .discord-invite-card-join {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    margin: 0 16px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    background: #008545;
+    color: #fff;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .discord-invite-card .discord-invite-card-join:hover {
+    background: #00703a;
+    text-decoration: none;
+  }
+
+  .discord-invite-invalid {
+    width: 432px;
+    padding: 16px;
+    border-radius: 8px;
+  }
+
+  .discord-invite-invalid-header {
+    margin-bottom: 12px;
+    color: var(--dt-text-muted);
+    font-weight: 500;
+  }
+
+  .discord-invite-invalid-body {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .discord-invite-invalid-icon {
+    box-sizing: border-box;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid rgba(210, 45, 57, 0.12);
+    border-radius: 12px;
+    background: rgba(210, 45, 57, 0.12);
+    color: #f87e7a;
+  }
+
+  .discord-invite-invalid-title {
+    margin-bottom: 4px;
+    color: #f87e7a;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .discord-invite-invalid-hint {
+    line-height: 16px;
+  }
+
   /* Quotes */
   .discord-message .discord-message-body .discord-quote-container > .discord-quote-divider {
     background-color: var(--dt-border-strong);
