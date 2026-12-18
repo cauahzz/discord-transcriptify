@@ -34,6 +34,7 @@ import { applyServerTags, enableVoicePlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
+import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { hasFlag } from '../src/utils/utils';
 
@@ -376,7 +377,7 @@ async function main() {
   check(
     'server navigation shows the names Discord gives it',
     ['Channels &amp; Roles', 'Browse Channels', 'Server Guide', 'Linked Roles'].every((label) =>
-      commands.includes(`${label}</discord-mention>`)
+      commands.includes(`</svg>${label}</span>`)
     ),
     true
   );
@@ -959,7 +960,11 @@ async function main() {
   const audioCard = await render([
     message({ attachments: [docFile({ filename: 'a.mp3', content_type: 'audio/mpeg' })] }),
   ]);
-  check('audio is not a card', audioCard.includes('class="discord-custom-file-base"'), false);
+  check(
+    'audio is a card with a player',
+    /class="discord-custom-file-base"(?:(?!<audio).)*<audio controls="" preload="metadata" src="https:/.test(audioCard),
+    true
+  );
 
   console.log('\n== attachment gallery ==');
   const imageFile = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -3444,6 +3449,46 @@ async function main() {
       callbacks: { resolveImageSrc: ({ url }) => void seen.push(url) },
     });
     check('a custom resolveImageSrc is not called for assets', seen.length, 0);
+  }
+
+  console.log('\n== lists ==');
+  {
+    // the shape of every case below was read from the client
+    const shape = (nodes: unknown): string => {
+      if (typeof nodes === 'string') return nodes;
+      if (Array.isArray(nodes)) return nodes.map(shape).join('');
+      const node = nodes as { type: string; content?: unknown; ordered?: boolean; start?: number; items?: unknown[] };
+      if (node.type === 'list') {
+        const items = node.items!.map((item) => `<${shape(item)}>`).join('');
+        return node.ordered ? `ol${node.start}(${items})` : `ul(${items})`;
+      }
+      if (node.type === 'br' || node.type === 'newline') return '/';
+      return node.type === 'text' ? String(node.content) : `${node.type}[${shape(node.content)}]`;
+    };
+    const listed = (content: string) => shape(parseMarkdown(content));
+    check('the first bullet decides the kind', listed('a\n- b\n  - c\n1. d'), 'a/ul(<b/ul(<c>)><d>)');
+    check('a numbered list keeps its start', listed('3. a\n4. b\n   - c\n   1. d\n99. e'), 'ol3(<a><b/ul(<c><d>)><e>)');
+    check('a blank line ends it', listed('* a\n\n* b\nc'), 'ul(<a>)/ul(<b>)c');
+    check('an indented line continues an item', listed('- a\n  b\nc'), 'ul(<a/b>)c');
+    check('a dash in a line, or without a space, is text', listed('a - b\n-c\n-  d'), 'a - b/-c/ul(<d>)');
+    check('one space is not enough to nest', listed('- a\n - b\n  - c\n    - d'), 'ul(<a><b/ul(<c/ul(<d>)>)>)');
+    check(
+      'a heading in an item stays text',
+      listed('- # a\n- > b\n-# c\n- d'),
+      'ul(<# a><blockQuote[b]>)subtext[c]ul(<d>)'
+    );
+    check('a list in a quote', listed('> - a\n> - b\n10. c'), 'blockQuote[ul(<a><b>)]ol10(<c>)');
+    check('nothing in code', listed('```\n- a\n```'), 'codeBlock[- a]');
+    const preview = shape(parseMarkdown('- a\n- b', { preview: true }));
+    check('a reply preview keeps the bullets', preview, '- a/- b');
+
+    const html = (await render([message({ content: 'x\n10. a\n11. <b>\n- <id:customize>' })])).replace(/<!-- -->/g, '');
+    check(
+      'the numbers get the room the client gives them',
+      html.includes('<ol class="discord-list" start="10" style="margin-left:1.6em"><li>a</li><li>&lt;b&gt;</li><li>'),
+      true
+    );
+    check('the id Discord writes for server pages', html.includes('</svg>Channels &amp; Roles</span>'), true);
   }
 
   console.log('\n== invite cards ==');

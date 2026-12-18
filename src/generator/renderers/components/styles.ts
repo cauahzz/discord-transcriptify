@@ -159,6 +159,27 @@ export const globalStyles = `
     white-space: pre-wrap;
   }
 
+  /* outside a container the client sets components V2 in a column as wide as its content, with full-size text */
+  discord-messages discord-attachments.discord-attachments:has(> .discord-text-display, > .discord-separator) {
+    grid-row-gap: 8px;
+  }
+
+  discord-messages
+    discord-attachments.discord-attachments:has(> .discord-text-display, > .discord-separator):not(
+      :has(> .discord-media-gallery)
+    ) {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .discord-attachments > .discord-text-display {
+    font-size: 16px;
+  }
+
+  .discord-attachments > .discord-separator {
+    justify-self: stretch;
+  }
+
   .discord-separator.is-large {
     margin: 8px 0;
   }
@@ -564,6 +585,18 @@ export const globalStyles = `
     border: 1px solid var(--dt-border-subtle);
     border-radius: 8px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  }
+
+  .discord-custom-file-base:has(audio) {
+    flex-wrap: wrap;
+  }
+
+  .discord-custom-file-base audio {
+    flex: 1 1 100%;
+    min-width: 0;
+    height: 32px;
+    margin-top: -4px;
+    color-scheme: dark;
   }
 
   .discord-custom-file-icon {
@@ -1844,6 +1877,32 @@ export const globalStyles = `
 
   .discord-invite-invalid-hint {
     line-height: 16px;
+  }
+
+  /* Lists */
+  .discord-list {
+    margin: 4px 0 0 16px;
+    padding: 0;
+    list-style: disc outside;
+    white-space: normal;
+  }
+
+  ol.discord-list {
+    list-style-type: decimal;
+  }
+
+  .discord-list ul.discord-list {
+    list-style-type: circle;
+  }
+
+  .discord-list > li {
+    margin-bottom: 4px;
+    white-space: pre-line;
+  }
+
+  .discord-guild-navigation svg {
+    margin-right: 4px;
+    vertical-align: -0.2em;
   }
 
   /* Quotes */

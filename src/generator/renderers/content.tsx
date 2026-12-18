@@ -10,15 +10,24 @@ import {
   DiscordTime,
   DiscordUnderlined,
 } from '../discordComponents';
-import parse, { type RuleTypesExtended } from 'discord-markdown-parser';
+import type { RuleTypesExtended } from 'discord-markdown-parser';
 import { ChannelType, type APIMessageComponentEmoji } from 'discord.js';
 import React from 'react';
 import type { ASTNode } from 'simple-markdown';
 import { ASTNode as MessageASTNodes } from 'simple-markdown';
 import type { SingleASTNode } from 'simple-markdown';
 import type { RenderMessageContext } from '../';
+import { parseMarkdown } from '../../utils/markdown';
 import { isSafeLinkTarget, parseDiscordEmoji } from '../../utils/utils';
 import AnsiCodeBlock from './components/AnsiCodeBlock';
+
+const CHANNELS_ICON = [
+  'M18.5 23c.88 0 1.7-.25 2.4-.69l1.4 1.4a1 1 0 0 0 1.4-1.42l-1.39-1.4A4.5 4.5 0 1 0 18.5 23Zm0-2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+  'M3 3a1 1 0 0 0 0 2h18a1 1 0 1 0 0-2H3ZM2 8a1 1 0 0 1 1-1h18a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1ZM3 11a1 1 0 1 0 0 2h11a1 1 0 1 0 0-2H3ZM2 16a1 1 0 0 1 1-1h8a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1ZM3 19a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H3Z',
+];
+const GUIDE_ICON = [
+  'M11 3a1 1 0 1 1 2 0v2h5.75c.16 0 .3.07.4.2l2.63 3.5a.5.5 0 0 1 0 .6l-2.63 3.5a.5.5 0 0 1-.4.2H13v5h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-1c0-1.1.9-2 2-2h2v-5H2.8a.5.5 0 0 1-.44-.72L3.9 9.22a.5.5 0 0 0 0-.44L2.36 5.72A.5.5 0 0 1 2.81 5H11V3Z',
+];
 
 export enum RenderType {
   EMBED,
@@ -36,9 +45,9 @@ type RenderContentContext = RenderMessageContext & {
 };
 
 // the parser throws on some input, such as </:id> with no command name, and one message must not stop the export
-function parseOrText(content: string, mode: 'normal' | 'extended'): SingleASTNode[] {
+function parseOrText(content: string, preview: boolean): SingleASTNode[] {
   try {
-    return parse(content, mode);
+    return parseMarkdown(content, { preview });
   } catch {
     return [{ type: 'text', content }];
   }
@@ -48,7 +57,7 @@ export default async function MessageContent({ content, context }: { content: st
   if (context.type === RenderType.REPLY && content.length > 180) content = content.slice(0, 180) + '...';
 
   // Discord takes masked links in any message now, not only in embeds and webhooks
-  const parsed = parseOrText(content, context.type === RenderType.REPLY ? 'normal' : 'extended');
+  const parsed = parseOrText(content, context.type === RenderType.REPLY);
 
   const isOnlyEmojis = parsed.every(
     (node) => ['emoji', 'twemoji'].includes(node.type) || (node.type === 'text' && node.content.trim().length === 0)
@@ -88,7 +97,7 @@ async function MessageASTNodes({
 export async function MessageSingleASTNode({ node, context }: { node: SingleASTNode; context: RenderContentContext }) {
   if (!node) return null;
 
-  const type = node.type as RuleTypesExtended;
+  const type = node.type as RuleTypesExtended | 'list';
 
   switch (type) {
     case 'text':
@@ -116,6 +125,23 @@ export async function MessageSingleASTNode({ node, context }: { node: SingleASTN
           <MessageASTNodes nodes={node.content} context={context} />
         </DiscordQuote>
       );
+
+    case 'list': {
+      const items = (node.items as ASTNode[]).map((item, i) => (
+        <li key={i}>
+          <MessageASTNodes nodes={item} context={context} />
+        </li>
+      ));
+      if (!node.ordered) return <ul className="discord-list">{items}</ul>;
+
+      // the client makes room for the longest number
+      const digits = String(node.start + items.length - 1).length;
+      return (
+        <ol className="discord-list" start={node.start} style={{ marginLeft: `${(0.4 + 0.6 * digits).toFixed(1)}em` }}>
+          {items}
+        </ol>
+      );
+    }
 
     case 'br':
     case 'newline':
@@ -192,7 +218,16 @@ export async function MessageSingleASTNode({ node, context }: { node: SingleASTN
           );
         }
       }
-      return <DiscordMention type="channel">{labels[navigation] ?? navigation}</DiscordMention>;
+      return (
+        <span className="discord-mention discord-guild-navigation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            {(navigation === 'guide' ? GUIDE_ICON : CHANNELS_ICON).map((path) => (
+              <path key={path} fillRule="evenodd" d={path} />
+            ))}
+          </svg>
+          {labels[navigation] ?? navigation}
+        </span>
+      );
     }
 
     case 'codeBlock':

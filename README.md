@@ -87,7 +87,7 @@ push.
 
 ## What it renders
 
-- **Messages**: Discord markdown (bold, quotes, code blocks with syntax highlighting or ANSI colours,
+- **Messages**: Discord markdown (bold, lists, quotes, code blocks with syntax highlighting or ANSI colours,
   spoilers, timestamps), mentions in their role colour, replies, edits, reactions, slash command
   headers, and consecutive messages from the same author grouped under one header.
 - **Embeds**: every field, including author, footer, thumbnail and image.
@@ -99,7 +99,7 @@ push.
   menu opens on a click and lists its options, with their emoji and descriptions. A user, role or
   channel select shows the values it starts with as the client does, with avatars, role colours and
   chips.
-- **Attachments**: images, videos and audio inline; several images as one grid; any other file as a
+- **Attachments**: images and videos inline; audio with a player; several images as one grid; any other file as a
   card with its name, size and a download link.
 - **Voice messages**: waveform, duration and a play button.
 - **Polls**: answers, vote bars and the poll result message. The closing time is shown as a date,

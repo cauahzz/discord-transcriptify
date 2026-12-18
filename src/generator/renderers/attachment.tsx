@@ -94,8 +94,8 @@ export async function Attachment({
   }
 
   const rendered =
-    type === 'file' ? (
-      <FileCard url={url} name={name} size={formatBytes(attachment.size)} />
+    type === 'file' || type === 'audio' ? (
+      <FileCard url={url} name={name} size={formatBytes(attachment.size)} audio={type === 'audio'} />
     ) : (
       <DiscordAttachment
         type={type}
@@ -124,12 +124,15 @@ export function FileCard({
   name,
   size,
   slotted = true,
+  audio = false,
 }: {
   url: string;
   name: string | null;
   size?: string;
   /** off when the card sits inside another element, where a slot would hide it */
   slotted?: boolean;
+  /** adds a player under the name */
+  audio?: boolean;
 }) {
   return (
     <div className="discord-custom-file-base" slot={slotted ? 'attachment' : undefined}>
@@ -139,9 +142,15 @@ export function FileCard({
             fillRule="evenodd"
             clipRule="evenodd"
             d="M18 0H4C1.79086 0 0 1.79086 0 4V36C0 38.2091 1.79086 40 4 40H26C28.2091 40 30 38.2091 30 36V12L18 0Z"
-            fill="#C9CDD3"
+            fill={audio ? '#D3D6FD' : '#C9CDD3'}
           />
-          <path d="M18 0L30 12H18V0Z" fill="#88919E" />
+          <path d="M18 0L30 12H18V0Z" fill={audio ? '#939BF9' : '#88919E'} />
+          {audio && (
+            <path
+              d="M14 16.5v13a.6.6 0 0 1-1 .4L9 26H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l4-3.9a.6.6 0 0 1 1 .4Zm2.5 2.2v1.9a2.6 2.6 0 0 1 0 4.8v1.9a4.4 4.4 0 0 0 0-8.6Zm0-3.7v1.8a6.3 6.3 0 0 1 0 12.4V31a8.1 8.1 0 0 0 0-16Z"
+              fill="#5865F2"
+            />
+          )}
         </svg>
       </div>
       <div className="discord-custom-file-inner">
@@ -159,6 +168,7 @@ export function FileCard({
           />
         </svg>
       </a>
+      {audio && <audio controls preload="metadata" src={url} />}
     </div>
   );
 }

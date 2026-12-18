@@ -17,6 +17,15 @@ All notable changes to this project are listed here. The format follows
   invite, at most 100 per transcript. `fetchInvites: false` sends none, and `callbacks.resolveInvite`
   replaces the lookup.
 
+### Fixed
+
+- Lists are drawn as lists, with the bullets, numbers and nesting the client gives them, instead of as
+  plain lines starting with a dash.
+- An audio attachment shows its name, size and a player. It was invisible before.
+- A separator outside a container shows its line, and text there has the size of a normal message.
+- `<id:customize>`, `<id:browse>`, `<id:guide>` and `<id:linked-roles>` show the name and icon of the
+  page they open. Only the form with a server id was recognised.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
