@@ -1862,6 +1862,11 @@ async function main() {
     appCard.includes('<b class="discord-thread-preview-app">APP</b>'),
     true
   );
+  check(
+    'a system message carries its time for the page to write',
+    /<discord-system-message[^>]*\bdata-timestamp="[^"]+T[^"]+Z"/.test(appCard),
+    true
+  );
   const stickerOnly = messageWithThread(1);
   const lastSticker = messageIn(stickerOnly.thread, {
     content: '',
@@ -2814,6 +2819,40 @@ async function main() {
   voiceDom.fire(voiceButtons[0], 'click', clickInit);
   voiceDom.fire(voiceAudio[0], 'ended', mediaInit);
   check('the end of a message resets its button', voiceButtons[0].classList.contains('is-playing'), false);
+
+  // the time of a message, in the format of whoever reads it
+  const stamp = '2026-01-02T15:04:00.000Z';
+  const timeDom = dom(
+    `<body><discord-message data-timestamp="${stamp}"><span class="discord-message-timestamp">x</span>` +
+      '<discord-message><span class="discord-message-timestamp">inner</span></discord-message></discord-message></body>'
+  );
+  timeDom.run(showTimes);
+  timeDom.fire(timeDom.doc, 'DOMContentLoaded', {});
+  check(
+    'the time of a message is written by the page, and only its own',
+    timeDom
+      .all('.discord-message-timestamp')
+      .map((time) => time.textContent)
+      .join(),
+    `${new Date(stamp).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')},inner`
+  );
+
+  const lazyDom = dom(`<body><discord-message data-timestamp="${stamp}"></discord-message></body>`);
+  const lazyMessage = lazyDom.one('discord-message');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (lazyDom.doc.defaultView as any).customElements = { whenDefined: () => Promise.resolve() };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (lazyMessage as any).componentOnReady = async () => {
+    lazyMessage.innerHTML = '<span class="discord-message-timestamp">x</span>';
+  };
+  lazyDom.run(showTimes);
+  lazyDom.fire(lazyDom.doc, 'DOMContentLoaded', {});
+  await new Promise((resolve) => setImmediate(resolve));
+  check(
+    'and once the component has drawn it, on a page that is not hydrated',
+    lazyMessage.textContent,
+    timeDom.one('.discord-message-timestamp').textContent
+  );
 
   // the thread modal
   const modalDom = dom(domPage);

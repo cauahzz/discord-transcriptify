@@ -305,6 +305,7 @@ export default async function SystemMessage({ message, context }: { message: Mes
       id={`${line.idPrefix ?? 'm'}-${message.id}`}
       key={message.id}
       timestamp={message.createdAt.toISOString()}
+      data-timestamp={message.createdAt.toISOString()}
       type={line.icon}
     >
       {line.body}

@@ -16,6 +16,10 @@ const timeAgo = `
  * Writes how long ago the last message of a thread was, as short as the client
  * does. It runs when the page is opened, since a time worked out during the
  * export would be wrong from then on; the server leaves the date in its place.
+ *
+ * It also writes the time of every message the way the reader's locale does. The
+ * component insists on a 12-hour clock, and a hydrated page has the time zone
+ * of the server in it.
  */
 export const showTimes = `
 (() => {${timeAgo}
@@ -31,6 +35,30 @@ export const showTimes = `
       // a hydrated page has the text in place already and no component to change it
       const rendered = element.querySelector('.discord-thread-message-timestamp');
       if (rendered) rendered.textContent = text;
+    });
+
+    const format = new Intl.DateTimeFormat(undefined, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const MESSAGES = 'discord-message, discord-system-message';
+    // a message that started a thread contains the messages of the thread
+    const write = (message) =>
+      Array.from(message.querySelectorAll('.discord-message-timestamp'))
+        .filter((time) => time.closest(MESSAGES) === message)
+        .map((time) => {
+          time.textContent = format.format(new Date(message.getAttribute('data-timestamp'))).replace(',', '');
+        }).length > 0;
+
+    document.querySelectorAll('discord-message[data-timestamp], discord-system-message[data-timestamp]').forEach((message) => {
+      if (write(message) || !window.customElements) return;
+      window.customElements
+        .whenDefined(message.tagName.toLowerCase())
+        .then(() => message.componentOnReady && message.componentOnReady())
+        .then(() => write(message));
     });
   });
 })();
