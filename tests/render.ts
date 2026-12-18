@@ -37,6 +37,7 @@ import { sanitizeFilename } from '../src/utils/filename';
 import { finishInvites, showTimes } from '../src/static/client';
 import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
+import { emojiByName } from '../src/utils/emojiNames';
 import { hasFlag } from '../src/utils/utils';
 
 let failures = 0;
@@ -3026,6 +3027,27 @@ async function main() {
   cardDom.fire(trackInput, 'input', mediaInit);
   check('the track seeks', (cardSound as unknown as AudioState).currentTime, 2);
 
+  check(
+    'the names of emoji, with skin tones and without what is no name',
+    [
+      'robot',
+      'flag_br',
+      'wave_tone3',
+      'thumbsup_dark_skin_tone',
+      'person_lifting_weights_tone1',
+      'people_holding_hands_tone2',
+      'kiss_tone1',
+      'nope',
+      'nope_tone1',
+      'constructor',
+      'fingerprint',
+      'ballet_dancer_tone1',
+    ]
+      .map((name) => emojiByName(name) ?? '-')
+      .join(),
+    '🤖,🇧🇷,👋🏽,👍🏿,🏋🏻,🧑🏼‍🤝‍🧑🏼,-,-,-,-,🫆,🧑🏻‍🩰'
+  );
+
   // the time of a message, in the format of whoever reads it
   const stamp = '2026-01-02T15:04:00.000Z';
   const timeDom = dom(
@@ -3944,6 +3966,7 @@ async function main() {
         traits: [
           { label: 'beep', emoji_name: 'robot' },
           { label: 'boop', emoji_id: '77', emoji_name: 'x' },
+          { label: 'plain', emoji_name: 'no_such_emoji' },
         ],
       },
       approximate_member_count: 55495,
@@ -3990,8 +4013,10 @@ async function main() {
     );
     check('a verified server has the check', shown.includes('discord-invite-card-badge--verified'), true);
     check(
-      'a trait keeps its label, and its image only for a custom emoji',
-      /trait">beep<[^]*?trait"><img src="[^"]*emojis\/77\.png" alt=""\/>boop</.test(shown),
+      'a trait has its emoji, custom or found by its name',
+      /trait"><img src="[^"]*\/1f916\.svg" alt=""\/>beep<[^]*?trait"><img src="[^"]*emojis\/77\.png" alt=""\/>boop<[^]*?trait">plain</.test(
+        shown
+      ),
       true
     );
     check(

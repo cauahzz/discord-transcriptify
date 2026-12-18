@@ -2,6 +2,7 @@ import { SnowflakeUtil } from 'discord.js';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { findInviteCodes, MAX_GAMES, type InviteData } from '../../utils/invites';
+import { emojiByName } from '../../utils/emojiNames';
 import { parseDiscordEmoji } from '../../utils/utils';
 
 const CDN = 'https://cdn.discordapp.com';
@@ -29,6 +30,7 @@ const ENVELOPE = [
   'M23 8.8a.5.5 0 0 0-.78-.41l-9.53 6.35c-.42.28-.96.28-1.38 0L1.78 8.39A.5.5 0 0 0 1 8.8V18a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3V8.8Z',
 ];
 
+type Trait = NonNullable<NonNullable<InviteData['profile']>['traits']>[number];
 type Guild = NonNullable<InviteData['guild']>;
 
 /** Shows a card for each invite link in `content`, under the text, as the client does. */
@@ -59,6 +61,14 @@ export async function Invites({
       {cards}
     </div>
   );
+}
+
+/** An emoji that is not custom comes as its short name, such as "robot". */
+function traitEmoji({ emoji_id, emoji_name, emoji_animated }: Trait) {
+  if (emoji_id) return parseDiscordEmoji({ id: emoji_id, name: emoji_name ?? '', animated: emoji_animated });
+
+  const emoji = emoji_name ? emojiByName(emoji_name) : undefined;
+  return emoji && parseDiscordEmoji({ name: emoji });
 }
 
 function ServerInvite({ code, invite, guild }: { code: string; invite: InviteData; guild: Guild }) {
@@ -140,18 +150,15 @@ function ServerInvite({ code, invite, guild }: { code: string; invite: InviteDat
           )}
           {traits.length > 0 && (
             <div className="discord-invite-card-traits">
-              {traits.map(({ label, emoji_id, emoji_name, emoji_animated }, index) => (
-                <span key={index} className="discord-invite-card-trait">
-                  {/* an emoji that is not custom comes as its short name, such as "robot", which no image can be found by */}
-                  {emoji_id && (
-                    <img
-                      src={parseDiscordEmoji({ id: emoji_id, name: emoji_name ?? '', animated: emoji_animated })}
-                      alt=""
-                    />
-                  )}
-                  {label}
-                </span>
-              ))}
+              {traits.map((trait, index) => {
+                const emoji = traitEmoji(trait);
+                return (
+                  <span key={index} className="discord-invite-card-trait">
+                    {emoji && <img src={emoji} alt="" />}
+                    {trait.label}
+                  </span>
+                );
+              })}
             </div>
           )}
         </div>

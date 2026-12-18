@@ -53,7 +53,11 @@ const INVITES: Record<string, InviteData | null> = {
       custom_banner_hash: 'acmebanner',
       tag: 'ACME',
       badge_hash: 'acmebadge',
-      traits: [{ label: 'Pottery' }, { label: 'Coffee' }, { label: 'Support' }],
+      traits: [
+        { label: 'Pottery', emoji_name: 'amphora' },
+        { label: 'Coffee', emoji_name: 'coffee' },
+        { label: 'Support' },
+      ],
     },
     approximate_member_count: 48_213,
     approximate_presence_count: 6_120,

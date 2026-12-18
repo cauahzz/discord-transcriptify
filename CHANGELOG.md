@@ -33,6 +33,7 @@ All notable changes to this project are listed here. The format follows
   a lot has its flame, and a server without a banner gets the main colour of
   its icon. The built-in lookup asks for the first five games of each server, one request per game and
   at most 100 per transcript.
+- The traits of a server in an invite have their emoji, not only the custom ones.
 - The time of a message follows the locale of the reader. It was always on a 12-hour clock, and with
   `hydrate` it was in the time zone of the server.
 - An image or video that browsers cannot show, such as `.psd` or `.mkv`, is a file card instead of a
