@@ -38,6 +38,8 @@ All notable changes to this project are listed here. The format follows
 - An image or video that browsers cannot show, such as `.psd` or `.mkv`, is a file card instead of a
   broken picture or an empty player. `resolveImageSrc` is still called for such an image, which is
   shown if it comes back in a format browsers have.
+- The search box no longer covers the other tools of the header on a narrow page or beside an open
+  thread, where it shrinks instead of the name of the server. A channel name that does not fit ends in dots.
 - The waveform of a voice message is as long as the message, with the bars of the client.
 
 ## [1.3.0] - 2026-12-18

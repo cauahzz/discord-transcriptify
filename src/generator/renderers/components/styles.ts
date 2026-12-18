@@ -2331,12 +2331,18 @@ export const globalStyles = `
     font-size: 16px;
     font-weight: 700;
     line-height: 1.2;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .discord-transcript-header-separator {
     color: var(--dt-border);
-    flex: 0 0 auto;
+    /* goes away before the name is cut, as there is no topic left to separate by then */
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .discord-transcript-header-topic {
@@ -2344,6 +2350,9 @@ export const globalStyles = `
     font-size: 14px;
     font-weight: 500;
     line-height: 1.2;
+    /* takes what is left over: the search gives way only after it, and the name of the server last */
+    flex: 1 1 auto;
+    width: 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2359,8 +2368,7 @@ export const globalStyles = `
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 1000 auto;
   }
 
   .discord-transcript-header-tool {
@@ -2987,7 +2995,7 @@ export const globalStyles = `
     font-weight: 500;
     line-height: 1.2;
     min-width: 0;
-    max-width: 30%;
+    max-width: 45%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3051,6 +3059,23 @@ export const globalStyles = `
       transform: none;
       pointer-events: auto;
       width: 240px;
+    }
+
+    /* beside an open thread panel there is not always room for all of it: three tools and half the box */
+    .discord-transcript-header-tools {
+      min-width: 264px;
+    }
+
+    .discord-transcript-header-search-slot {
+      flex: 0 1 240px;
+      min-width: 120px;
+    }
+
+    .discord-transcript-header-search-slot .discord-transcript-search-shell,
+    .discord-transcript-header-search-slot .discord-transcript-search {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
     }
   }
 
@@ -3142,7 +3167,8 @@ export const globalStyles = `
       max-width: 100%;
     }
 
-    .discord-transcript-search {
+    /* only while open: closed, it would push the toggle over the other tools */
+    .discord-transcript-search-shell.is-open .discord-transcript-search {
       width: min(calc(100vw - 76px), 248px);
     }
 
