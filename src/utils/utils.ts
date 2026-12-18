@@ -1,4 +1,4 @@
-import type { APIMessageComponentEmoji, Emoji } from 'discord.js';
+import { MessageFlags, type APIMessageComponentEmoji, type Emoji, type Message } from 'discord.js';
 import twemoji from 'twemoji';
 
 export function isDefined<T>(value: T | undefined | null): value is T {
@@ -10,6 +10,28 @@ export function isDefined<T>(value: T | undefined | null): value is T {
  */
 export function hasFlag(flags: { has(flag: never): boolean } | null | undefined, flag: unknown): boolean {
   return flags != null && flag !== undefined && flags.has(flag as never);
+}
+
+/** A date for a page that cannot know the time zone of who reads it; the page script replaces it where it can. */
+export function formatDate(date: Date) {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * What a thread card says in place of the last message, or undefined to show it.
+ * A last message that is merely not cached is no reason: it may well be recent.
+ */
+export function threadNotice(count: number | null | undefined, archived: boolean) {
+  if (count === 0) return 'There are no messages in this thread yet.';
+  if (archived) return 'There are no recent messages in this thread.';
+  return undefined;
+}
+
+/** What a thread card says for a last message without text. */
+export function emptyMessageLabel(message: Message) {
+  if (message.stickers.size > 0) return 'Click to see sticker';
+  if (hasFlag(message.flags, MessageFlags.IsVoiceMessage)) return 'Click to see voice message';
+  return 'Click to see attachment';
 }
 
 export function formatBytes(bytes: number, decimals = 2) {

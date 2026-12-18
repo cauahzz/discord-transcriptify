@@ -34,6 +34,7 @@ import { applyServerTags, enableVoicePlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
+import { showRelativeTimes } from '../src/static/client';
 import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { hasFlag } from '../src/utils/utils';
@@ -1766,7 +1767,7 @@ async function main() {
     saveThreadMessages: true,
   });
   const previewBox =
-    /<div class="discord-thread-preview-container"[\s\S]*?<\/span><\/div><\/div><\/div>/.exec(previewed)?.[0] ?? '';
+    /<div class="discord-thread-preview-container"[\s\S]*?<\/time><\/div><\/div><\/div>/.exec(previewed)?.[0] ?? '';
   check('the thread-created message carries a preview box', previewBox.length > 0, true);
   check('which points at the thread', previewBox.includes(`data-thread-id="${enabledCase.thread.id}"`), true);
   check(
@@ -1774,10 +1775,15 @@ async function main() {
     previewBox.includes('Billing &lt;b&gt;q&lt;/b&gt;') && !previewBox.includes('<b>q'),
     true
   );
-  check('counts the messages of the thread', previewBox.includes('3 messages ›'), true);
+  check('counts the messages of the thread', previewBox.includes('3 Messages ›'), true);
   check(
     'shows the last message with its author',
     /<strong[^>]*>Bob<\/strong>[\s\S]*thread message 2/.test(previewBox),
+    true
+  );
+  check(
+    'and the date of it, which the page turns into how long ago',
+    /<time dateTime="([^"]+)" data-relative-time="\1">[A-Z][a-z]{2} \d{1,2}, \d{4}<\/time>/.test(previewBox),
     true
   );
   check('the card goes into the thread slot, after the sentence', previewBox.includes('slot="thread"'), true);
@@ -1804,6 +1810,66 @@ async function main() {
   check(
     'and calls an app an app there too',
     /\.discord-thread-message > \.discord-application-tag:not\(\.discord-application-tag-op\)::after/.test(filesCard),
+    true
+  );
+  check(
+    'and carries the time of that message',
+    filesCard.includes(`data-relative-time="${lastFile.createdAt.toISOString()}"`) &&
+      filesCard.includes('relative-timestamp="'),
+    true
+  );
+  const quietThread = async (count: number, archived: boolean) => {
+    const { parent, thread } = messageWithThread(count);
+    thread.archived = archived;
+    thread.lastMessageId = thread.messages.cache.lastKey() ?? null;
+    const own = message({
+      type: 18,
+      content: 'On its own',
+      message_reference: { type: 0, channel_id: thread.id, guild_id: GUILD_ID },
+    });
+    const html = (await render([own, parent])).replace(/<!-- -->/g, '');
+    const texts = ['There are no recent messages in this thread.', 'There are no messages in this thread yet.'];
+    return [...texts, 'See Thread', `thread message ${count - 1}</`].map((text) => html.split(text).length - 1).join();
+  };
+  check('an archived thread has no recent messages, on both cards', await quietThread(2, true), '2,0,0,0');
+  check('an empty thread has none yet and offers to open it', await quietThread(0, false), '0,2,2,0');
+  const uncached = messageWithThread(3);
+  uncached.thread.lastMessageId = '1';
+  const uncachedPair = [createdMessage(uncached.thread.id, 'Uncached'), uncached.parent];
+  check(
+    'a last message that is not cached does not make an active thread quiet',
+    (await render(uncachedPair)).includes('There are no recent messages'),
+    false
+  );
+  const savedCards = await renderWith(uncachedPair, { saveThreadMessages: true });
+  check(
+    'and a saved one is shown in its place, on both cards',
+    [/<discord-thread-message\b[^]*?<\/discord-thread-message>/, /discord-thread-preview-message[^]*?<\/time>/]
+      .map((card) => card.exec(savedCards)?.[0].includes('thread message 2'))
+      .join(),
+    'true,true'
+  );
+  const byApp = messageWithThread(1);
+  const appMessage = messageIn(byApp.thread, {
+    content: 'from an app',
+    author: { id: '8', username: 'helper', discriminator: '0', global_name: 'Helper', avatar: null, bot: true },
+  });
+  byApp.thread.lastMessageId = appMessage.id;
+  const appCard = await render([createdMessage(byApp.thread.id, 'By an app')]);
+  check(
+    'the card under the sentence marks an app',
+    appCard.includes('<b class="discord-thread-preview-app">APP</b>'),
+    true
+  );
+  const stickerOnly = messageWithThread(1);
+  const lastSticker = messageIn(stickerOnly.thread, {
+    content: '',
+    sticker_items: [{ id: '5', name: 'wave', format_type: 1 }],
+  });
+  stickerOnly.thread.lastMessageId = lastSticker.id;
+  check(
+    'a last message that is a sticker says so',
+    (await render([stickerOnly.parent])).includes('<em>Click to see sticker</em>'),
     true
   );
   const standalone = messageWithThread(2);
@@ -1853,13 +1919,13 @@ async function main() {
   const previewWithoutThreads = await render([createdMessage(enabledCase.thread.id, 'Billing')]);
   check(
     'without saved thread messages the count still comes from the thread itself',
-    previewWithoutThreads.includes('3 messages ›'),
+    previewWithoutThreads.includes('3 Messages ›'),
     true
   );
   check(
     'oldest thread message comes first',
-    // the block also names its last message in an attribute, so the order is read where the messages are drawn
-    enabledHtml.indexOf('>thread message 0<') < enabledHtml.indexOf('>thread message 2<'),
+    // the card above the block shows the last message, and the block names it in an attribute, so the order is read where the messages are drawn
+    enabledHtml.indexOf('>thread message 0<') < enabledHtml.lastIndexOf('>thread message 2<'),
     true
   );
   check('thread authors are in the profiles', enabledHtml.includes('"2":{"author":"Bob"'), true);
@@ -1877,7 +1943,7 @@ async function main() {
       disabledHtml.includes('<details class="discord-thread-messages"'),
       false
     );
-    check(`${label}: preview still rendered`, disabledHtml.includes('Thread messages not saved'), true);
+    check(`${label}: preview still rendered`, disabledHtml.includes('Thread messages not saved.'), true);
   }
 
   const limited = messageWithThread(250);
@@ -2844,6 +2910,25 @@ async function main() {
   boxDom.fire(boxes[1], 'click', clickInit);
   check('a box without messages does nothing', boxOverlay.classList.contains('is-open'), false);
 
+  // how long ago the last message of a thread was
+  const agoOf = (minutes: number) => {
+    const iso = new Date(Date.now() - minutes * 60_000 - 1000).toISOString();
+    const agoDom = dom(
+      `<body><time data-relative-time="${iso}">x</time><discord-thread-message data-relative-time="${iso}"><span class="discord-thread-message-timestamp">x</span></discord-thread-message></body>`
+    );
+    agoDom.run(showRelativeTimes);
+    agoDom.fire(agoDom.doc, 'DOMContentLoaded', {});
+    const bar = agoDom.one('discord-thread-message');
+    const texts = [agoDom.one('time').textContent, bar.getAttribute('relative-timestamp'), bar.textContent];
+    return [...new Set(texts)].join(' / ');
+  };
+  const DAY = 24 * 60;
+  check(
+    'the time is as short as the client writes it, in both cards',
+    [-5, 0, 59, 60, 20 * 60, DAY - 1, DAY, 30 * DAY, 31 * DAY].map(agoOf).join(', '),
+    '1m ago, 1m ago, 59m ago, 1h ago, 20h ago, 23h ago, 1d ago, 30d ago, >30d ago'
+  );
+
   // the server tags
   const tagHtml = (profile: string, name: string) =>
     `<discord-message profile="${profile}"><span class="discord-author-username">${name}</span></discord-message>`;
@@ -2979,6 +3064,18 @@ async function main() {
     6
   );
   check('and its id', (grouped.match(/<discord-message\b[^>]*\sid="m-\d+"/g) ?? []).length, 6);
+
+  const threadStart = messageWithThread(1);
+  const nearThread = (content: string) =>
+    message({
+      id: SnowflakeUtil.generate({ timestamp: threadStart.parent.createdTimestamp + 1000 }).toString(),
+      content,
+    });
+  check(
+    'a message with a thread starts a group, and the next one continues it',
+    continuations(await render([nearThread('before'), threadStart.parent, nearThread('after')])).join(),
+    'false,false,true'
+  );
 
   const afterReply = await render([
     sentAt(0, { id: '5000', content: 'target' }),

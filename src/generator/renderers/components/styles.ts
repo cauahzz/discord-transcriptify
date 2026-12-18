@@ -775,8 +775,62 @@ export const globalStyles = `
     border-radius: 50%;
   }
 
+  .discord-thread-preview-app {
+    flex: none;
+    margin-right: 4px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--dt-brand);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 15px;
+  }
+
+  .discord-thread-preview-message time {
+    flex: none;
+    margin-left: 8px;
+    color: var(--dt-text-muted);
+    white-space: nowrap;
+  }
+
+  .discord-message .discord-thread-message .discord-thread-message-timestamp {
+    color: var(--dt-text-muted);
+  }
+
+  /* the client draws the card of a message and the one under "started a thread" alike */
+  .discord-message .discord-thread {
+    box-sizing: border-box;
+    max-width: min(100%, 480px);
+    background-color: var(--dt-surface);
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 4px;
+  }
+
+  .discord-message .discord-thread .discord-thread-cta {
+    color: var(--dt-link);
+  }
+
+  .discord-message .discord-thread .discord-thread-bottom {
+    color: var(--dt-text);
+  }
+
+  /* a long message gives way to the time after it */
+  .discord-thread .discord-thread-message,
+  .discord-thread .discord-thread-message-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .discord-thread .discord-thread-message-content {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .discord-thread-preview-message strong {
     flex: none;
+    opacity: 0.64;
     margin-right: 4px;
     font-weight: 500;
     color: var(--dt-text-strong);

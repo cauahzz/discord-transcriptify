@@ -12,6 +12,8 @@ export const GROUP_WINDOW_MS = 7 * 60 * 1000;
 export function continuesGroup(message: Message, previous: Message | undefined): boolean {
   if (!previous || message.system || previous.system) return false;
   if (message.author.id !== previous.author.id) return false;
+  // the line to a thread's card starts at the avatar, so the message has to have one
+  if (message.hasThread) return false;
   // a reply, a forward and a slash command response all carry a header line of their own
   if (message.reference || message.interaction || message.interactionMetadata) return false;
   // one webhook posts under any number of names and avatars, and each of those is a sender of its own

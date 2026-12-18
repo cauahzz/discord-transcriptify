@@ -4,7 +4,7 @@ import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
 import MessageContent, { RenderType } from './content';
-import { parseDiscordEmoji } from '../../utils/utils';
+import { emptyMessageLabel, formatDate, threadNotice, parseDiscordEmoji } from '../../utils/utils';
 import { ThreadMessages } from './threadMessages';
 
 type SystemIcon = 'join' | 'leave' | 'call' | 'missed-call' | 'boost' | 'edit' | 'thread' | 'pin' | 'alert';
@@ -343,6 +343,7 @@ export async function ThreadPreviewBox({ message, context }: { message: Message;
   const last = saved?.at(-1) ?? (thread?.isThread() ? thread.lastMessage : null);
   // the thread knows its own size; the collected messages only know what was kept
   const count = thread?.isThread() && typeof thread.messageCount === 'number' ? thread.messageCount : saved?.length;
+  const notice = threadNotice(count, Boolean(thread?.isThread() && thread.archived));
   const color = roleColor(last?.member);
   // a thread started from a message has that message's id, and the message shows the thread's messages itself
   const startedFromExported = context.messages.some(
@@ -355,11 +356,13 @@ export async function ThreadPreviewBox({ message, context }: { message: Message;
       <div className="discord-thread-preview-box" data-thread-id={threadId} data-thread-name={message.content}>
         <div className="discord-thread-preview-header">
           {message.content}
-          {count ? <span>{`${count} message${count > 1 ? 's' : ''} ›`}</span> : null}
+          <span>{count ? `${count} Message${count > 1 ? 's' : ''} ›` : 'See Thread ›'}</span>
         </div>
-        {last && (
+        {notice && <div className="discord-thread-preview-message">{notice}</div>}
+        {!notice && last && (
           <div className="discord-thread-preview-message">
             <img src={last.author.displayAvatarURL({ size: 16, extension: 'png' })} alt="" />
+            {last.author.bot && <b className="discord-thread-preview-app">APP</b>}
             <strong style={color ? { color } : undefined}>{displayName(last.member, last.author)}</strong>
             <span>
               {last.content ? (
@@ -368,9 +371,12 @@ export async function ThreadPreviewBox({ message, context }: { message: Message;
                   context={{ ...context, type: RenderType.REPLY }}
                 />
               ) : (
-                <em>{last.attachments.size > 0 ? 'Attachment' : 'Message'}</em>
+                <em>{emptyMessageLabel(last)}</em>
               )}
             </span>
+            <time dateTime={last.createdAt.toISOString()} data-relative-time={last.createdAt.toISOString()}>
+              {formatDate(last.createdAt)}
+            </time>
           </div>
         )}
       </div>

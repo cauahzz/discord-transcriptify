@@ -1,6 +1,41 @@
 export const scrollToMessage =
   'document.addEventListener("click",t=>{let e=t.target;if(!e)return;let o=e?.getAttribute("data-goto");if(o){let r=document.getElementById(`m-${o}`);r?(r.scrollIntoView({behavior:"smooth",block:"center"}),r.style.backgroundColor="rgba(148, 156, 247, 0.1)",r.style.transition="background-color 0.5s ease",setTimeout(()=>{r.style.backgroundColor="transparent"},1e3)):console.warn("Message "+o+" not found.")}});';
 
+// as short as the client writes it; part of each script that needs it, so that neither depends on the other
+const timeAgo = `
+  const ago = (timestamp) => {
+    const minutes = Math.max(1, Math.floor((Date.now() - timestamp) / 60000));
+    if (minutes < 60) return minutes + 'm ago';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + 'h ago';
+    const days = Math.floor(hours / 24);
+    return days > 30 ? '>30d ago' : days + 'd ago';
+  };`;
+
+/**
+ * Writes how long ago the last message of a thread was, as short as the client
+ * does. It runs when the page is opened, since a time worked out during the
+ * export would be wrong from then on; the server leaves the date in its place.
+ */
+export const showRelativeTimes = `
+(() => {${timeAgo}
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-relative-time]').forEach((element) => {
+      const text = ago(Date.parse(element.getAttribute('data-relative-time')));
+      if (element.tagName !== 'DISCORD-THREAD-MESSAGE') {
+        element.textContent = text;
+        return;
+      }
+      element.setAttribute('relative-timestamp', text);
+      // a hydrated page has the text in place already and no component to change it
+      const rendered = element.querySelector('.discord-thread-message-timestamp');
+      if (rendered) rendered.textContent = text;
+    });
+  });
+})();
+`;
+
 export const revealSpoiler =
   'const s=document.querySelectorAll(".discord-spoiler");s.forEach(s=>s.addEventListener("click",()=>{if(s.classList.contains("discord-spoiler")){s.classList.remove("discord-spoiler");s.classList.add("discord-spoiler--revealed");}}));';
 
@@ -640,7 +675,7 @@ export const enableVoicePlayback = `
 })();
 `;
 export const enableThreadModal = `
-(() => {
+(() => {${timeAgo}
   const t = window.__transcript;
   const OPEN = 'is-open';
 
@@ -781,10 +816,8 @@ export const enableThreadModal = `
     }
 
     const dateOf = (iso) => {
-      const date = iso ? new Date(iso) : null;
-      return date && !Number.isNaN(date.getTime())
-        ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-        : '';
+      const time = Date.parse(iso);
+      return Number.isNaN(time) ? '' : ago(time);
     };
     const avatarOf = (className, src) =>
       src ? '<img class="' + className + '" src="' + t.escapeHtml(src) + '" alt="" loading="lazy" draggable="false" />' : '';

@@ -74,12 +74,16 @@ export const prelude = `(function () {
         .replace(/'/g, '&#39;');
     },
 
-    // a message that started a thread contains the thread's messages in its subtree, so their text is left out of the parent
+    // a message that started a thread contains the thread's messages in its subtree, so their text is left out of the parent,
+    // and so is the last of them in the card above; without the block that card is the only place it is in
     ownText: function (node) {
       var text = node.textContent;
-      node.querySelectorAll('.discord-thread-messages').forEach(function (thread) {
-        text = text.replace(thread.textContent, '');
-      });
+      if (!node.querySelector('.discord-thread-messages')) return text;
+      node
+        .querySelectorAll('.discord-thread-messages, discord-thread-message, .discord-thread-preview-message')
+        .forEach(function (thread) {
+          text = text.replace(thread.textContent, '');
+        });
       return text;
     },
 

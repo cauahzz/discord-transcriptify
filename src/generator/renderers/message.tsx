@@ -14,7 +14,7 @@ import type { RenderMessageContext } from '..';
 import { displayName } from '../../utils/buildProfiles';
 import { commandInvocation } from '../../utils/commandInvocation';
 import { continuesGroup } from '../../utils/messageGroups';
-import { hasFlag, parseDiscordEmoji } from '../../utils/utils';
+import { emptyMessageLabel, formatDate, threadNotice, hasFlag, parseDiscordEmoji } from '../../utils/utils';
 import { Attachments } from './attachment';
 import ComponentRow from './components';
 import DiscordPoll from './poll';
@@ -116,6 +116,10 @@ export default async function DiscordMessage({
   const isCrosspost = !forwarded && message.reference && message.reference.guildId !== message.guild?.id;
   const invocation = commandInvocation(message);
 
+  const threadText = message.thread && threadNotice(message.thread.messageCount, Boolean(message.thread.archived));
+  // what was collected is the newest message even when the cache holds an older one, or none
+  const threadLast = threadMessages?.at(-1) ?? message.thread?.lastMessage;
+
   return (
     <DiscordMessageComponent
       id={`m-${message.id}`}
@@ -178,26 +182,26 @@ export default async function DiscordMessage({
           cta={
             message.thread.messageCount
               ? `${message.thread.messageCount} Message${message.thread.messageCount > 1 ? 's' : ''}`
-              : 'View Thread'
+              : 'See Thread'
           }
         >
-          {message.thread.lastMessage ? (
-            <DiscordThreadMessage profile={message.thread.lastMessage.author.id}>
-              {/* the client stands in for a message that is only files */}
-              {!message.thread.lastMessage.content && message.thread.lastMessage.attachments.size > 0 && (
-                <em>Click to see attachment</em>
-              )}
+          {!threadText && threadLast ? (
+            <DiscordThreadMessage
+              profile={threadLast.author.id}
+              relativeTimestamp={formatDate(threadLast.createdAt)}
+              data-relative-time={threadLast.createdAt.toISOString()}
+            >
+              {/* what the client shows for any message without text, files or not */}
+              {!threadLast.content && <em>{emptyMessageLabel(threadLast)}</em>}
               <MessageContent
                 content={
-                  message.thread.lastMessage.content.length > 128
-                    ? message.thread.lastMessage.content.substring(0, 125) + '...'
-                    : message.thread.lastMessage.content
+                  threadLast.content.length > 128 ? threadLast.content.substring(0, 125) + '...' : threadLast.content
                 }
                 context={{ ...context, type: RenderType.REPLY }}
               />
             </DiscordThreadMessage>
           ) : (
-            `Thread messages not saved.`
+            (threadText ?? 'Thread messages not saved.')
           )}
         </DiscordThread>
       )}

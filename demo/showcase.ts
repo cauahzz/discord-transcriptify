@@ -491,7 +491,10 @@ export function buildShowcase(kit: DemoKit): Message[] {
   }) as ThreadChannel;
   const replies = [
     post(wrappingThread, mia, 1, { content: 'Yes please! I buy them as presents.' }),
-    post(wrappingThread, leo, 1, { content: 'Then we start with two papers, blue and green.' }),
+    post(wrappingThread, leo, 1, {
+      content:
+        'Then we start with two papers, blue and green, and we ask again after the holidays to see whether anyone wants a third one.',
+    }),
   ];
   wrappingThread.lastMessageId = replies[1].id;
   // stands in for the API, as in the ticket's own thread

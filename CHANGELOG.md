@@ -6,6 +6,19 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The card of a thread always said "1m ago". It now says how long ago the last message was when the
+  page is opened, as the client does, and the card under "started a thread" shows it too.
+- Both thread cards have the colours and border of the client, mark an app with APP, and cut a long
+  message short instead of growing past the card. A last message without text says "Click to see
+  attachment" (or sticker, or voice message), an archived thread "There are no recent messages in
+  this thread." and an empty one "There are no messages in this thread yet.", as in the client.
+- The list of threads says how long ago each last message was, instead of its date.
+- With `saveThreadMessages`, the card of a thread always shows the last saved message, and a search
+  finds that message once instead of also in the message above it.
+- A message with a thread always has its avatar and name, which the line to the thread starts from.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added
