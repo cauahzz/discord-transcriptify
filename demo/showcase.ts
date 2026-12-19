@@ -211,7 +211,7 @@ export function buildShowcase(kit: DemoKit): Message[] {
   });
   add(nova, 1, {
     content:
-      '<t:1791813600:t> · <t:1791813600:D> · <t:1791813600:f> · <t:1791813600:F>\nEmoji: 🎉 <:gg:1427009000000000001>',
+      '<t:1791813600:t> · <t:1791813600:D> · <t:1791813600:f> · <t:1791813600:F>\nEmoji: 🎉 🩵 🫨 🫩 <:gg:1427009000000000001>',
   });
   add(nova, 1, { content: '🎉 🥳 <:gg:1427009000000000001>' });
   add(sam, 1, { content: '@everyone The store closes at 6 pm today.', mention_everyone: true });

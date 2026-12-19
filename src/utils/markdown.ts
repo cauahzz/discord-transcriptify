@@ -62,6 +62,21 @@ const guildNavigation: Rule = {
   parse: ([, page, linkedRoles, roleId]) => ({ navigation: page ?? linkedRoles, roleId: roleId ?? null }),
 };
 
+const baseTwemoji = rules.twemoji as unknown as Rule;
+
+// the package leaves the variation selector of some emoji behind, and draws it as an emoji of its own
+const twemoji: Rule = {
+  ...baseTwemoji,
+  match: (source, state, previous) => {
+    const eyeInBubble = /^\u{1F441}\uFE0F?\u200D\u{1F5E8}\uFE0F?/u.exec(source);
+    if (eyeInBubble) return eyeInBubble;
+    const emoji = baseTwemoji.match(source, state, previous);
+    // a selector after something that is no emoji is invisible, not an image without a name
+    if (emoji?.[0] === '\uFE0F') return null;
+    return emoji && source.startsWith('\uFE0F', emoji[0].length) ? [emoji[0] + '\uFE0F'] : emoji;
+  },
+};
+
 function withDiscordRules(base: Rules, extra: Rules = {}): Rules {
   const outsideLists = (rule: Rule): Rule => ({
     ...rule,
@@ -71,6 +86,7 @@ function withDiscordRules(base: Rules, extra: Rules = {}): Rules {
     ...base,
     ...extra,
     guildNavigation,
+    twemoji,
     heading: outsideLists(base.heading),
     subtext: outsideLists(base.subtext),
     blockQuote: {

@@ -38,7 +38,7 @@ import { finishInvites, showTimes } from '../src/static/client';
 import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { emojiByName } from '../src/utils/emojiNames';
-import { hasFlag } from '../src/utils/utils';
+import { hasFlag, parseDiscordEmoji } from '../src/utils/utils';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -3912,6 +3912,38 @@ async function main() {
     );
     check('a list in a quote', listed('> - a\n> - b\n10. c'), 'blockQuote[ul(<a><b>)]ol10(<c>)');
     check('nothing in code', listed('```\n- a\n```'), 'codeBlock[- a]');
+    const emojiOf = (content: string) =>
+      (parseMarkdown(content) as { type: string; name?: string }[])
+        .map((node) => (node.type === 'twemoji' ? parseDiscordEmoji({ name: node.name } as never) : node.type))
+        .join(' ');
+    const image = (codepoints: string) =>
+      'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/' + codepoints + '.svg';
+    check(
+      'an emoji typed with variation selectors is one image',
+      [
+        emojiOf('\u267E\uFE0F'),
+        emojiOf('\u{1F441}\uFE0F\u200D\u{1F5E8}\uFE0F'),
+        emojiOf('\u{1F441}\u200D\u{1F5E8}'),
+        emojiOf('\u{1F441}\uFE0F'),
+        emojiOf('\u2764\uFE0F\u200D\u{1F525}'),
+      ].join('\n'),
+      [
+        image('267e'),
+        image('1f441-200d-1f5e8'),
+        image('1f441-200d-1f5e8'),
+        image('1f441'),
+        image('2764-fe0f-200d-1f525'),
+      ].join('\n')
+    );
+    check(
+      'a variation selector after no emoji is not an image',
+      ['a\uFE0F', '1\uFE0F', '\uFE0F']
+        .map((text) => parseMarkdown(text).some((node) => node.type === 'twemoji'))
+        .join(),
+      'false,false,false'
+    );
+    check('a recent emoji is an image too', emojiOf('\u{1FAEA}'), image('1faea'));
+
     const preview = shape(parseMarkdown('- a\n- b', { preview: true }));
     check('a reply preview keeps the bullets', preview, '- a/- b');
 

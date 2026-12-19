@@ -42,6 +42,9 @@ All notable changes to this project are listed here. The format follows
 - The search box no longer covers the other tools of the header on a narrow page or beside an open
   thread, where it shrinks instead of the name of the server. A channel name that does not fit ends in dots.
 - The waveform of a voice message is as long as the message, with the bars of the client.
+- Emoji added to Unicode since 2022, such as 🩵 and 🫨, were broken images. Emoji now come from the
+  maintained fork of Twemoji, on jsDelivr instead of cdnjs, with the drawings the client has.
+- ♾️ was followed by a broken image, and 👁️‍🗨️ was drawn as two emoji.
 
 ## [1.3.0] - 2026-12-18
 

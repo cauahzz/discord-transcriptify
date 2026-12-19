@@ -46,18 +46,21 @@ export function formatBytes(bytes: number, decimals = 2) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
+// the emoji the client draws, at a version that never changes on the CDN
+const EMOJI_IMAGES = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg';
+
 export function parseDiscordEmoji(emoji: Emoji | APIMessageComponentEmoji) {
   if (emoji.id) {
     return `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}`;
   }
 
+  // the files of joined emoji keep the variation selectors in their names, except for the eye in a speech bubble
+  const keepsSelectors = emoji.name!.includes('\u200D') && !emoji.name!.startsWith('\u{1F441}');
   const codepoints = twemoji.convert
-    .toCodePoint(
-      emoji.name!.indexOf(String.fromCharCode(0x200d)) < 0 ? emoji.name!.replace(/\uFE0F/g, '') : emoji.name!
-    )
+    .toCodePoint(keepsSelectors ? emoji.name! : emoji.name!.replace(/\uFE0F/g, ''))
     .toLowerCase();
 
-  return `https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${codepoints}.svg`;
+  return `${EMOJI_IMAGES}/${codepoints}.svg`;
 }
 
 /** Reads a stream to the end and returns its content in a single buffer. */
