@@ -6,6 +6,7 @@ import MessageContent, { RenderType } from './renderers/content';
 import DiscordMessage from './renderers/message';
 import { globalStyles } from './renderers/components/styles';
 import { buildMemberGroups } from '../utils/memberGroups';
+import { buildProfileCards } from '../utils/profileCards';
 import { buildSearchIndex } from '../utils/searchIndex';
 import { serializeForScript } from '../utils/utils';
 
@@ -101,7 +102,8 @@ function HeaderTool({
  * Expects window.$discordMessage.profiles to be set for profile information.
  */
 export default async function DiscordMessages({ messages, channel, callbacks, ...options }: RenderMessageContext) {
-  const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal, uiMessageActions } = options.features;
+  const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal, uiMessageActions, uiProfileCards } =
+    options.features;
   // the list of threads opens them in the dialog, so it needs both the script and something saved
   const showThreads = uiThreadModal.enabled && (options.threads?.size ?? 0) > 0;
   const savedThreads = options.features.threadMessages.enabled ? options.threads : undefined;
@@ -183,6 +185,15 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
           className="discord-transcript-member-groups"
           dangerouslySetInnerHTML={{
             __html: serializeForScript(buildMemberGroups(messages, savedThreads)),
+          }}
+        />
+      )}
+      {uiProfileCards.enabled && (
+        <script
+          type="application/json"
+          className="discord-transcript-profile-cards"
+          dangerouslySetInnerHTML={{
+            __html: serializeForScript(buildProfileCards(messages, savedThreads)),
           }}
         />
       )}

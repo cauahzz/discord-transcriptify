@@ -2351,6 +2351,168 @@ export const globalStyles = `
     background-color: var(--dt-border-strong);
   }
 
+  /* The card of a person, measured on the client's own. */
+  .discord-profile-card {
+    display: none;
+    position: fixed;
+    width: 300px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    box-sizing: border-box;
+    color: var(--dt-text);
+    font: 400 14px/18px var(--dt-font);
+    overflow: hidden auto;
+    outline: none;
+    z-index: 9500;
+  }
+
+  .discord-profile-card.is-open {
+    display: block;
+  }
+
+  .discord-profile-card-banner {
+    height: 105px;
+    background: var(--dt-bg-lowest);
+  }
+
+  .discord-profile-card-id {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.56);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .discord-profile-card-id:hover {
+    background: rgba(0, 0, 0, 0.72);
+  }
+
+  .discord-profile-card-avatar {
+    position: absolute;
+    top: 55px;
+    left: 10px;
+    width: 80px;
+    height: 80px;
+    border: 6px solid var(--dt-surface);
+    border-radius: 50%;
+    background: var(--dt-surface);
+    object-fit: cover;
+  }
+
+  .discord-profile-card-avatar--fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--dt-brand);
+    color: #fff;
+    font-size: 32px;
+  }
+
+  .discord-profile-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 47px 16px 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .discord-profile-card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .discord-profile-card-name {
+    color: var(--dt-text-strong);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  .discord-profile-card-username {
+    margin-top: 4px;
+    line-height: 20px;
+  }
+
+  .discord-profile-card h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .discord-profile-card section > div {
+    color: var(--dt-text-interactive);
+  }
+
+  .discord-profile-card-since {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .discord-profile-card-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .discord-profile-card-roles li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 24px;
+    padding: 2px 8px 2px 6px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .discord-profile-card-roles i {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #c4c9ce;
+  }
+
+  /* what opens it, on a page that has cards */
+  .discord-transcript-profile-cards ~ discord-message :is(.discord-author-username, .discord-author-avatar img),
+  .discord-thread-modal :is(.discord-author-username, .discord-author-avatar img),
+  .discord-transcript-members-row[role='button'],
+  discord-mention[data-user-id] {
+    cursor: pointer;
+  }
+
+  .discord-transcript-profile-cards ~ discord-message .discord-author-username:hover {
+    text-decoration: underline;
+  }
+
+  .discord-profile-card-id:focus-visible,
+  .discord-transcript-members-row:focus-visible {
+    outline: 2px solid var(--dt-link);
+    outline-offset: 1px;
+  }
+
   /* What can be copied of the message under the pointer. */
   .discord-message-actions {
     position: absolute;

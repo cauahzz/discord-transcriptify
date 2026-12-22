@@ -106,8 +106,8 @@ const guild = (client.guilds as any)._add({
   ],
   members: [
     member(mia, ['1290000000000000023']),
-    member(leo, ['1290000000000000021']),
-    member(sam, ['1290000000000000022']),
+    member(leo, ['1290000000000000021', '1290000000000000023']),
+    member(sam, ['1290000000000000022', '1290000000000000021']),
     member(bot, []),
   ],
   channels: [],

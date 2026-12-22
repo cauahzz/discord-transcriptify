@@ -34,6 +34,7 @@ export type ResolvedFeatures = {
   uiSelectMenus: { enabled: boolean };
   uiMessageActions: { enabled: boolean };
   uiJumpToPresent: { enabled: boolean };
+  uiProfileCards: { enabled: boolean };
 };
 
 export type CollectContext = {

@@ -180,7 +180,7 @@ export async function MessageSingleASTNode({ node, context }: { node: SingleASTN
       const member = 'guild' in context.channel ? context.channel.guild.members.cache.get(id) : undefined;
 
       return (
-        <DiscordMention type="user">
+        <DiscordMention type="user" data-user-id={context.features.uiProfileCards.enabled ? id : undefined}>
           {member?.nickname ?? (user ? (user.displayName ?? user.username) : `<@${id}>`)}
         </DiscordMention>
       );

@@ -31,6 +31,7 @@ import { uiSearchFeature } from '../src/features/ui/search';
 import { uiServerTagsFeature } from '../src/features/ui/serverTags';
 import { uiMessageActionsFeature } from '../src/features/ui/messageActions';
 import { uiJumpToPresentFeature } from '../src/features/ui/jumpToPresent';
+import { uiProfileCardsFeature } from '../src/features/ui/profileCards';
 import { uiThreadModalFeature } from '../src/features/ui/threadModal';
 import { uiVoicePlayerFeature } from '../src/features/ui/voicePlayer';
 import { applyServerTags, enableAudioPlayback } from '../src/static/client';
@@ -42,6 +43,7 @@ import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { emojiByName } from '../src/utils/emojiNames';
 import { isTextFile } from '../src/utils/textFiles';
+import { buildProfileCards } from '../src/utils/profileCards';
 import { hasFlag, parseDiscordEmoji } from '../src/utils/utils';
 
 let failures = 0;
@@ -1464,7 +1466,7 @@ async function main() {
     activeFeatures(off)
       .map((feature) => feature.key)
       .join(),
-    'members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent'
+    'members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent,uiProfileCards'
   );
   check('saveThreadMessages off by default', off.threadMessages.enabled, false);
   check('thread limit defaults to 500', off.threadMessages.limit, 500);
@@ -1483,7 +1485,7 @@ async function main() {
     activeFeatures(on)
       .map((feature) => feature.key)
       .join(),
-    'images,members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent'
+    'images,members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent,uiProfileCards'
   );
 
   // `requires` has no real user yet, so it is exercised against a made up registry
@@ -1646,7 +1648,7 @@ async function main() {
     ui: { serverTags: false },
     callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
   });
-  check('with the script off the profile carries no tag', tagsOffHtml.includes('serverTagText'), false);
+  check('with the script off the profile carries no tag', tagsOffHtml.includes('"serverTagText":'), false);
   check('and the script is absent', tagsOffHtml.includes(applyServerTags), false);
 
   console.log('\n== interactive ui ==');
@@ -1662,12 +1664,13 @@ async function main() {
     ['server tags', uiServerTagsFeature],
     ['message actions', uiMessageActionsFeature],
     ['jump to present', uiJumpToPresentFeature],
+    ['profile cards', uiProfileCardsFeature],
   ] as const;
   const source = (feature: FeatureDescriptor) => feature.clientScript?.(off) ?? '';
   const hasScripts = (html: string) => scriptsOf.map(([, feature]) => html.includes(source(feature))).join('/');
 
   check('default output has the prelude', withUi.includes('window.__transcript'), true);
-  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true/true/true');
+  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true/true/true/true');
   check(
     'prelude comes before the feature script',
     withUi.indexOf('window.__transcript =') < withUi.indexOf(source(uiImagePreviewFeature)),
@@ -1704,12 +1707,13 @@ async function main() {
         selectMenus: false,
         messageActions: false,
         jumpToPresent: false,
+        profileCards: false,
       }),
     ],
   ];
   for (const [name, html] of withoutUi) {
     check(`${name} has no prelude`, html.includes('__transcript'), false);
-    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false/false/false');
+    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false/false/false/false');
     check(`${name} has no header tool`, controls(html), 'false/false/false');
     check(`${name} has no tools container`, html.includes('class="discord-transcript-header-tools"'), false);
     check(`${name} still has the header`, html.includes('class="discord-transcript-header-bar"'), true);
@@ -1719,12 +1723,12 @@ async function main() {
   check(
     'ui: { search: false } keeps the rest',
     hasScripts(await renderUi({ search: false })),
-    'true/false/true/true/true/true/true/true/true'
+    'true/false/true/true/true/true/true/true/true/true'
   );
   check(
     'ui: { imagePreview: false } keeps the rest',
     hasScripts(await renderUi({ imagePreview: false })),
-    'false/true/true/true/true/true/true/true/true'
+    'false/true/true/true/true/true/true/true/true/true'
   );
   check(
     'ui: { search: false } removes only the search slot',
@@ -3463,6 +3467,179 @@ async function main() {
     false
   );
 
+  // the card of a person
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const cardGuild = (client.guilds as any)._add({
+    id: '940',
+    name: 'Card Guild',
+    icon: null,
+    features: [],
+    roles: [
+      {
+        id: '940',
+        name: '@everyone',
+        position: 0,
+        color: 0,
+        colors: { primary_color: 0, secondary_color: null, tertiary_color: null },
+        permissions: '0',
+      },
+      {
+        id: '941',
+        name: 'Low',
+        position: 1,
+        color: 0,
+        colors: { primary_color: 0, secondary_color: null, tertiary_color: null },
+        permissions: '0',
+      },
+      {
+        id: '942',
+        name: '<b>High</b>',
+        position: 2,
+        color: 0x112233,
+        colors: { primary_color: 0x112233, secondary_color: null, tertiary_color: null },
+        permissions: '0',
+      },
+    ],
+    members: [
+      {
+        user: { id: '175928847299117063', username: 'mia', discriminator: '0', global_name: 'Mia', avatar: null },
+        roles: ['941', '942'],
+        joined_at: '2025-06-15T12:00:00.000Z',
+        flags: 0,
+      },
+    ],
+    channels: [],
+    emojis: [],
+    stickers: [],
+    owner_id: '1',
+  });
+  const cardChannel = (client.channels as any)._add({ id: '945', type: 0, name: 'cards', guild_id: '940' }, cardGuild);
+  const inCards = (data: Record<string, unknown>) => messageIn(cardChannel, data);
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  const mia = { id: '175928847299117063', username: 'mia', discriminator: '0', global_name: 'Mia', avatar: null };
+  const cardMessages = [
+    inCards({ id: '951', author: mia, content: 'hi' }),
+    inCards({ id: '952', author: mia, content: 'again' }),
+    inCards({
+      id: '953',
+      author: { id: '8', username: 'helper', discriminator: '1234', global_name: null, avatar: null, bot: true },
+      content: 'hello <@175928847299117063> and <@9>',
+      mentions: [{ id: '9', username: 'leo', discriminator: '0', global_name: 'Leo', avatar: null }],
+    }),
+    inCards({
+      id: '954',
+      author: { id: '55', username: 'News', avatar: null, bot: true },
+      webhook_id: '55',
+      content: 'x',
+    }),
+  ];
+  const cardData = buildProfileCards(cardMessages);
+  check(
+    'the cards have who wrote and who is mentioned, and no webhook',
+    Object.keys(cardData.users).sort().join(),
+    '175928847299117063,8,9'
+  );
+  check('the roles go from the highest, without everyone', cardData.users[mia.id].roles?.join(), '942,941');
+  check(
+    'a role without a colour says none',
+    `${cardData.roles['942'].color},${cardData.roles['941'].color}`,
+    '#112233,undefined'
+  );
+  check(
+    'only an app keeps its number',
+    `${cardData.users['8'].username},${cardData.users[mia.id].username}`,
+    'helper#1234,mia'
+  );
+  check(
+    'only who did not write needs an avatar',
+    `${'avatar' in cardData.users[mia.id]},${'avatar' in cardData.users['9']}`,
+    'false,true'
+  );
+  check(
+    'the page has none of it when it is off',
+    (await renderUi({ profileCards: false })).includes('class="discord-transcript-profile-cards"'),
+    false
+  );
+
+  const cardOf = (person: Record<string, string>, inner: string) =>
+    `<discord-message data-author-id="${person.id}" data-author-name="${person.name}">${inner}</discord-message>`;
+  const names = (tag = '') =>
+    `<div class="discord-author-avatar"><img src="https://cdn.test/a.png?size=64"></div><span class="discord-author-info"><span class="discord-author-username">x</span>${tag}</span>`;
+  const personDom = dom(
+    `<body><span class="discord-transcript-header-guild">Card &lt;Guild&gt;</span><script type="application/json" class="discord-transcript-profile-cards">${JSON.stringify(cardData)}</script>
+    ${cardOf({ id: mia.id, name: 'Mia' }, names())}${cardOf({ id: mia.id, name: 'Mia' }, names())}
+    ${cardOf({ id: '55', name: 'News' }, `${names('<span class="discord-application-tag">Bot</span>')}<discord-mention data-user-id="9">@Leo</discord-mention><discord-mention data-user-id="toString">@Odd</discord-mention><discord-mention type="role">@Role</discord-mention>`)}
+    <ul><li class="discord-transcript-members-row" data-user-id="${mia.id}" tabindex="0">Mia</li></ul>
+    <div class="discord-transcript-result"><span class="discord-author-username">copy</span></div></body>`
+  );
+  let copiedId = '';
+  (personDom.doc as unknown as Record<string, unknown>).execCommand = () => {
+    copiedId = (personDom.one('textarea') as unknown as { value: string }).value;
+  };
+  personDom.run(source(uiProfileCardsFeature));
+  const profileCard = personDom.one('.discord-profile-card');
+  const cardOpen = () => profileCard.classList.contains('is-open');
+  const press2 = (selector: string) => personDom.fire(personDom.one(selector), 'click', clickInit);
+  const partOf = (name: string) => profileCard.querySelector(`.discord-profile-card-${name}`);
+  press2('.discord-author-username');
+  check('a click on a name opens the card', `${cardOpen()},${partOf('name')?.textContent}`, 'true,Mia');
+  check(
+    'with the roles',
+    Array.from(profileCard.querySelectorAll('li'))
+      .map((role) => role.textContent)
+      .join(),
+    '<b>High</b>,Low'
+  );
+  check('since when they are here', /2016.*Card <Guild>: .*2025/.test(partOf('since')?.textContent ?? ''), true);
+  check('and how much they wrote', profileCard.textContent?.includes('2 in this transcript'), true);
+  check(
+    'the avatar is asked for in the size it is shown',
+    partOf('avatar')?.getAttribute('src'),
+    'https://cdn.test/a.png?size=256'
+  );
+  press2('.discord-profile-card-id');
+  check(
+    'the button copies the id',
+    `${copiedId},${partOf('id')?.getAttribute('aria-label')},${cardOpen()}`,
+    `${mia.id},Copied,true`
+  );
+  press2('.discord-author-username');
+  check('the same name closes it', cardOpen(), false);
+  press2('.discord-author-avatar img');
+  check('an avatar opens it too', cardOpen(), true);
+  press2('ul');
+  check('and a click elsewhere closes it', cardOpen(), false);
+  press2('discord-mention[data-user-id="9"]');
+  check(
+    'a mention opens the card of who it names',
+    `${partOf('name')?.textContent},${partOf('username')?.textContent}`,
+    'Leo,leo'
+  );
+  personDom.fire(personDom.doc, 'keydown', keyInit('Escape'));
+  check('Escape closes it', cardOpen(), false);
+  press2('discord-mention[data-user-id="toString"]');
+  check(
+    'someone the page knows nothing about has only a name',
+    `${partOf('name')?.textContent},${partOf('username')}`,
+    'Odd,null'
+  );
+  press2('discord-mention[type="role"]');
+  check('a role has no card', cardOpen(), false);
+  press2('.discord-transcript-result .discord-author-username');
+  check('nor has a name in a result', cardOpen(), false);
+  personDom.fire(personDom.one('.discord-transcript-members-row'), 'keydown', keyInit('Enter'));
+  check(
+    'a row of the member list opens it with the keyboard',
+    `${cardOpen()},${partOf('name')?.textContent}`,
+    'true,Mia'
+  );
+  personDom.fire(personDom.all('discord-message')[2].querySelector('.discord-author-username'), 'click', clickInit);
+  check(
+    'a webhook has its name, that it is an app and nothing else',
+    `${partOf('name')?.textContent},${partOf('title')?.textContent},${partOf('username')},${partOf('since')}`,
+    'News,NewsAPP,null,null'
+  );
+
   // the way back to the end
   const presentDom = dom('<body><discord-messages><discord-message></discord-message></discord-messages></body>');
   const view = presentDom.doc.defaultView as unknown as Record<string, unknown>;
@@ -4212,7 +4389,14 @@ async function main() {
   );
 
   const iconRole = (id: string, extra: Record<string, unknown>) =>
-    (guild.roles as any)._add({ ...coloured.toJSON(), id, name: `icon-${id}`, position: 2, ...extra });
+    (guild.roles as any)._add({
+      ...coloured.toJSON(),
+      colors: { primary_color: 0x2ecc71 },
+      id,
+      name: `icon-${id}`,
+      position: 2,
+      ...extra,
+    });
   iconRole('555000000000000052', { icon: 'abcdef0123456789' });
   iconRole('555000000000000053', { unicode_emoji: '⭐' });
   memberOf('63', ['555000000000000052']);

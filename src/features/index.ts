@@ -14,6 +14,7 @@ import { uiServerTagsFeature } from './ui/serverTags';
 import { uiSelectMenusFeature } from './ui/selectMenus';
 import { uiMessageActionsFeature } from './ui/messageActions';
 import { uiJumpToPresentFeature } from './ui/jumpToPresent';
+import { uiProfileCardsFeature } from './ui/profileCards';
 import type { FeatureDescriptor, ResolvedFeatures } from './types';
 
 export { resolveFeatures, type FeatureOptions } from './resolve';
@@ -38,6 +39,7 @@ export const FEATURES: FeatureDescriptor[] = [
   uiSelectMenusFeature,
   uiMessageActionsFeature,
   uiJumpToPresentFeature,
+  uiProfileCardsFeature,
 ];
 
 /**

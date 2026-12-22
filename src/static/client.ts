@@ -106,7 +106,10 @@ export const enableMemberList = `
     const { profile, count } = author;
     const app = Object.keys(data.apps).includes(author.id) ? data.apps[author.id] : null;
     return (
-      '<li class="discord-transcript-members-row">' +
+      // the card of a person opens from their row, where the page has cards
+      '<li class="discord-transcript-members-row" data-user-id="' + t.escapeHtml(author.id) + '"' +
+      (document.querySelector('.discord-transcript-profile-cards') ? ' role="button" tabindex="0"' : '') +
+      '>' +
       t.avatar('discord-transcript-members-avatar', profile) +
       '<span class="discord-transcript-members-copy"><span class="discord-transcript-members-title"><span class="discord-transcript-members-name"' +
       (profile.roleColor ? ' style="color:' + t.escapeHtml(profile.roleColor) + '"' : '') +

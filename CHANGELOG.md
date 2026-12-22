@@ -12,6 +12,9 @@ All notable changes to this project are listed here. The format follows
   turns it off.
 - A long transcript has the bar of the client that goes to the last messages. `ui.jumpToPresent` turns it
   off.
+- A click on a name, an avatar, a mention or a row of the member list opens the card of that person, with
+  their username, roles, dates and how much they wrote. The page carries that data for it;
+  `ui.profileCards` turns both off.
 
 ### Changed
 
