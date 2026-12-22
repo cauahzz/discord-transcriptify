@@ -1,4 +1,4 @@
-import { enableMessageSearch } from '../../static/client';
+import { enableMessageSearch } from '../../static/search';
 import type { FeatureDescriptor } from '../types';
 
 export const uiSearchFeature: FeatureDescriptor = {

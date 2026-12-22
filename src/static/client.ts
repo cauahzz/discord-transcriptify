@@ -1,5 +1,17 @@
-export const scrollToMessage =
-  'document.addEventListener("click",t=>{let e=t.target;if(!e)return;let o=e?.getAttribute("data-goto");if(o){let r=document.getElementById(`m-${o}`);r?(r.scrollIntoView({behavior:"smooth",block:"center"}),r.style.backgroundColor="rgba(148, 156, 247, 0.1)",r.style.transition="background-color 0.5s ease",setTimeout(()=>{r.style.backgroundColor="transparent"},1e3)):console.warn("Message "+o+" not found.")}});';
+import { jumpTo } from './prelude';
+
+/** A reply and a pin line go to the message they name. */
+export const scrollToMessage = `
+(() => {
+  ${jumpTo}
+
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('[data-goto]') : null;
+    const message = link && document.getElementById('m-' + link.getAttribute('data-goto'));
+    if (message) jumpTo(message);
+  });
+})();
+`;
 
 // as short as the client writes it; part of each script that needs it, so that neither depends on the other
 const timeAgo = `
@@ -127,6 +139,8 @@ export const enableImagePreview = `
     if (!image.matches(SELECTOR)) return false;
     // an image behind a spoiler stays hidden until the spoiler itself is revealed
     if (image.closest('.discord-spoiler')) return false;
+    // a search result goes to its message wherever it is clicked
+    if (image.closest('.discord-transcript-results')) return false;
     return !(image.closest('discord-embed') && image.getBoundingClientRect().width < MIN_EMBED_WIDTH);
   };
 
@@ -165,302 +179,6 @@ export const enableImagePreview = `
         closeButton.focus();
       }
     });
-  });
-})();
-`;
-export const enableMessageSearch = `
-(() => {
-  const t = window.__transcript;
-  const MIN_QUERY_LENGTH = 2;
-  const DEBOUNCE_MS = 150;
-  const searchSelector = 'discord-message, discord-system-message';
-  const matchClass = 'discord-search-match';
-  const activeClass = 'discord-search-match--active';
-  const shellClass = 'discord-transcript-search-shell';
-  const panelClass = 'discord-transcript-search';
-  const openClass = 'is-open';
-
-  const normalize = (value) => value.toLowerCase().replace(/\\s+/g, ' ').trim();
-
-  const extractMessageId = (value) => {
-    const trimmed = value.trim();
-    const directMatch = trimmed.match(/^(?:m-)?(\\d{15,21})$/);
-    if (directMatch) {
-      return directMatch[1];
-    }
-
-    const linkMatch = trimmed.match(/\\/(\\d{15,21})(?:\\/?(?:\\?.*)?)?$/);
-    return linkMatch ? linkMatch[1] : null;
-  };
-
-  const getMessages = () =>
-    Array.from(document.querySelectorAll(searchSelector))
-      .filter((element) => element instanceof HTMLElement)
-      .map((element) => ({
-        element,
-        id: (element.id || '').replace(/^ms?-/, ''),
-        // the messages of a thread inside a parent are messages of their own
-        text: normalize(t.ownText(element)),
-      }));
-
-  const shell = document.createElement('div');
-  shell.className = shellClass;
-  shell.innerHTML =
-    '<button class="discord-transcript-search-toggle" type="button" aria-label="Toggle transcript search" aria-expanded="false">' +
-    '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16Zm0 2a6 6 0 1 0 0 12a6 6 0 0 0 0-12Zm11.71 15.29a1 1 0 0 1 0 1.42a1 1 0 0 1-1.42 0l-3.4-3.39a1 1 0 0 1 1.42-1.42l3.4 3.39Z"/></svg>' +
-    '</button>' +
-    '<div class="' +
-    panelClass +
-    '" role="search" aria-hidden="true">' +
-    '<label class="discord-transcript-search-bar">' +
-    '<input class="discord-transcript-search-input" type="search" aria-label="Search transcript messages" />' +
-    '<button class="discord-transcript-search-submit" type="button" data-action="next" aria-label="Search transcript">' +
-    '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16Zm0 2a6 6 0 1 0 0 12a6 6 0 0 0 0-12Zm11.71 15.29a1 1 0 0 1 0 1.42a1 1 0 0 1-1.42 0l-3.4-3.39a1 1 0 0 1 1.42-1.42l3.4 3.39Z"/></svg>' +
-    '</button>' +
-    '</label>' +
-    '<div class="discord-transcript-search-meta">' +
-    '<span class="discord-transcript-search-count" aria-live="polite">Ready</span>' +
-    '<div class="discord-transcript-search-actions">' +
-    '<button class="discord-transcript-search-button" type="button" data-action="prev" aria-label="Previous match">\u2191</button>' +
-    '<button class="discord-transcript-search-button" type="button" data-action="next" aria-label="Next match">\u2193</button>' +
-    '<button class="discord-transcript-search-button discord-transcript-search-button--ghost" type="button" data-action="clear" aria-label="Clear search">\u2715</button>' +
-    '</div>' +
-    '</div>' +
-    '</div>';
-
-  const desktopMedia = window.matchMedia('(min-width: 901px)');
-  const panel = shell.querySelector('.discord-transcript-search');
-  const toggleButton = shell.querySelector('.discord-transcript-search-toggle');
-  const input = shell.querySelector('.discord-transcript-search-input');
-  const count = shell.querySelector('.discord-transcript-search-count');
-  const previousButton = shell.querySelector('[data-action="prev"]');
-  const nextButton = shell.querySelectorAll('[data-action="next"]')[1];
-  const submitButton = shell.querySelector('.discord-transcript-search-submit');
-  const clearButton = shell.querySelector('[data-action="clear"]');
-  const headerChannel =
-    document.querySelector('.discord-transcript-header-bar')?.getAttribute('data-channel-name') ||
-    document.title ||
-    'transcript';
-
-  let matches = [];
-  let activeIndex = -1;
-  let scheduled = false;
-  let timer = null;
-  // typing highlights the first match without scrolling to it, so the first step has to land on it instead of passing it
-  let navigated = false;
-  let hasUserToggled = false;
-
-  input.placeholder = 'Search ' + headerChannel;
-
-  const setOpen = (next, focus = false) => {
-    shell.classList.toggle(openClass, next);
-    toggleButton.setAttribute('aria-expanded', String(next));
-    panel.setAttribute('aria-hidden', String(!next));
-
-    if (focus && next) {
-      requestAnimationFrame(() => {
-        input.focus();
-        input.select();
-      });
-    }
-
-    if (!next) {
-      input.blur();
-    }
-  };
-
-  const syncDefaultVisibility = (force = false) => {
-    if (!force && hasUserToggled) {
-      return;
-    }
-
-    setOpen(desktopMedia.matches, false);
-  };
-
-  const clearHighlights = () => {
-    document.querySelectorAll('.' + matchClass).forEach((message) => {
-      message.classList.remove(matchClass, activeClass);
-    });
-  };
-
-  const updateControls = () => {
-    const total = matches.length;
-    const query = (input.value || '').trim();
-    panel.classList.toggle('has-query', Boolean(query));
-    count.textContent =
-      !query ? 'Ready' : total > 0 && activeIndex >= 0 ? activeIndex + 1 + ' of ' + total : 'No matches';
-    previousButton.disabled = total === 0;
-    nextButton.disabled = total === 0;
-    clearButton.disabled = !(input.value || '').trim();
-  };
-
-  const focusMatch = (index, scroll = true) => {
-    if (matches.length === 0) {
-      activeIndex = -1;
-      updateControls();
-      return;
-    }
-
-    if (activeIndex >= 0 && matches[activeIndex]) {
-      matches[activeIndex].element.classList.remove(activeClass);
-    }
-
-    navigated = scroll;
-    activeIndex = ((index % matches.length) + matches.length) % matches.length;
-    const match = matches[activeIndex];
-    match.element.classList.add(activeClass);
-
-    if (scroll) {
-      // a hit inside a collapsed thread cannot be scrolled to until the thread is open
-      t.reveal(match.element);
-      match.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    updateControls();
-  };
-
-  // keepPlace: a refresh caused by the page changing keeps the reader on the match they are on
-  const runSearch = (scroll = true, keepPlace = false) => {
-    const placed = keepPlace && activeIndex >= 0 && matches[activeIndex] ? matches[activeIndex].element : null;
-    const wasNavigated = navigated;
-    clearTimeout(timer);
-    timer = null;
-    clearHighlights();
-    matches = [];
-    activeIndex = -1;
-    navigated = false;
-
-    const rawQuery = (input.value || '').trim();
-    if (!rawQuery) {
-      updateControls();
-      return;
-    }
-
-    const normalizedQuery = normalize(rawQuery);
-    const exactMessageId = extractMessageId(rawQuery);
-    if (!exactMessageId && normalizedQuery.length < MIN_QUERY_LENGTH) {
-      updateControls();
-      return;
-    }
-
-    // a message id or link finds that message; any other query is matched against the text
-    matches = getMessages().filter((message) =>
-      exactMessageId ? message.id === exactMessageId : message.text.includes(normalizedQuery)
-    );
-
-    matches.forEach((match) => match.element.classList.add(matchClass));
-    const kept = placed ? matches.findIndex((match) => match.element === placed) : -1;
-    if (kept >= 0) {
-      focusMatch(kept, false);
-      navigated = wasNavigated;
-      return;
-    }
-
-    focusMatch(0, scroll);
-  };
-
-  const scheduleSearchRefresh = () => {
-    if (scheduled || !(input.value || '').trim()) {
-      return;
-    }
-
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      runSearch(false, true);
-    });
-  };
-
-  // the header is inside the observed element, and the search itself writes to it (the counter), so its changes are
-  // not page changes; neither is the clock of an audio player, which changes several times a second
-  const onPageChange = (records) => {
-    const outside = records.some((record) => {
-      const node = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-      return !(node && node.closest('.discord-transcript-header-bar, .discord-voice-message, .discord-custom-file-base'));
-    });
-    if (outside) scheduleSearchRefresh();
-  };
-
-  // a keystroke followed at once by Enter must not navigate the previous list
-  const step = (direction) => {
-    if (timer !== null) runSearch(false);
-    if (matches.length === 0) {
-      runSearch();
-      return;
-    }
-
-    focusMatch(!navigated && direction > 0 ? activeIndex : activeIndex + direction);
-  };
-
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => runSearch(false), DEBOUNCE_MS);
-  });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      step(event.shiftKey ? -1 : 1);
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      if ((input.value || '').trim()) {
-        input.value = '';
-        runSearch(false);
-      } else {
-        setOpen(false, false);
-      }
-    }
-  });
-
-  toggleButton.addEventListener('click', () => {
-    hasUserToggled = true;
-    setOpen(!shell.classList.contains(openClass), !shell.classList.contains(openClass));
-  });
-
-  previousButton.addEventListener('click', () => step(-1));
-  nextButton.addEventListener('click', () => step(1));
-  submitButton.addEventListener('click', () => step(1));
-  clearButton.addEventListener('click', () => {
-    input.value = '';
-    runSearch(false);
-    input.focus();
-  });
-
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      const target = event.target;
-      if (!(target instanceof Element) || desktopMedia.matches || !shell.classList.contains(openClass)) {
-        return;
-      }
-
-      if (!shell.contains(target)) {
-        setOpen(false, false);
-      }
-    },
-    true
-  );
-
-  desktopMedia.addEventListener('change', () => syncDefaultVisibility(false));
-
-  const mount = () => {
-    const mountTarget = document.querySelector('.discord-transcript-header-search-slot') || document.body;
-
-    if (!mountTarget.contains(shell)) {
-      mountTarget.appendChild(shell);
-      syncDefaultVisibility(true);
-      updateControls();
-    }
-  };
-
-  t.onReady(() => {
-    mount();
-
-    const transcriptRoot = document.querySelector('discord-messages');
-    if (transcriptRoot) {
-      new MutationObserver(onPageChange).observe(transcriptRoot, { childList: true, subtree: true });
-    }
   });
 })();
 `;

@@ -6,6 +6,18 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The search works as it does in the client. Enter opens the results beside the messages, by pages and
+  sorted by newest, oldest or most relevant, instead of stepping through matches marked in the page.
+  The filters of the client are there too: `from:`, `in:`, `has:`, `mentions:`, `before:`, `during:`,
+  `after:`, `between:`, `pinned:` and `authorType:`, with suggestions, a dialog with all of them and the
+  last searches. Accents no longer matter, and a quoted phrase is searched as it is.
+- With `ui.search` the page carries an index with the id, name, username and avatar of the authors and of
+  the mentioned users, which the filters read.
+- A message that is gone to, from a search, a pin or a reply, is lit in blue for a moment, as in the
+  client. A long way is no longer scrolled through, and `prefers-reduced-motion` is respected.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

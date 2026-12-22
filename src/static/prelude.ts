@@ -1,10 +1,25 @@
+/** Goes to a message and lights it; also what a reply does on a page without any feature script. */
+export const jumpTo = `function jumpTo(node) {
+    var distance = Math.abs(node.getBoundingClientRect().top);
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // a long way takes longer to scroll than the message stays lit, and the client does not scroll it either
+    var near = !still && distance < 3 * window.innerHeight;
+    node.scrollIntoView({ behavior: near ? 'smooth' : 'auto', block: 'center' });
+    node.classList.remove('is-jumped');
+    // read between the two, or the browser would see no change and the animation would not start again
+    void node.offsetWidth;
+    node.classList.add('is-jumped');
+    clearTimeout(node.jumpTimer);
+    node.jumpTimer = setTimeout(function () {
+      node.classList.remove('is-jumped');
+    }, 2000);
+  }`;
+
 /**
  * Shared by every client script, which is why it is a separate script and not
  * part of any of them. Emitted once, and only when a feature script follows.
  */
 export const prelude = `(function () {
-  var HIGHLIGHT = 'rgba(148, 156, 247, 0.1)';
-
   var queue = [];
   var ready = false;
   var dropdowns = [];
@@ -25,6 +40,8 @@ export const prelude = `(function () {
       console.error(error);
     }
   }
+
+  ${jumpTo}
 
   function setOpen(entry, open) {
     entry.panel.classList.toggle('is-open', open);
@@ -104,12 +121,7 @@ export const prelude = `(function () {
 
     goTo: function (node) {
       api.reveal(node);
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      node.style.backgroundColor = HIGHLIGHT;
-      node.style.transition = 'background-color 0.5s ease';
-      setTimeout(function () {
-        node.style.backgroundColor = '';
-      }, 1000);
+      jumpTo(node);
     },
 
     // what a panel shows about the author of a message element; the name and id are attributes the server escaped

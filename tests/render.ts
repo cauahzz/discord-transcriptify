@@ -2566,6 +2566,7 @@ async function main() {
       mutated: (...targets: unknown[]) =>
         observers.forEach((callback) => callback(targets.map((target) => ({ target })))),
       // the timers that are pending, such as the search debounce
+      pending: () => timers.size,
       settle: () => {
         const pending = [...timers.values()];
         timers.clear();
@@ -2717,130 +2718,238 @@ async function main() {
   check('without pinned messages the tool is removed', noPins.one('[data-transcript-action="pins"]'), null);
 
   // the search
-  const searchDom = dom(domPage);
-  searchDom.run(source(uiSearchFeature));
-  const searchInput = searchDom.one('.discord-transcript-search-input') as unknown as DomElement & {
-    value: string;
-    placeholder: string;
+  // an id carries the time of its message, here noon on the first three days of March 2026
+  const searchPage = await renderWith(
+    [
+      message({ id: '1477636521984000000', content: 'first alpha' }),
+      message({
+        id: '1477998909849600000',
+        content: 'second álpha with https://example.com/page',
+        mentions: [{ id: '3', username: 'carol', discriminator: '0', global_name: 'Carol', avatar: null }],
+        author: { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null, bot: true },
+      }),
+      message({
+        id: '1478361297715200000',
+        content: 'beta',
+        pinned: true,
+        attachments: [imageFile(3)],
+        author: { id: '7', username: 'mallory', discriminator: '0', global_name: hostileName, avatar: null },
+      }),
+      threadCase.parent,
+    ],
+    { saveThreadMessages: true }
+  );
+  const searchOn = (page: string) => {
+    const at = dom(page);
+    at.run(source(uiSearchFeature));
+    const input = at.one('.discord-transcript-search-input') as unknown as DomElement & { value: string };
+    const press = (key: string, extra: Record<string, unknown> = {}) => at.fire(input, 'keydown', keyInit(key, extra));
+    const type = (query: string) => {
+      input.value = query;
+      at.fire(input, 'input');
+    };
+    const chips = () =>
+      at.all('.discord-transcript-search-chips .discord-transcript-search-chip').map((node) => node.textContent);
+    const texts = (selector: string) => at.all(selector).map((node) => (node.textContent ?? '').trim());
+    const clear = () => at.fire(at.one('.discord-transcript-search-clear'), 'click', clickInit);
+    return {
+      ...at,
+      input,
+      press,
+      type,
+      chips,
+      texts,
+      clear,
+      count: () => at.one('.discord-transcript-results-count').textContent,
+      isOpen: (name: string) => at.one(`.discord-transcript-${name}`).classList.contains('is-open'),
+      search: (query: string) => {
+        clear();
+        type(query);
+        press('Enter');
+        return at.one('.discord-transcript-results-count').textContent;
+      },
+      results: () =>
+        at
+          .all('.discord-transcript-result')
+          .map((card) => /alpha|álpha|beta|parent|thread message \d/.exec(card.textContent ?? '')?.[0]),
+    };
   };
-  const searchCount = searchDom.one('.discord-transcript-search-count');
+  const finder = searchOn(searchPage);
   check(
     'the search box sits in the header slot',
-    searchDom.one('.discord-transcript-header-search-slot .discord-transcript-search-shell') !== null,
+    finder.one('.discord-transcript-header-search-slot .discord-transcript-search-shell') !== null,
     true
   );
-  check('and names the channel', searchInput.placeholder, 'Search tickets');
-  const type = (query: string) => {
-    searchInput.value = query;
-    searchDom.fire(searchInput, 'input');
-    searchDom.settle();
-  };
-  const press = (key: string, extra: Record<string, unknown> = {}) =>
-    searchDom.fire(searchInput, 'keydown', keyInit(key, extra));
-
-  type('alpha');
-  check('typing finds the matches', searchCount.textContent, '1 of 2');
-  check('and marks them', searchDom.all('.discord-search-match').length, 2);
-  check('typing alone does not move the page', searchDom.scrolled.length, 0);
-  press('Enter');
+  check('and names the channel', finder.input.getAttribute('placeholder'), 'Search tickets');
+  finder.type('');
   check(
-    'the first Enter lands on the first match',
-    `${searchCount.textContent}/${searchDom.scrolled.length}`,
-    '1 of 2/1'
+    'an empty box offers the filters',
+    finder.texts('.discord-transcript-search-option .discord-transcript-search-option-title').join('|'),
+    'From a specific user|Sent in a specific channel|Includes a specific type of data|Mentions a specific user|More filters'
   );
-  press('Enter');
-  check('the next Enter moves on', searchCount.textContent, '2 of 2');
-  press('Enter');
-  check('and wraps around', searchCount.textContent, '1 of 2');
-  type('alpha');
-  press('Enter', { shiftKey: true });
-  check('Shift+Enter first lands on the last match', searchCount.textContent, '2 of 2');
-  type('a');
-  check('a query under 2 characters matches nothing', searchCount.textContent, 'No matches');
-
-  type('thread message 1');
-  press('Enter');
-  check('a hit inside a thread is counted once', searchCount.textContent, '1 of 1');
-  check('and the thread is opened to show it', threadDetails.open, true);
+  check('typing alone does not search', finder.isOpen('results'), false);
+  check('Enter does, whatever the accents', finder.search('ALPHA'), '2 results');
+  check('the results open beside the messages', finder.isOpen('results'), true);
+  check('newest first', finder.results().join(), 'álpha,alpha');
+  check('with the hits marked', finder.texts('.discord-transcript-results-mark').join(), 'álpha,alpha');
+  check('in copies the components do not know', finder.all('.discord-transcript-results discord-message').length, 0);
+  check('that repeat no id', finder.all('.discord-transcript-results [id]').length, 0);
   check(
-    'and scrolled to',
-    searchDom.scrolled[searchDom.scrolled.length - 1],
-    searchDom.all('.discord-thread-messages discord-message')[1].id
+    'and the page itself is left as it was',
+    finder.all('discord-message .discord-transcript-results-mark').length,
+    0
   );
-  threadDetails.open = false;
-  type('parent');
-  press('Enter');
-  check('the parent matches its own text once', searchCount.textContent, '1 of 1');
-  check('a parent hit leaves the thread closed', threadIsOpen(), false);
-  type('thread message 2');
-  check('the thread text is not counted for the parent too', searchCount.textContent, '1 of 1');
-  type('messages in thread');
-  check('the thread summary is not searchable', searchCount.textContent, 'No matches');
+  finder.fire(finder.one('[data-sort="oldest"]'), 'click', clickInit);
+  check('they can be sorted the other way', finder.results().join(), 'alpha,álpha');
+  finder.fire(finder.one('[data-sort="newest"]'), 'click', clickInit);
+  check('every word has to be there', finder.search('alpha second'), '1 result');
+  check('a quoted phrase as it is', finder.search('"alpha second"'), 'No results');
+  check('and nothing found says so', finder.one('.discord-transcript-results-empty') !== null, true);
+  finder.clear();
+  check('the X empties the box and closes the results', `${finder.input.value}/${finder.isOpen('results')}`, '/false');
 
-  type(`https://discord.com/channels/${GUILD_ID}/${CHANNEL_ID}/123456789012345678`);
-  check('a message link finds that message', searchCount.textContent, '1 of 1');
-  type('12345678');
-  check('a part of an id is not a hit', searchCount.textContent, 'No matches');
-  type('alpha');
-  press('Escape');
-  check('Escape clears the query', `${searchInput.value}/${searchDom.all('.discord-search-match').length}`, '/0');
+  finder.type('from:');
+  check('an operator becomes a chip', finder.chips().join(), 'from:');
+  check(
+    'and lists who is in the page',
+    finder.texts('.discord-transcript-search-option')[0].includes(hostileName),
+    true
+  );
+  check('a hostile name is text, not markup', finder.one('.discord-transcript-search img[onerror]'), null);
+  finder.type('bo');
+  finder.press('Enter');
+  check(
+    'Enter takes the first match and searches',
+    `${finder.chips().join()}/${finder.count()}`,
+    'from: Bob/4 results'
+  );
+  finder.press('Backspace');
+  check('Backspace in an empty box takes the chip away', finder.chips().length, 0);
 
-  const findEvent = searchDom.fire(searchDom.doc, 'keydown', keyInit('f', { ctrlKey: true }));
+  check('a filter typed whole works too', finder.search('from:bob alpha'), '1 result');
+  check('and leaves the words', `${finder.chips().join()}/${finder.input.value}`, 'from: Bob/alpha');
+  check('two values of a filter widen it', finder.search('from:bob from:mallory'), '5 results');
+  check('has:', finder.search('has:image'), '1 result');
+  check('has: a link', finder.search('has:link'), '1 result');
+  check('mentions:', finder.search('mentions:carol'), '1 result');
+  check('pinned:', finder.search('pinned:true from:mallory'), '1 result');
+  check('authorType:', finder.search('authorType:bot alpha'), '1 result');
+  check('during:', finder.search('during:2026-03-02'), '1 result');
+  check('before:', finder.search('before:2026-03-03 alpha'), '2 results');
+  check('after: leaves the day itself out', finder.search('after:2026-03-01 alpha'), '1 result');
+  check('between: takes both days in', finder.search('between:2026-03-01..2026-03-02'), '2 results');
+  check(
+    'a name that is no user stays a word',
+    `${finder.search('from:constructor')}/${finder.chips().length}`,
+    'No results/0'
+  );
+
+  check('a hit in a thread is counted once', finder.search('"thread message 1"'), '1 result');
+  check('the text of a thread is not its parent’s', finder.search('"messages in thread"'), 'No results');
+  finder.search('"thread message 1"');
+  finder.fire(finder.one('.discord-transcript-result'), 'click', clickInit);
+  check(
+    'a click goes to the message',
+    finder.scrolled.at(-1),
+    finder.all('.discord-thread-messages discord-message')[1].id
+  );
+  check('opening its thread', (finder.one('.discord-thread-messages') as unknown as { open?: boolean }).open, true);
+  check('lighting it', finder.all('.is-jumped').length, 1);
+  finder.search('"thread message 1"');
+  check('which its copy in the results is not', finder.all('.discord-transcript-results .is-jumped').length, 0);
+  finder.fire(finder.one('.discord-transcript-result'), 'click', clickInit);
+  check('a second jump starts the light again', finder.pending(), 1);
+  finder.settle();
+  check('for a moment', finder.all('.is-jumped').length, 0);
+  check('and the results stay', finder.isOpen('results'), true);
+
+  check(
+    'a message link finds that message',
+    finder.search(`https://discord.com/channels/${GUILD_ID}/${CHANNEL_ID}/1478361297715200000`),
+    '1 result'
+  );
+  check('a part of an id is not a hit', finder.search('10000000000000'), 'No results');
+
+  finder.search('alpha');
+  finder.fire(finder.one('[data-results="filters"]'), 'click', clickInit);
+  check('the dialog opens', finder.isOpen('filters-backdrop'), true);
+  finder.fire(finder.one('[data-picker="from"] [data-value="2"]'), 'click', clickInit);
+  finder.fire(finder.one('[data-filters="apply"]'), 'click', clickInit);
+  check('and adds what was picked to the search', `${finder.chips().join()}/${finder.count()}`, 'from: Bob/1 result');
+  check('the button counts the filters', finder.one('[data-results="filters"]').textContent, 'Filters (1)');
+  finder.fire(finder.one('[data-results="filters"]'), 'click', clickInit);
+  finder.fire(finder.one('[data-filters="clear"]'), 'click', clickInit);
+  finder.fire(finder.one('[data-filters="close"]'), 'click', clickInit);
+  check('Cancel changes nothing', finder.chips().join(), 'from: Bob');
+
+  finder.clear();
+  finder.type('');
+  check(
+    'the last searches are offered again',
+    finder.texts('.discord-transcript-search-heading').join(),
+    'Filters,History'
+  );
+  finder.fire(finder.one('.discord-transcript-search-forget'), 'click', clickInit);
+  check('until they are cleared', finder.texts('.discord-transcript-search-heading').join(), 'Filters');
+  const findEvent = finder.fire(finder.doc, 'keydown', keyInit('f', { ctrlKey: true }));
   check('Ctrl+F is left to the browser', findEvent.defaultPrevented, false);
 
-  // stepping through the matches, with the page changing under the search as it does in a browser
-  const stepDom = dom(
-    '<body><discord-messages><div class="discord-transcript-header-bar" data-channel-name="c"><div class="discord-transcript-header-search-slot"></div><div class="panel"></div></div>' +
-      '<discord-message id="m-1">alpha one</discord-message><discord-message id="m-2">beta</discord-message>' +
-      '<discord-message id="m-3">alpha two</discord-message><discord-message id="m-4">alpha three</discord-message>' +
-      '<discord-system-message id="ms-5">alpha sys</discord-system-message></discord-messages></body>'
+  const manyDom = searchOn(
+    '<body><discord-messages><div class="discord-transcript-header-bar" data-channel-name="c"><div class="discord-transcript-header-search-slot"></div></div>' +
+      Array.from({ length: 60 }, (_, n) => `<discord-message id="m-${n}">alpha ${n}.</discord-message>`).join('') +
+      '<discord-system-message id="ms-90">alpha sys</discord-system-message></discord-messages></body>'
   );
-  stepDom.run(source(uiSearchFeature));
-  const stepInput = stepDom.one('.discord-transcript-search-input') as unknown as DomElement & { value: string };
-  const stepCount = stepDom.one('.discord-transcript-search-count');
-  const activeId = () =>
-    stepDom
-      .all('.discord-search-match--active')
-      .map((node) => node.id)
-      .join();
-  const stepKey = (extra: Record<string, unknown> = {}) => {
-    stepDom.fire(stepInput, 'keydown', keyInit('Enter', extra));
-    // writing the counter is itself a change inside the observed element
-    stepDom.mutated(stepCount);
-    return `${stepCount.textContent}/${activeId()}/${stepDom.scrolled[stepDom.scrolled.length - 1]}`;
-  };
-  stepInput.value = 'alpha';
-  stepDom.fire(stepInput, 'input');
-  stepDom.settle();
-  check('the system message is found whatever its id', stepCount.textContent, '1 of 4');
-  check('and every match is marked', stepDom.all('.discord-search-match').length, 4);
-  check('the first Enter after the debounce lands on the first match', stepKey(), '1 of 4/m-1/m-1');
-  check('Enter goes to the second', stepKey(), '2 of 4/m-3/m-3');
-  check('and the third', stepKey(), '3 of 4/m-4/m-4');
-  check('and the last, a system message', stepKey(), '4 of 4/ms-5/ms-5');
-  check('then wraps to the first', stepKey(), '1 of 4/m-1/m-1');
-  check('Shift+Enter wraps backwards', stepKey({ shiftKey: true }), '4 of 4/ms-5/ms-5');
-  check('and steps back', stepKey({ shiftKey: true }), '3 of 4/m-4/m-4');
-  stepDom.fire(stepDom.one('.discord-transcript-search-button[data-action="next"]'), 'click', clickInit);
-  check('the next button advances too', stepCount.textContent, '4 of 4');
-  stepDom.fire(stepDom.one('.discord-transcript-search-button[data-action="prev"]'), 'click', clickInit);
-  check('and the previous button goes back', stepCount.textContent, '3 of 4');
-  stepDom.mutated(stepDom.one('.panel'));
+  check('without an index the text is still searched', manyDom.search('alpha'), '61 results');
+  check('a page holds 25', manyDom.all('.discord-transcript-result').length, 25);
+  const pageButtons = manyDom.all('[data-page]');
+  check('and the pager has them all', pageButtons.map((node) => node.textContent).join(), 'Back,1,2,3,Next');
+  manyDom.fire(pageButtons[3], 'click', clickInit);
+  check('the last page has the rest', manyDom.all('.discord-transcript-result').length, 11);
+  check('a system message is found whatever its id', manyDom.search('sys'), '1 result');
+
+  // the index behind the filters
+  const indexIn = (html: string) =>
+    /<script type="application\/json" class="discord-transcript-search-index">([^]*?)<\/script>/.exec(html)?.[1];
+  const searchIndex = JSON.parse(indexIn(searchPage) ?? '{}');
+  check('the index knows a bot', searchIndex.users['2'].bot, true);
+  check('and someone who is only mentioned', searchIndex.users['3'].name, 'Carol');
+  check('what a message has', searchIndex.messages['1478361297715200000'].has.join(), 'file,image');
   check(
-    'a panel opening in the header does not move the search',
-    `${stepCount.textContent}/${activeId()}`,
-    '3 of 4/m-4'
+    'and the thread it is in',
+    Object.values<{ thread?: string }>(searchIndex.messages).filter((entry) => entry.thread).length,
+    3
   );
-  stepDom.mutated(stepDom.one('#m-2'));
-  check('a change in the messages keeps the current match', `${stepCount.textContent}/${activeId()}`, '3 of 4/m-4');
-  const playing = stepDom.doc.createElement('div');
-  playing.className = 'discord-voice-message';
-  stepDom.one('#m-2').appendChild(playing as never);
-  stepDom.one('#m-1').remove();
-  stepDom.mutated(playing);
-  check('the clock of an audio player does not search again', stepCount.textContent, '3 of 4');
-  stepDom.mutated(stepDom.one('#m-2'));
-  check('where any other change does', stepCount.textContent?.endsWith('of 3'), true);
+  check('a hostile name cannot close the script', indexIn(searchPage)?.includes('<img'), false);
+  check('ui: { search: false } writes no index', indexIn(await renderUi({ search: false })), undefined);
+  const indexed = async (data: Record<string, unknown>) => {
+    const html = await renderWith([message({ id: '100000000000000080', ...data })], {});
+    return JSON.parse(indexIn(html) ?? '{}').messages['100000000000000080'];
+  };
+  check(
+    'text and pictures of Components V2 count',
+    (
+      await indexed({
+        flags: 32768,
+        components: [
+          {
+            type: 17,
+            components: [
+              { type: 10, content: 'see https://example.com' },
+              { type: 12, items: [{ media: { url: 'https://cdn.discordapp.com/a.mp4' } }] },
+            ],
+          },
+        ],
+      })
+    ).has.join(),
+    'link,video'
+  );
+  check('a webhook is told from a bot', (await indexed({ webhook_id: '55' })).webhook, true);
+  check(
+    'an answer of an app is not a webhook',
+    (await indexed({ webhook_id: '55', application_id: '55' })).webhook,
+    undefined
+  );
+  check('a pin line carries nothing', (await indexed({ type: 6, content: 'https://example.com' })).has, undefined);
 
   // the image preview
   const previewDom = dom(domPage);

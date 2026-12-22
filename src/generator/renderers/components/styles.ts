@@ -2905,248 +2905,984 @@ export const globalStyles = `
     flex: 0 1 auto;
   }
 
-  .discord-transcript-header-search-slot .discord-transcript-search-shell {
-    position: static;
-    top: auto;
-    right: auto;
-    max-width: none;
-    align-items: center;
-  }
-
-  .discord-transcript-header-search-slot .discord-transcript-search {
-    position: relative;
-    overflow: visible;
-    transform-origin: center right;
-  }
-
-  /* collapsed, its hidden contents would still widen the page */
-  .discord-transcript-header-search-slot .discord-transcript-search-shell:not(.is-open) .discord-transcript-search {
-    overflow: hidden;
-  }
-
-  .discord-transcript-header-search-slot .discord-transcript-search-bar {
-    box-shadow: none;
-  }
-
-  .discord-transcript-header-search-slot .discord-transcript-search-meta {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    min-width: max-content;
-    padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    background: rgba(18, 18, 20, 0.98);
-    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(16px);
-  }
-
+  /* the search, measured on the client's own */
   .discord-transcript-search-shell {
-    position: fixed;
-    top: calc(env(safe-area-inset-top) + 16px);
-    right: calc(env(safe-area-inset-right) + 16px);
-    z-index: 9500;
     display: flex;
-    align-items: flex-start;
-    justify-content: flex-end;
-    gap: 0;
-    max-width: calc(100vw - 24px);
-  }
-
-  .discord-transcript-search-shell.is-open {
-    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    font-family: var(--dt-font);
   }
 
   .discord-transcript-search-toggle {
-    width: 42px;
-    height: 42px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    background: rgba(18, 18, 20, 0.92);
-    color: var(--dt-text);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dt-text-interactive);
     display: inline-flex;
     align-items: center;
-    justify-content: space-between;
     justify-content: center;
+    flex: 0 0 auto;
     cursor: pointer;
-    box-shadow: 0 18px 32px rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(14px);
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
   }
 
   .discord-transcript-search-toggle:hover {
-    background: rgba(40, 40, 45, 0.96);
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-
-  .discord-transcript-search-toggle:active {
-    transform: translateY(1px);
-  }
-
-  .discord-transcript-search-shell.is-open .discord-transcript-search-toggle {
-    color: #ffffff;
-    border-color: rgba(88, 101, 242, 0.35);
-    background: rgba(36, 36, 41, 0.96);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--dt-text-strong);
   }
 
   .discord-transcript-search {
-    width: 0;
-    max-width: 0;
-    display: grid;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    box-sizing: border-box;
-    overflow: hidden;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-4px) scale(0.98);
-    transform-origin: top right;
-    pointer-events: none;
-    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease, width 0.16s ease, max-width 0.16s ease;
-  }
-
-  .discord-transcript-search-shell.is-open .discord-transcript-search {
-    width: min(248px, calc(100vw - 84px));
-    max-width: min(248px, calc(100vw - 84px));
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
+    position: relative;
+    min-width: 0;
   }
 
   .discord-transcript-search-bar {
     display: flex;
     align-items: center;
-    gap: 6px;
-    min-width: 0;
-    height: 36px;
-    padding: 0 8px 0 12px;
+    height: 32px;
+    border: 1px solid var(--dt-border);
     border-radius: 8px;
-    border: 1px solid var(--dt-surface);
-    background: var(--dt-bg-lowest);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    background: rgba(0, 0, 0, 0.12);
     box-sizing: border-box;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    cursor: text;
   }
 
   .discord-transcript-search-bar:focus-within {
-    border-color: var(--dt-border-subtle);
-    box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.18), 0 12px 28px rgba(0, 0, 0, 0.24);
-    background: var(--dt-surface);
+    border-color: var(--dt-border-strong);
+  }
+
+  .discord-transcript-search-field {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .discord-transcript-search-chips {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .discord-transcript-search-chips:not(:empty) {
+    margin-right: 6px;
+  }
+
+  .discord-transcript-search-chip {
+    display: inline-block;
+    padding: 1px 4px;
+    border: 1px solid rgba(148, 148, 156, 0.04);
+    border-radius: 4px;
+    background: #2f3035;
+    color: var(--dt-text-strong);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .discord-transcript-search-chip b,
+  .discord-transcript-search-option b {
+    font-weight: 600;
+  }
+
+  .discord-transcript-search-words {
+    color: var(--dt-text);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
   }
 
   .discord-transcript-search-input {
-    min-width: 0;
-    width: 100%;
-    height: 100%;
+    flex: 1 0 24px;
+    width: 24px;
+    height: 30px;
     padding: 0;
-    border-radius: 0;
     border: 0;
+    outline: none;
     background: transparent;
-    color: var(--dt-text-strong);
+    color: var(--dt-text);
     font: inherit;
     font-size: 14px;
-    outline: none;
-    box-sizing: border-box;
+    font-weight: 500;
+    text-overflow: ellipsis;
   }
 
   .discord-transcript-search-input::placeholder {
     color: var(--dt-text-muted);
+    opacity: 1;
   }
 
-  .discord-transcript-search-submit {
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: #aeb4bb;
+  .discord-transcript-search-clear {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
     flex: 0 0 auto;
-    transition: background-color 0.16s ease, color 0.16s ease;
+    width: 24px;
+    height: 24px;
+    margin-right: 2px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dt-text-interactive);
+    cursor: pointer;
   }
 
-  .discord-transcript-search-submit:hover {
-    background: rgba(255, 255, 255, 0.06);
+  .discord-transcript-search-clear:hover {
     color: var(--dt-text-strong);
   }
 
-  .discord-transcript-search-meta {
+  .discord-transcript-search-popout {
     display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 356px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - var(--dt-header-height, 49px) - 16px);
+    padding: 12px 8px;
+    overflow-y: auto;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    box-sizing: border-box;
+    color-scheme: dark;
+  }
+
+  .discord-transcript-search-popout.is-open {
+    display: block;
+  }
+
+  .discord-transcript-search-group + .discord-transcript-search-group {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--dt-border-subtle);
+  }
+
+  .discord-transcript-search-heading {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
-    padding: 0 2px;
-  }
-
-  .discord-transcript-search.has-query .discord-transcript-search-meta {
-    display: flex;
-  }
-
-  .discord-transcript-search-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: 0 0 auto;
-  }
-
-  .discord-transcript-search-count {
-    min-width: 0;
-    display: inline-flex;
-    align-items: center;
+    min-height: 29px;
+    padding: 4px 8px;
     color: var(--dt-text-interactive);
     font-size: 12px;
     font-weight: 600;
-    line-height: 1.2;
-    flex: 1 1 auto;
+    line-height: 16px;
+    box-sizing: border-box;
   }
 
-  .discord-transcript-search-button {
-    height: 30px;
-    min-width: 30px;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid var(--dt-surface);
-    background: rgba(18, 18, 20, 0.92);
-    color: #c9ced6;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
+  .discord-transcript-search-forget {
+    display: inline-flex;
+    padding: 2px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dt-text-interactive);
     cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
   }
 
-  .discord-transcript-search-button:hover:not(:disabled) {
-    background: var(--dt-surface);
-    border-color: var(--dt-border-subtle);
+  .discord-transcript-search-forget:hover {
+    color: var(--dt-text-strong);
   }
 
-  .discord-transcript-search-button:disabled {
-    cursor: default;
-    opacity: 0.45;
+  .discord-transcript-search-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    margin-bottom: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    color: var(--dt-text-strong);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    box-sizing: border-box;
+    cursor: pointer;
   }
 
-  .discord-transcript-search-button--ghost {
+  .discord-transcript-search-option:last-child {
+    margin-bottom: 0;
+  }
+
+  .discord-transcript-search-option:hover,
+  .discord-transcript-search-option.is-active {
+    background: var(--dt-mod-subtle);
+  }
+
+  .discord-transcript-search-option > svg {
+    flex: 0 0 auto;
+    color: var(--dt-text-muted);
+  }
+
+  .discord-transcript-search-option-copy {
+    min-width: 0;
+  }
+
+  .discord-transcript-search-option-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .discord-transcript-search-option-title .discord-transcript-search-avatar {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    font-size: 9px;
+    vertical-align: -3px;
+  }
+
+  .discord-transcript-search-option-note {
+    color: var(--dt-text-muted);
+  }
+
+  .discord-transcript-search-option-note b {
     color: var(--dt-text-interactive);
   }
 
-  discord-message.discord-search-match {
-    background: rgba(88, 101, 242, 0.08);
-    border-radius: 8px;
-    transition: background-color 0.16s ease, box-shadow 0.16s ease;
+  .discord-transcript-search-avatar {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
   }
 
-  discord-message.discord-search-match--active {
-    background: rgba(88, 101, 242, 0.14);
-    box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.55), 0 0 0 6px rgba(88, 101, 242, 0.12);
+  .discord-transcript-search-avatar--fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--dt-brand);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .discord-transcript-search-none {
+    padding: 4px 8px;
+    color: var(--dt-text-muted);
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  /* The results share the page with the messages, under a header that stays as wide as both. */
+  .discord-transcript-results {
+    --dt-results-width: 419px;
+    display: none;
+    position: fixed;
+    top: var(--dt-header-height, 49px);
+    right: 0;
+    bottom: 0;
+    width: var(--dt-results-width);
+    flex-direction: column;
+    border-left: 1px solid var(--dt-border-subtle);
+    background: var(--dt-bg-lowest);
+    color: var(--dt-text);
+    font-family: var(--dt-font);
+    box-sizing: border-box;
+    color-scheme: dark;
+    z-index: 9100;
+  }
+
+  .discord-transcript-results.is-open {
+    display: flex;
+  }
+
+  .discord-transcript-results-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 49px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--dt-border-subtle);
+    box-sizing: border-box;
+    flex: 0 0 auto;
+  }
+
+  .discord-transcript-results-count {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .discord-transcript-results-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 3px 11px;
+    border: 1px solid rgba(148, 148, 156, 0.04);
+    border-radius: 8px;
+    background: var(--dt-mod-subtle);
+    color: var(--dt-text-strong);
+    font: 500 14px/18px var(--dt-font);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .discord-transcript-results-tool:hover {
+    background: var(--dt-mod-strong);
+  }
+
+  .discord-transcript-results-sort {
+    position: relative;
+  }
+
+  .discord-transcript-results-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 154px;
+    padding: 8px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface-higher);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    z-index: 1;
+  }
+
+  .discord-transcript-results-menu.is-open {
+    display: block;
+  }
+
+  .discord-transcript-results-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dt-text);
+    font: 500 14px/18px var(--dt-font);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .discord-transcript-results-menu button:hover {
+    background: var(--dt-mod-subtle);
+  }
+
+  .discord-transcript-results-menu i {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--dt-border-strong);
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
+
+  .discord-transcript-results-menu [aria-checked='true'] i {
+    border: 6px solid var(--dt-brand);
+    background: #fff;
+  }
+
+  .discord-transcript-results-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .discord-transcript-results-place {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 8px;
+    color: var(--dt-text-strong);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .discord-transcript-results-place span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .discord-transcript-results-place svg {
+    flex: 0 0 auto;
+  }
+
+  .discord-transcript-result + .discord-transcript-results-place {
+    margin-top: 16px;
+  }
+
+  .discord-transcript-result {
+    position: relative;
+    margin-bottom: 8px;
+    padding: 6px 0;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-bg);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .discord-transcript-result:hover,
+  .discord-transcript-result:focus-within {
+    background: var(--dt-bg-low);
+  }
+
+  .discord-transcript-result .discord-messages.discord-messages {
+    display: block;
+    min-height: 0;
+    background: transparent;
+  }
+
+  .discord-transcript-result .discord-messages > * {
+    display: flex;
+    margin: 0 !important;
+    padding: 2px 16px !important;
+    background: transparent !important;
+  }
+
+  .discord-transcript-result .discord-message-content {
+    min-width: 0;
+  }
+
+  .discord-transcript-result-jump {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--dt-bg-lowest);
+    color: var(--dt-text-strong);
+    font: 500 12px/16px var(--dt-font);
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .discord-transcript-result:hover .discord-transcript-result-jump,
+  .discord-transcript-result-jump:focus-visible {
+    opacity: 1;
+  }
+
+  .discord-transcript-results-mark {
+    background: rgba(253, 184, 51, 0.3);
+    color: inherit;
+  }
+
+  .discord-transcript-results-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 100%;
+    padding: 0 48px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  .discord-transcript-results-empty svg {
+    color: var(--dt-surface-highest);
+  }
+
+  .discord-transcript-results-empty p {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+  }
+
+  .discord-transcript-results-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px;
+    border-top: 1px solid var(--dt-border-subtle);
+    flex: 0 0 auto;
+  }
+
+  .discord-transcript-results-pages:empty {
+    display: none;
+  }
+
+  .discord-transcript-results-pages button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dt-text-strong);
+    font: 600 16px/18px var(--dt-font);
+    cursor: pointer;
+  }
+
+  .discord-transcript-results-pages button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .discord-transcript-results-pages .is-number {
+    min-width: 28px;
+    height: 28px;
+    padding: 6px;
+    border-radius: 14px;
+    box-sizing: border-box;
+  }
+
+  .discord-transcript-results-pages button:hover:not(:disabled) {
+    background: var(--dt-mod-subtle);
+  }
+
+  .discord-transcript-results-pages [aria-current].is-number {
+    background: var(--dt-brand);
+    color: #fff;
+  }
+
+  .discord-transcript-results-pages span {
+    display: inline-flex;
+  }
+
+  .discord-transcript-results-pages .is-back {
+    transform: rotate(90deg);
+  }
+
+  .discord-transcript-results-pages .is-next {
+    transform: rotate(-90deg);
+  }
+
+  @media (min-width: 901px) {
+    body.has-search-results > discord-messages {
+      --dt-beside: 419px;
+      padding-right: var(--dt-beside);
+    }
+
+    body.has-search-results > discord-messages > .discord-transcript-header-bar {
+      margin-right: calc(-1 * var(--dt-beside));
+    }
+
+    /* a thread opened from a result goes between the messages and the results */
+    body.has-search-results.has-thread-panel > discord-messages {
+      --dt-beside: calc(419px + max(420px, 42vw));
+      margin-right: 0;
+    }
+
+    body.has-search-results .discord-thread-modal-overlay {
+      top: var(--dt-header-height, 49px);
+      right: 419px;
+    }
+  }
+
+  /* no room for three columns: the thread covers the messages */
+  @media (min-width: 901px) and (max-width: 1400px) {
+    body.has-search-results.has-thread-panel > discord-messages {
+      --dt-beside: 419px;
+    }
+
+    body.has-search-results .discord-thread-modal {
+      width: 100%;
+    }
+  }
+
+  /* the dialog with every filter */
+  .discord-transcript-filters-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.7);
+    box-sizing: border-box;
+    z-index: 9700;
+  }
+
+  .discord-transcript-filters-backdrop.is-open {
+    display: flex;
+  }
+
+  .discord-transcript-filters {
+    display: flex;
+    flex-direction: column;
+    width: 480px;
+    max-width: 100%;
+    max-height: min(790px, 100%);
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 12px;
+    background: var(--dt-surface);
+    color: var(--dt-text);
+    font-family: var(--dt-font);
+    box-sizing: border-box;
+    color-scheme: dark;
+  }
+
+  .discord-transcript-filters button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .discord-transcript-filters header,
+  .discord-transcript-filters footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 24px;
+    flex: 0 0 auto;
+  }
+
+  .discord-transcript-filters header {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--dt-border-subtle);
+  }
+
+  .discord-transcript-filters footer {
+    border-top: 1px solid var(--dt-border-subtle);
+  }
+
+  .discord-transcript-filters h1 {
+    margin: 0;
+    color: var(--dt-text-strong);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+
+  .discord-transcript-filters header button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-right: -8px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dt-text-interactive);
+  }
+
+  .discord-transcript-filters header button:hover {
+    background: var(--dt-mod-subtle);
+    color: var(--dt-text-strong);
+  }
+
+  .discord-transcript-filters .is-primary,
+  .discord-transcript-filters .is-secondary,
+  .discord-transcript-filters .is-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 16px;
+    border: 1px solid rgba(148, 148, 156, 0.04);
+    border-radius: 8px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .discord-transcript-filters .is-primary {
+    background: var(--dt-brand);
+  }
+
+  .discord-transcript-filters .is-primary:hover {
+    background: #4654c0;
+  }
+
+  .discord-transcript-filters .is-secondary {
+    background: var(--dt-mod-subtle);
+    color: var(--dt-text-strong);
+  }
+
+  .discord-transcript-filters .is-secondary:hover {
+    background: var(--dt-mod-strong);
+  }
+
+  .discord-transcript-filters .is-link {
+    margin-right: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #7a87f5;
+  }
+
+  .discord-transcript-filters .is-link:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .discord-transcript-filters .is-link:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .discord-transcript-filters-body {
+    min-height: 0;
+    padding: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .discord-transcript-filters-field {
+    position: relative;
+  }
+
+  .discord-transcript-filters-field + .discord-transcript-filters-field {
+    margin-top: 24px;
+  }
+
+  .discord-transcript-filters-field h2 {
+    margin: 0;
+    color: var(--dt-text-strong);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .discord-transcript-filters-field p {
+    margin: 4px 0 8px;
+    color: var(--dt-text-interactive);
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .discord-transcript-filters-box {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 11px;
+    border: 1px solid var(--dt-border);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.12);
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .discord-transcript-filters-field.is-open .discord-transcript-filters-box,
+  .discord-transcript-filters-box:focus-within {
+    border-color: var(--dt-brand);
+  }
+
+  .discord-transcript-filters-box > svg {
+    flex: 0 0 auto;
+    color: var(--dt-text);
+  }
+
+  .discord-transcript-filters-field.is-open .discord-transcript-filters-box > svg {
+    transform: rotate(180deg);
+  }
+
+  .discord-transcript-filters-box input {
+    flex: 1 1 60px;
+    min-width: 0;
+    width: 60px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--dt-text);
+    font: 400 16px/20px var(--dt-font);
+  }
+
+  .discord-transcript-filters-box input::placeholder {
+    color: var(--dt-text-muted);
+    opacity: 1;
+  }
+
+  .discord-transcript-filters-picked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 75%;
+  }
+
+  .discord-transcript-filters-picked:empty {
+    display: none;
+  }
+
+  .discord-transcript-filters-picked button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: #2f3035;
+    color: var(--dt-text-strong);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .discord-transcript-filters-menu {
+    display: none;
+    margin-top: 4px;
+    max-height: 200px;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface-higher);
+  }
+
+  .discord-transcript-filters-field.is-open .discord-transcript-filters-menu {
+    display: block;
+  }
+
+  .discord-transcript-filters-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dt-text);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+  }
+
+  .discord-transcript-filters-menu button:hover,
+  .discord-transcript-filters-menu button:focus-visible {
+    background: var(--dt-mod-subtle);
+  }
+
+  .discord-transcript-filters-menu button > .discord-transcript-search-option-title {
+    flex: 1 1 auto;
+  }
+
+  .discord-transcript-filters-menu button > svg {
+    flex: 0 0 auto;
+    color: var(--dt-text-muted);
+  }
+
+  .discord-transcript-filters-menu i {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--dt-border-strong);
+    border-radius: 6px;
+    box-sizing: border-box;
+  }
+
+  .discord-transcript-filters-menu [aria-selected='true'] i {
+    border-color: var(--dt-brand);
+    background: var(--dt-brand);
+  }
+
+  .discord-transcript-filters-menu [aria-selected='true'] i::after {
+    content: '';
+    width: 5px;
+    height: 10px;
+    margin-top: -2px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .discord-transcript-filters-date {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .discord-transcript-filters-date span {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .discord-transcript-filters-date select,
+  .discord-transcript-filters-date input {
+    height: 40px;
+    padding: 0 11px;
+    border: 1px solid var(--dt-border);
+    border-radius: 8px;
+    background: #212126;
+    color: var(--dt-text);
+    font: 500 16px/20px var(--dt-font);
+    box-sizing: border-box;
+  }
+
+  .discord-transcript-filters-date input {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .discord-transcript-filters-date button {
+    display: inline-flex;
+    padding: 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dt-text-interactive);
+  }
+
+  .discord-transcript-filters-date button:hover {
+    color: var(--dt-text-strong);
+  }
+
+  .discord-transcript-filters-field > .is-secondary {
+    width: 100%;
+  }
+
+  .discord-transcript-search-toggle:focus-visible,
+  .discord-transcript-search-clear:focus-visible,
+  .discord-transcript-results button:focus-visible,
+  .discord-transcript-filters button:focus-visible,
+  .discord-transcript-filters-date select:focus-visible,
+  .discord-transcript-filters-date input:focus-visible {
+    outline: 2px solid var(--dt-link);
+    outline-offset: 1px;
+  }
+
+  /* where a search result, a pin or a reply leads: lit as in the client, then fading */
+  @keyframes discord-message-jump {
+    0%,
+    50% {
+      background-color: rgba(88, 101, 242, 0.32);
+      box-shadow: inset 2px 0 0 var(--dt-brand);
+    }
+  }
+
+  .discord-message.is-jumped,
+  .discord-system-message.is-jumped {
+    animation: discord-message-jump 2s ease-out;
   }
 
   .discord-transcript-header-guild {
@@ -3213,29 +3949,79 @@ export const globalStyles = `
       display: none;
     }
 
-    .discord-transcript-search {
-      opacity: 1;
-      visibility: visible;
-      transform: none;
-      pointer-events: auto;
-      width: 240px;
-    }
-
     /* beside an open thread panel there is not always room for all of it: three tools and half the box */
     .discord-transcript-header-tools {
       min-width: 264px;
     }
 
     .discord-transcript-header-search-slot {
-      flex: 0 1 240px;
+      flex: 0 1 auto;
+      width: 244px;
       min-width: 120px;
     }
 
-    .discord-transcript-header-search-slot .discord-transcript-search-shell,
-    .discord-transcript-header-search-slot .discord-transcript-search {
+    .discord-transcript-search-shell,
+    .discord-transcript-search {
       flex: 1 1 auto;
-      min-width: 0;
       width: 100%;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .discord-transcript-search {
+      display: none;
+      position: static;
+      flex: 1 1 auto;
+    }
+
+    .discord-transcript-search-shell.is-open {
+      flex: 1 1 auto;
+      gap: 8px;
+    }
+
+    .discord-transcript-search-shell.is-open .discord-transcript-search {
+      display: block;
+    }
+
+    /* an open search takes the whole header, as there is no room beside the channel name */
+    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open) .discord-transcript-header-main,
+    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open)
+      .discord-transcript-header-tools
+      > :not(.discord-transcript-header-search-slot) {
+      display: none;
+    }
+
+    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open) .discord-transcript-header-tools,
+    .discord-transcript-header-search-slot:has(.is-open) {
+      flex: 1 1 auto;
+    }
+
+    /* a smaller font makes the phone zoom into the box */
+    .discord-transcript-search-bar {
+      height: 36px;
+    }
+
+    .discord-transcript-search-input {
+      font-size: 16px;
+    }
+
+    .discord-transcript-search-popout {
+      top: 100%;
+      left: 0;
+      right: 0;
+      width: 100%;
+      max-width: none;
+      border-width: 0 0 1px;
+      border-radius: 0 0 8px 8px;
+    }
+
+    .discord-transcript-search-option {
+      min-height: 40px;
+    }
+
+    .discord-transcript-results {
+      width: 100%;
+      border-left: 0;
     }
   }
 
@@ -3263,23 +4049,6 @@ export const globalStyles = `
     .discord-image-preview-stage {
       max-width: calc(100vw - 32px);
       max-height: calc(100vh - 32px);
-    }
-
-    /* an open search takes the whole header, as there is no room beside the channel name */
-    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open) .discord-transcript-header-main,
-    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open)
-      .discord-transcript-header-tools
-      > :not(.discord-transcript-header-search-slot) {
-      display: none;
-    }
-
-    .discord-transcript-header-bar:has(.discord-transcript-search-shell.is-open) .discord-transcript-header-tools,
-    .discord-transcript-header-search-slot:has(.is-open),
-    .discord-transcript-header-search-slot .discord-transcript-search-shell.is-open,
-    .discord-transcript-header-search-slot .discord-transcript-search-shell.is-open .discord-transcript-search {
-      flex: 1 1 auto;
-      width: auto;
-      max-width: none;
     }
 
     .discord-transcript-header-bar {
@@ -3311,39 +4080,6 @@ export const globalStyles = `
 
     .discord-transcript-header-tool--hide-mobile {
       display: none;
-    }
-
-    .discord-transcript-search-shell {
-      top: calc(env(safe-area-inset-top) + 12px);
-      right: calc(env(safe-area-inset-right) + 12px);
-      align-items: flex-end;
-      gap: 8px;
-    }
-
-    .discord-transcript-header-search-slot .discord-transcript-search-shell {
-      top: auto;
-      right: auto;
-      align-items: center;
-      max-width: 100%;
-    }
-
-    /* only while open: closed, it would push the toggle over the other tools */
-    .discord-transcript-search-shell.is-open .discord-transcript-search {
-      width: min(calc(100vw - 76px), 248px);
-    }
-
-    .discord-transcript-search-meta {
-      gap: 8px;
-      align-items: center;
-      flex-direction: row;
-    }
-
-    .discord-transcript-search-actions {
-      justify-content: flex-end;
-    }
-
-    .discord-transcript-search-count {
-      min-width: 0;
     }
   }
 
@@ -3377,24 +4113,22 @@ export const globalStyles = `
       gap: 8px;
     }
 
-    .discord-transcript-search-shell {
-      top: calc(env(safe-area-inset-top) + 10px);
-      right: calc(env(safe-area-inset-right) + 10px);
-      max-width: calc(100vw - 20px);
+    .discord-transcript-filters header,
+    .discord-transcript-filters footer {
+      padding: 12px 16px;
     }
 
-    .discord-transcript-search-toggle {
-      width: 40px;
-      height: 40px;
-      border-radius: 11px;
+    .discord-transcript-filters-body {
+      padding: 16px;
     }
 
-    .discord-transcript-search {
-      width: min(calc(100vw - 72px), 228px);
+    .discord-transcript-filters.discord-transcript-filters footer button {
+      padding-inline: 10px;
+      font-size: 14px;
     }
 
-    .discord-transcript-search-bar {
-      height: 38px;
+    .discord-transcript-filters.discord-transcript-filters footer .is-link {
+      padding-inline: 0;
     }
   }
 `;

@@ -221,7 +221,7 @@ By default the file includes a small amount of JavaScript. Each feature has its 
 await createTranscript(channel, {
   ui: {
     imagePreview: true, // click an image to see it full-screen
-    search: true, // search the messages
+    search: true, // search the messages, with the filters of the client
     memberList: true, // members and how many messages each one sent
     pinnedMessages: true, // list of pinned messages
     voicePlayer: true, // the player of voice messages and audio files
