@@ -1753,6 +1753,21 @@ export const globalStyles = `
     background-color: var(--dt-border);
   }
 
+  /* the eleven gaps of its columns alone are wider than what a thumbnail leaves on such a screen */
+  @media (max-width: 360px) {
+    .discord-embed .discord-embed-fields.discord-embed-fields {
+      column-gap: 4px;
+    }
+  }
+
+  .discord-embed .discord-embed-root,
+  .discord-embed .discord-embed-wrapper {
+    grid-template-columns: minmax(0, max-content);
+    min-width: 0;
+    /* a long word next to a thumbnail breaks instead of pushing it off a narrow screen */
+    overflow-wrap: anywhere;
+  }
+
   .discord-embed .discord-embed-wrapper {
     background-color: var(--dt-surface);
     border: 1px solid var(--dt-border-subtle);
@@ -1806,6 +1821,8 @@ export const globalStyles = `
   /* Invite cards, as the client lays them out */
   .discord-invite-cards {
     display: grid;
+    /* the column may be narrower than the cards, which then shrink with it */
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 4px;
     padding: 2px 0;
