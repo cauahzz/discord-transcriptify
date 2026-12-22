@@ -8,6 +8,7 @@ export type FeatureOptions = Partial<{
   saveThreadMessages: boolean | SaveThreadMessagesOptions;
   fetchMembers: boolean;
   fetchInvites: boolean;
+  fetchTextFiles: boolean;
   ui: boolean | UiOptions;
 }>;
 
@@ -53,6 +54,8 @@ export function resolveFeatures(options: FeatureOptions = {}): ResolvedFeatures 
     members: { enabled: options.fetchMembers !== false },
     // on unless turned off: one request per invite, and without it the link has no card
     invites: { enabled: options.fetchInvites !== false },
+    // on unless turned off: one small download per file, and without it the card has no content
+    textFiles: { enabled: options.fetchTextFiles !== false },
     uiImagePreview: ui(options.ui, 'imagePreview'),
     uiSearch: ui(options.ui, 'search'),
     uiMemberList: ui(options.ui, 'memberList'),

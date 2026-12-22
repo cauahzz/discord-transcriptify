@@ -99,8 +99,8 @@ push.
   menu opens on a click and lists its options, with their emoji and descriptions. A user, role or
   channel select shows the values it starts with as the client does, with avatars, role colours and
   chips.
-- **Attachments**: images and videos inline; audio with a player; several images as one grid; any other file as a
-  card with its name, size and a download link.
+- **Attachments**: images and videos inline; audio with a player; several images as one grid; a text file with its
+  first lines; any other file as a card with its name, size and a download link.
 - **Voice messages and audio files**: waveform, speed, seeking and mute, like the client.
 - **Polls**: answers, vote bars and the poll result message. The closing time is shown as a date,
   never as time left.
@@ -179,23 +179,24 @@ const html = await createTranscript(channel, { returnType: ExportReturnType.Stri
 Every option is optional. All of them work with both functions, except `limit` and `filter`, which
 belong to `createTranscript`.
 
-| Option               | Default                            | What it does                                                                                                                 |
-| -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `limit`              | `-1`                               | How many messages to fetch. `-1` fetches the whole channel.                                                                  |
-| `filter`             | none                               | `(message) => boolean`. Messages that return `false` are left out, thread messages included.                                 |
-| `returnType`         | `'attachment'`                     | `'attachment'`, `'buffer'` or `'string'`.                                                                                    |
-| `filename`           | `'transcript-{channel name}.html'` | File name of the attachment.                                                                                                 |
-| `saveImages`         | `false`                            | Download images and embed them in the file. See [Embedding images](#embedding-images).                                       |
-| `saveVoiceMessages`  | `false`                            | Download voice messages and embed them. Accepts `{ maxSizeKb, maxTotalSizeKb }`. See [Memory use](#memory-use).              |
-| `saveThreadMessages` | `false`                            | Fetch the messages of each thread and show them under its preview. Accepts `{ limit }`, default `500` per thread.            |
-| `fetchMembers`       | `true`                             | Ask Discord for the members behind the authors, so names show in their role colour. See [Role colours](#role-colours).       |
-| `fetchInvites`       | `true`                             | Ask Discord for the server behind each invite link, to show its card. One request per invite and per game, max 100 of each.  |
-| `ui`                 | `true`                             | The interactive interface. `false` removes it; an object switches single features. See [Interactive UI](#interactive-ui).    |
-| `hydrate`            | `false`                            | `true` renders the components on the server. With `false` the page loads the component scripts from a CDN when it is opened. |
-| `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer.                                                                                                          |
-| `poweredBy`          | `true`                             | Show the "Powered by discord-transcriptify" line in the footer.                                                              |
-| `favicon`            | `'guild'`                          | `'guild'` uses the server icon; any other string is used as the icon URL.                                                    |
-| `callbacks`          | built in                           | Your own `resolveChannel`, `resolveUser`, `resolveRole`, `resolveInvite`, `resolveImageSrc` and `resolveVoiceSrc`.           |
+| Option               | Default                            | What it does                                                                                                                          |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `limit`              | `-1`                               | How many messages to fetch. `-1` fetches the whole channel.                                                                           |
+| `filter`             | none                               | `(message) => boolean`. Messages that return `false` are left out, thread messages included.                                          |
+| `returnType`         | `'attachment'`                     | `'attachment'`, `'buffer'` or `'string'`.                                                                                             |
+| `filename`           | `'transcript-{channel name}.html'` | File name of the attachment.                                                                                                          |
+| `saveImages`         | `false`                            | Download images and embed them in the file. See [Embedding images](#embedding-images).                                                |
+| `saveVoiceMessages`  | `false`                            | Download voice messages and embed them. Accepts `{ maxSizeKb, maxTotalSizeKb }`. See [Memory use](#memory-use).                       |
+| `saveThreadMessages` | `false`                            | Fetch the messages of each thread and show them under its preview. Accepts `{ limit }`, default `500` per thread.                     |
+| `fetchMembers`       | `true`                             | Ask Discord for the members behind the authors, so names show in their role colour. See [Role colours](#role-colours).                |
+| `fetchInvites`       | `true`                             | Ask Discord for the server behind each invite link, to show its card. One request per invite and per game, max 100 of each.           |
+| `fetchTextFiles`     | `true`                             | Download the start of each text file, to show its first lines in its card. At most 50 KB per file and 100 files per transcript.       |
+| `ui`                 | `true`                             | The interactive interface. `false` removes it; an object switches single features. See [Interactive UI](#interactive-ui).             |
+| `hydrate`            | `false`                            | `true` renders the components on the server. With `false` the page loads the component scripts from a CDN when it is opened.          |
+| `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer.                                                                                                                   |
+| `poweredBy`          | `true`                             | Show the "Powered by discord-transcriptify" line in the footer.                                                                       |
+| `favicon`            | `'guild'`                          | `'guild'` uses the server icon; any other string is used as the icon URL.                                                             |
+| `callbacks`          | built in                           | Your own `resolveChannel`, `resolveUser`, `resolveRole`, `resolveInvite`, `resolveTextFile`, `resolveImageSrc` and `resolveVoiceSrc`. |
 
 ### Threads
 

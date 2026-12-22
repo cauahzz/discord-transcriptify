@@ -23,6 +23,7 @@ export type ResolvedFeatures = {
   threadMessages: { enabled: boolean; limit: number };
   members: { enabled: boolean };
   invites: { enabled: boolean };
+  textFiles: { enabled: boolean };
   uiImagePreview: { enabled: boolean };
   uiSearch: { enabled: boolean };
   uiMemberList: { enabled: boolean };

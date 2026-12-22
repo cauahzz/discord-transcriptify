@@ -8,7 +8,7 @@ import { Client, Collection, SnowflakeUtil, type Message, type TextChannel, type
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExportReturnType, generateFromMessages, type GenerateFromMessagesOptions } from '../src';
-import { buildShowcase, fillPictures, resolveInvite, type DemoKit } from './showcase';
+import { buildShowcase, fillPictures, resolveInvite, resolveTextFile, type DemoKit } from './showcase';
 
 const outDir = process.argv[2] ?? join(__dirname, 'out');
 
@@ -458,6 +458,7 @@ const options: GenerateFromMessagesOptions<ExportReturnType.String> = {
     resolveRole: (id) => guild.roles.cache.get(id) ?? null,
     resolveVoiceSrc: () => voice,
     resolveInvite,
+    resolveTextFile,
   },
 };
 

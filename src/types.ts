@@ -139,6 +139,14 @@ export type GenerateFromMessagesOptions<T extends ExportReturnType> = Partial<{
   fetchInvites: boolean;
 
   /**
+   * Downloads the start of each text file, such as `.txt`, `.log` or `.js`, so
+   * its card shows the first lines as the client does. At most 50 KB of a file,
+   * and 100 files per transcript.
+   * @default true
+   */
+  fetchTextFiles: boolean;
+
+  /**
    * Interactive UI embedded in the file. `false` adds none of it.
    * Pass an object to switch single features, e.g. `{ imagePreview: false }`.
    * @default true

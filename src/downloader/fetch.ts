@@ -11,6 +11,8 @@ const log = debug('discord-transcriptify:fetch');
 export type GuardedFetchOptions = {
   /** Largest body to accept, in bytes. */
   maxBytes: number;
+  /** Keeps the first `maxBytes` of a larger body instead of refusing it. @default false */
+  truncate?: boolean;
   /** Lifts the internal-address rule; the protocol check always applies. @default false */
   allowPrivateNetwork?: boolean;
   /** Time to wait for response headers, in milliseconds. @default 10000 */
@@ -67,13 +69,19 @@ function getGuardedAgent(): Agent {
 async function readCapped(
   body: Dispatcher.ResponseData['body'],
   maxBytes: number,
-  url: string
+  url: string,
+  truncate: boolean
 ): Promise<Buffer | null> {
   const chunks: Buffer[] = [];
   let received = 0;
 
   for await (const chunk of body) {
     received += chunk.length;
+    if (truncate && received >= maxBytes) {
+      chunks.push(chunk);
+      body.destroy();
+      return Buffer.concat(chunks).subarray(0, maxBytes);
+    }
     if (received > maxBytes) {
       log(`Skipping ${describeUrl(url)}: response exceeded ${Math.round(maxBytes / 1024)}KB`);
       body.destroy();
@@ -93,7 +101,13 @@ async function readCapped(
  * Resolves to null whenever the download is refused, fails or is too big.
  */
 export async function fetchGuarded(url: string, options: GuardedFetchOptions): Promise<GuardedFetchResult | null> {
-  const { maxBytes, allowPrivateNetwork = false, headersTimeout = 10_000, bodyTimeout = 30_000 } = options;
+  const {
+    maxBytes,
+    truncate = false,
+    allowPrivateNetwork = false,
+    headersTimeout = 10_000,
+    bodyTimeout = 30_000,
+  } = options;
 
   // URLs come from the message, so they can be any string the sender wants; the scheme is
   // never negotiable, the internal-address rule is what allowPrivateNetwork relaxes
@@ -109,6 +123,8 @@ export async function fetchGuarded(url: string, options: GuardedFetchOptions): P
     dispatcher: allowPrivateNetwork ? undefined : getGuardedAgent(),
     headersTimeout,
     bodyTimeout,
+    // only a hint: a server that sends all of it is cut off while reading
+    headers: truncate ? { range: `bytes=0-${maxBytes - 1}` } : undefined,
   }).catch((err) => {
     console.error(
       `[discord-transcriptify] Failed to download from ${describeUrl(url, { includePath: false })} for transcript: `,
@@ -127,13 +143,13 @@ export async function fetchGuarded(url: string, options: GuardedFetchOptions): P
 
   // the declared length is only trusted to bail out early; the real limit is enforced while reading
   const declaredLength = Number(response.headers['content-length']);
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+  if (!truncate && Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     log(`Skipping ${describeUrl(url)}: Content-Length ${declaredLength} exceeds limit`);
     response.body.dump().catch(() => undefined);
     return null;
   }
 
-  const buffer = await readCapped(response.body, maxBytes, url);
+  const buffer = await readCapped(response.body, maxBytes, url, truncate);
   if (!buffer) return null;
 
   log(`Finished fetching ${describeUrl(url)} (${buffer.length} bytes)`);

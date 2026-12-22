@@ -91,7 +91,8 @@ const attachment = await discordTranscripts.generateFromMessages(messages, chann
     saveVoiceMessages: false, // Download voice messages and include the audio data in the HTML (! WILL INCREASE FILE SIZE !)
     saveThreadMessages: false, // Fetch the messages of threads and show them under the preview (! EXTRA API REQUESTS !)
     fetchMembers: true, // Ask Discord for the members behind the authors so names show in their role colour (one gateway request per 100 authors)
-    fetchInvites: true, // Ask Discord for the server behind each invite link and show its card (one request per invite, at most 100)
+    fetchInvites: true, // Ask Discord for the server behind each invite link and show its card (one request per invite and per game, at most 100 of each)
+    fetchTextFiles: true, // Download the start of each text file and show its first lines in its card (at most 50 KB per file, 100 files)
     ui: true, // Interactive UI (JavaScript) in the file, `false` adds none. Also accepts an object to switch single features
     footerText: "Exported {number} message{s}.", // Change text at footer, don't forget to put {number} to show how much messages got exported, and {s} for plural
     callbacks: {
@@ -100,6 +101,7 @@ const attachment = await discordTranscripts.generateFromMessages(messages, chann
       resolveUser: (userId: string) => Awaitable<User | null>,
       resolveRole: (roleId: string) => Awaitable<Role | null>,
       resolveInvite: (code: string) => Awaitable<InviteData | null | undefined>,
+      resolveTextFile: (attachment: Attachment, message: Message) => Awaitable<TextFileData | null | undefined>,
       resolveImageSrc: (
         attachment: APIAttachment,
         message: APIMessage
@@ -162,7 +164,13 @@ The default value is `true`
 
 #### `options.fetchInvites: boolean`
 
-Ask Discord for the server behind each invite link in the messages, and show the card the client shows under the link. The member counts are those of the moment of the export. This is one request per invite, at most 100 per transcript. With `false` nothing is requested and the link stays a link.
+Ask Discord for the server behind each invite link in the messages, and show the card the client shows under the link. The member counts are those of the moment of the export. This is one request per invite and one per game on its card, at most 100 of each per transcript. With `false` nothing is requested and the link stays a link.
+
+The default value is `true`
+
+#### `options.fetchTextFiles: boolean`
+
+Download the start of each text file (`.txt`, `.log`, `.json`, `.js`…) and show its first lines in its card, as the client does. At most 50 KB of a file is read and 100 lines are kept, for at most 100 files per transcript. The rest of the file stays behind its link. With `false` nothing is downloaded and the file has the card of any other file.
 
 The default value is `true`
 
@@ -253,3 +261,7 @@ The default option uses `channel.guild?.roles.fetch(...)`
 Called once for each invite code in the messages. Return the invite as Discord's API sends it (`GET /invites/{code}?with_counts=true`), `null` to show the card of an invalid invite, or `undefined` to show no card. It is used even with `fetchInvites: false`.
 
 The default option asks Discord through `channel.client.rest`.
+
+#### `options.callbacks.resolveTextFile: (attachment, message) => Awaitable<TextFileData | null | undefined>`
+
+Called once for each text file, with the attachment and the message of discord.js. Return `{ text, bytesLeft }`, where `bytesLeft` is how much of the file `text` leaves out, or `null` or `undefined` to show the card of any other file. It is used even with `fetchTextFiles: false`.

@@ -324,6 +324,11 @@ export const globalStyles = `
     max-width: min(100%, 550px);
   }
 
+  discord-messages discord-attachments.discord-attachments > .discord-text-file {
+    min-width: min(100%, 302px);
+    max-width: min(100%, 956px);
+  }
+
   discord-action-row.discord-action-row {
     flex-wrap: wrap;
     gap: 8px;
@@ -650,6 +655,144 @@ export const globalStyles = `
     border: 1px solid var(--dt-border-subtle);
     border-radius: 8px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  }
+
+  .discord-text-file {
+    /* said outright, because the component marks what is in its slot as hidden */
+    display: block;
+    box-sizing: border-box;
+    width: fit-content;
+    font-family: var(--dt-font);
+  }
+
+  .discord-text-file-content {
+    box-sizing: border-box;
+    height: 126px;
+    padding: 16px 16px 0;
+    overflow: hidden;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px 8px 0 0;
+    background: var(--dt-bg);
+    color: var(--dt-code-text);
+    font: 14px / 16px var(--dt-font-mono);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  /* six lines, which end above the edge of the card instead of under it */
+  .discord-text-file-content > discord-code-block {
+    max-height: 96px;
+    overflow: hidden;
+  }
+
+  .discord-text-file-rest {
+    display: none;
+  }
+
+  .discord-text-file:has(input:checked) .discord-text-file-content {
+    height: auto;
+    max-height: 500px;
+    padding-bottom: 8px;
+    overflow-y: auto;
+  }
+
+  .discord-text-file:has(input:checked) .discord-text-file-content > discord-code-block {
+    max-height: none;
+  }
+
+  .discord-text-file:has(input:checked) .discord-text-file-rest {
+    display: block;
+  }
+
+  discord-messages .discord-text-file .discord-code-block-pre.discord-code-block-pre {
+    display: block;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: 16px;
+  }
+
+  .discord-text-file .discord-code-block-pre code.hljs {
+    display: block;
+    padding: 0;
+    font-size: 14px;
+    line-height: 16px;
+    white-space: pre-wrap;
+  }
+
+  /* the client colours a .json file by an older set of rules than a block of JSON in a message */
+  .discord-text-file .language-json .hljs-attr {
+    color: #73c48b;
+  }
+
+  .discord-text-file .language-json .hljs-keyword,
+  .discord-text-file .language-json .hljs-literal {
+    color: inherit;
+  }
+
+  .discord-text-file-footer {
+    display: flex;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--dt-border-subtle);
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background: var(--dt-surface);
+    color: var(--dt-text-interactive);
+  }
+
+  .discord-text-file-expand {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    margin-right: 8px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-mod-subtle);
+    color: var(--dt-text-strong);
+    cursor: pointer;
+  }
+
+  .discord-text-file-expand input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .discord-text-file-expand:has(input:focus-visible) {
+    outline: 2px solid var(--dt-link);
+  }
+
+  .discord-text-file-expand input:checked + svg {
+    transform: rotate(180deg);
+  }
+
+  .discord-text-file-info {
+    flex: 1;
+    min-width: 0;
+    margin-right: 16px;
+  }
+
+  .discord-text-file .discord-custom-file-name {
+    display: block;
+    color: var(--dt-text-strong);
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .discord-text-file-size {
+    color: var(--dt-text-muted);
+    font-size: 12px;
+    line-height: 16px;
   }
 
   .discord-custom-file-base + .discord-custom-file-base {

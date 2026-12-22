@@ -38,6 +38,7 @@ import { finishInvites, showTimes } from '../src/static/client';
 import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { emojiByName } from '../src/utils/emojiNames';
+import { isTextFile } from '../src/utils/textFiles';
 import { hasFlag, parseDiscordEmoji } from '../src/utils/utils';
 
 let failures = 0;
@@ -1013,6 +1014,66 @@ async function main() {
   check('the callback is asked each time', askedFor.length, 4);
   await scanWith(null, 'application/pdf');
   check('but not for a file that is no image', askedFor.length, 4);
+
+  const textCard = (text: string, bytesLeft = 0, extra = {}, filename = 'notes.log') =>
+    generateFromMessages([message({ attachments: [docFile({ filename, content_type: 'text/plain' })] })], channel, {
+      returnType: ExportReturnType.String,
+      callbacks: { resolveTextFile: () => ({ text, bytesLeft }) },
+      ...extra,
+    });
+  const shortText = await textCard('one <b>\ntwo');
+  check(
+    'a text file shows its content, as text',
+    /class="discord-text-file"[^]*?<discord-code-block language="log" code="one &lt;b&gt;\ntwo">/.test(shortText),
+    true
+  );
+  check('without a button when all of it is there', shortText.includes('class="discord-text-file-expand"'), false);
+  const numbered = (count: number) => Array.from({ length: count }, (_, n) => `line ${n + 1}`).join('\r\n');
+  const notesOf = (html: string) =>
+    [/aria-label="(Expand[^"]*)"/, /-rest">([^<]*)</].map((part) => part.exec(html)?.[1] ?? '-').join(' / ');
+  check('a longer one can be expanded', notesOf(await textCard(numbered(7))), 'Expand (7 lines) / -');
+  const longText = await textCard(numbered(150));
+  check('up to a hundred lines', notesOf(longText), 'Expand (150 lines) / ... (50 lines left)');
+  check('and no more', longText.includes('line 100"') && !longText.includes('line 101'), true);
+  check(
+    'one that was cut says how much is missing',
+    notesOf(await textCard(numbered(2), 2048)),
+    'Expand (more than 2 lines) / ... (2 KB left)'
+  );
+  const isPlainCard = async (html: Promise<string>) => (await html).includes('class="discord-custom-file-base"');
+  check(
+    'any other file, a failed download and a callback that throws give the usual card',
+    [
+      await isPlainCard(textCard('x', 0, {}, 'a.log')),
+      await isPlainCard(textCard('x', 0, { callbacks: { resolveTextFile: () => undefined } })),
+      await isPlainCard(
+        textCard('x', 0, {
+          callbacks: {
+            resolveTextFile: () => {
+              throw new Error('gone');
+            },
+          },
+        })
+      ),
+    ].join(),
+    'false,true,true'
+  );
+  check(
+    'a text file is known by its type or its name',
+    [
+      ['a', 'text/csv; charset=utf-8'],
+      ['a', 'application/json'],
+      ['a', 'application/ld+json'],
+      ['a.ts', 'video/mp2t'],
+      ['A.PY', null],
+      ['a.pdf', 'application/pdf'],
+      ['txt', null],
+      ['a.bin', 'application/octet-stream'],
+    ]
+      .map(([name, contentType]) => isTextFile({ name, contentType } as never))
+      .join(),
+    'true,true,true,true,true,false,false,false'
+  );
   const audioCard = await render([
     message({ attachments: [docFile({ filename: 'a.mp3', content_type: 'audio/mpeg' })] }),
   ]);
@@ -1400,7 +1461,7 @@ async function main() {
     activeFeatures(off)
       .map((feature) => feature.key)
       .join(),
-    'members,invites,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
   );
   check('saveThreadMessages off by default', off.threadMessages.enabled, false);
   check('thread limit defaults to 500', off.threadMessages.limit, 500);
@@ -1419,7 +1480,7 @@ async function main() {
     activeFeatures(on)
       .map((feature) => feature.key)
       .join(),
-    'images,members,invites,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'images,members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
   );
 
   // `requires` has no real user yet, so it is exercised against a made up registry

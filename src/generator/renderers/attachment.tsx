@@ -13,6 +13,8 @@ import { formatBytes } from '../../utils/utils';
 import { AttachmentGallery } from './components/AttachmentGallery';
 import { VoiceMessage } from './voice';
 import { FileIcon } from './fileIcons';
+import { TextFileCard } from './textFile';
+import { isTextFile } from '../../utils/textFiles';
 
 /**
  * @param attachments - the attachments to render; a forwarded message passes its snapshot's
@@ -72,6 +74,15 @@ function getAttachmentType(attachment: AttachmentType): AttachmentTypes {
   return 'file';
 }
 
+async function textOf(attachment: AttachmentType, message: Message, context: RenderMessageContext) {
+  try {
+    return await context.callbacks.resolveTextFile?.(attachment, message);
+  } catch {
+    // a callback that fails costs the preview, not the transcript
+    return undefined;
+  }
+}
+
 export async function Attachment({
   attachment,
   context,
@@ -108,21 +119,24 @@ export async function Attachment({
     if (saved && SHOWN_FORMATS.image.includes(saved[1].toLowerCase())) type = 'image';
   }
 
-  const rendered =
-    type === 'file' || type === 'audio' ? (
-      <FileCard url={url} name={name} size={formatBytes(attachment.size)} audio={type === 'audio'} />
-    ) : (
-      <DiscordAttachment
-        type={type}
-        size={formatBytes(attachment.size)}
-        key={attachment.id}
-        slot="attachment"
-        url={url}
-        alt={name ?? undefined}
-        width={width ?? undefined}
-        height={height ?? undefined}
-      />
-    );
+  const text = type === 'file' && isTextFile(attachment) ? await textOf(attachment, message, context) : undefined;
+
+  const rendered = text ? (
+    <TextFileCard url={url} name={name} size={formatBytes(attachment.size)} file={text} />
+  ) : type === 'file' || type === 'audio' ? (
+    <FileCard url={url} name={name} size={formatBytes(attachment.size)} audio={type === 'audio'} />
+  ) : (
+    <DiscordAttachment
+      type={type}
+      size={formatBytes(attachment.size)}
+      key={attachment.id}
+      slot="attachment"
+      url={url}
+      alt={name ?? undefined}
+      width={width ?? undefined}
+      height={height ?? undefined}
+    />
+  );
 
   return attachment.spoiler ? (
     <DiscordSpoiler key={attachment.id} slot="attachment">
@@ -130,6 +144,33 @@ export async function Attachment({
     </DiscordSpoiler>
   ) : (
     rendered
+  );
+}
+
+export function FileName({ url, name }: { url: string; name: string | null }) {
+  return (
+    // browsers refuse to open a data url as a page, so an embedded file is downloaded
+    <a
+      className="discord-custom-file-name"
+      href={url}
+      {...(url.startsWith('data:') ? { download: name ?? true } : { target: '_blank', rel: 'noopener noreferrer' })}
+    >
+      {name ?? 'file'}
+    </a>
+  );
+}
+
+export function FileDownload({ url, name, size = 24 }: { url: string; name: string | null; size?: number }) {
+  return (
+    <a className="discord-custom-file-download" href={url} download={name ?? true} aria-label="Download">
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M16.293 9.29289C16.6835 8.90237 17.3167 8.90237 17.7072 9.29289C18.0977 9.68342 18.0977 10.3166 17.7072 10.7071L12.7072 15.7071C12.3167 16.0976 11.6835 16.0976 11.293 15.7071L6.29297 10.7071C5.90244 10.3166 5.90244 9.68342 6.29297 9.29289C6.68349 8.90237 7.31666 8.90237 7.70718 9.29289L11.0001 12.5858V2C11.0001 1.44772 11.4478 1 12.0001 1C12.5524 1 13.0001 1.44772 13.0001 2V12.5858L16.293 9.29289ZM3 19C2.44772 19 2 19.4477 2 20C2 20.5523 2.44772 21 3 21H21C21.5523 21 22 20.5523 22 20C22 19.4477 21.5523 19 21 19H3Z"
+        />
+      </svg>
+    </a>
   );
 }
 
@@ -158,25 +199,10 @@ export function FileCard({
         <FileIcon name={name} audio={audio} />
       </div>
       <div className="discord-custom-file-inner">
-        {/* browsers refuse to open a data url as a page, so an embedded file is downloaded */}
-        <a
-          className="discord-custom-file-name"
-          href={url}
-          {...(url.startsWith('data:') ? { download: name ?? true } : { target: '_blank', rel: 'noopener noreferrer' })}
-        >
-          {name ?? 'file'}
-        </a>
+        <FileName url={url} name={name} />
         {size && <div className="discord-custom-file-size">{size}</div>}
       </div>
-      <a className="discord-custom-file-download" href={url} download={name ?? true} aria-label="Download">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M16.293 9.29289C16.6835 8.90237 17.3167 8.90237 17.7072 9.29289C18.0977 9.68342 18.0977 10.3166 17.7072 10.7071L12.7072 15.7071C12.3167 16.0976 11.6835 16.0976 11.293 15.7071L6.29297 10.7071C5.90244 10.3166 5.90244 9.68342 6.29297 9.29289C6.68349 8.90237 7.31666 8.90237 7.70718 9.29289L11.0001 12.5858V2C11.0001 1.44772 11.4478 1 12.0001 1C12.5524 1 13.0001 1.44772 13.0001 2V12.5858L16.293 9.29289ZM3 19C2.44772 19 2 19.4477 2 20C2 20.5523 2.44772 21 3 21H21C21.5523 21 22 20.5523 22 20C22 19.4477 21.5523 19 21 19H3Z"
-          />
-        </svg>
-      </a>
+      <FileDownload url={url} name={name} />
       {audio && <audio controls preload="metadata" src={url} />}
     </div>
   );

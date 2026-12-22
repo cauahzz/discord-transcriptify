@@ -9,6 +9,7 @@ import http from 'node:http';
 import { inspect } from 'node:util';
 import { EmbeddedFiles } from '../src/downloader/embedded';
 import { TranscriptImageDownloader } from '../src/downloader/images';
+import { buildTextFetcher } from '../src/features/textFiles';
 import { buildVoiceFetcher } from '../src/features/voiceMessages';
 import { isAllowedProtocol, isBlockedAddress } from '../src/utils/ssrf';
 
@@ -139,6 +140,46 @@ async function main() {
 
   // --- voice messages share the guard, and only accept audio ---
   console.log('\n== voice fetcher ==');
+  console.log('\n== text files ==');
+  const ranges: (string | undefined)[] = [];
+  const texts = http.createServer((req, res) => {
+    ranges.push(req.headers.range);
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    if (req.url === '/binary.txt') res.end(Buffer.from([65, 0, 66]));
+    else if (req.url === '/small.txt') res.end('short');
+    // a server that ignores the range and never stops
+    else {
+      const timer = setInterval(() => res.write('é'.repeat(20_000)), 1);
+      res.on('close', () => clearInterval(timer));
+      res.write('x');
+    }
+  });
+  await new Promise<void>((r) => texts.listen(0, '127.0.0.1', r));
+  const textUrl = (file: string, size: number) =>
+    ({ url: `http://127.0.0.1:${(texts.address() as { port: number }).port}/${file}`, size }) as never;
+  check('text loopback refused', (await buildTextFetcher()(textUrl('small.txt', 5), {} as never)) === undefined, true);
+  check('and nothing was asked', ranges.length, 0);
+  const openText = buildTextFetcher({ allowPrivateNetwork: true });
+  check(
+    'a small file is read whole',
+    JSON.stringify(await openText(textUrl('small.txt', 5), {} as never)),
+    '{"text":"short","bytesLeft":0}'
+  );
+  check('only the start is asked for', ranges.join(), 'bytes=0-49999');
+  const endless = await openText(textUrl('endless.txt', 80_000), {} as never);
+  check('an endless body is cut at the limit', endless?.bytesLeft, 30_000);
+  check('without half a character at the end', endless?.text.endsWith('é'), true);
+  check(
+    'a file with a zero byte is not text',
+    (await openText(textUrl('binary.txt', 3), {} as never)) === undefined,
+    true
+  );
+  const many = buildTextFetcher({ allowPrivateNetwork: true });
+  ranges.length = 0;
+  await Promise.all(Array.from({ length: 105 }, () => many(textUrl('small.txt', 5), {} as never)));
+  check('no more than 100 files are downloaded', ranges.length, 100);
+  texts.close();
+
   const audio = http.createServer((req, res) => {
     const big = req.url === '/big.ogg';
     res.writeHead(200, { 'content-type': req.url === '/page.html' ? 'text/html' : 'audio/ogg; codecs=opus' });

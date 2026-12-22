@@ -18,6 +18,7 @@ import { renderToString } from '@derockdev/discord-components-core/hydrate';
 import DiscordMessages from './transcript';
 import type { ResolveImageCallback } from '../downloader/images';
 import type { ResolveInviteCallback } from '../utils/invites';
+import type { ResolveTextFileCallback } from '../utils/textFiles';
 import { serializeForScript, streamToBuffer } from '../utils/utils';
 import { activeFeatures, type ResolvedFeatures } from '../features';
 
@@ -43,6 +44,8 @@ export type RenderMessageContext = {
     resolveRole: (roleId: string) => Awaitable<Role | null>;
     /** without it, invite links get no card */
     resolveInvite?: ResolveInviteCallback;
+    /** without it, a text file has the card of any other file */
+    resolveTextFile?: ResolveTextFileCallback;
   };
 
   poweredBy?: boolean;

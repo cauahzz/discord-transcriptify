@@ -12,6 +12,10 @@ All notable changes to this project are listed here. The format follows
   waveform and can be sought by clicking on it. Audio files get the player of the client instead of the
   one of the browser. Both work with the keyboard and are part of `ui.voicePlayer`, and without it the
   native controls stay. Audio that can no longer be loaded says "Unavailable".
+- A text file, such as `.txt`, `.log`, `.json` or `.js`, shows its first lines in its card, with a button
+  for up to a hundred of them, as in the client. It is one download of at most 50 KB per file, for at
+  most 100 files per transcript. `fetchTextFiles: false` downloads none, and `callbacks.resolveTextFile`
+  replaces the download.
 - A file has the icon of its type: archive, PDF, document, spreadsheet, After Effects, Illustrator and
   Sketch.
 

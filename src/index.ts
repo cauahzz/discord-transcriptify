@@ -178,3 +178,4 @@ export default {
 };
 export * from './types';
 export type { InviteData, ResolveInviteCallback } from './utils/invites';
+export type { ResolveTextFileCallback, TextFileData } from './utils/textFiles';

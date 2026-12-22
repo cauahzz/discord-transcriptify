@@ -110,6 +110,18 @@ INVITES['acme-demo-kiln'] = {
 
 export const resolveInvite = (code: string) => INVITES[code] ?? null;
 
+const TEXT_FILES: Record<string, string> = {
+  'glaze.js': Array.from(
+    { length: 24 },
+    (_, i) => `const batch${i + 1} = mix({ clay: ${40 + i}, water: ${60 - i} }, 'celadon'); // cone 10`
+  ).join('\n'),
+  'order.json': '{"mug": "teal", "count": 2, "gift": true}',
+  'kiln.log': '08:00 heating\n09:30 600 °C\n12:10 1280 °C, holding',
+};
+
+export const resolveTextFile = ({ name }: { name: string }) =>
+  Object.hasOwn(TEXT_FILES, name) ? { text: TEXT_FILES[name] } : null;
+
 /** Puts drawn pictures where the page would ask Discord for files that do not exist. */
 export async function fillPictures(html: string, { picture }: DemoKit) {
   // the card blows this one up for its banner, which browsers draw from pixels and not from an SVG
@@ -449,6 +461,14 @@ export function buildShowcase(kit: DemoKit): Message[] {
     attachments: ['invoice.pdf', 'photos.zip', 'stock.xlsx', 'care-guide.docx', 'mug.sketch', 'firmware.bin'].map(
       (name, i) =>
         file(`64${i}`, name, 'application/octet-stream', `https://cdn.discordapp.com/attachments/1/64${i}/${name}`)
+    ),
+  });
+  add(mia, 1, {
+    content: 'Text files, with their first lines',
+    attachments: Object.keys(TEXT_FILES).map((name, i) =>
+      file(`65${i}`, name, 'text/plain', `https://cdn.discordapp.com/attachments/1/65${i}/${name}`, {
+        size: Buffer.byteLength(TEXT_FILES[name]),
+      })
     ),
   });
   add(mia, 1, {
