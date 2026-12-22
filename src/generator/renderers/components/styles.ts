@@ -2015,7 +2015,10 @@ export const globalStyles = `
     color: var(--dt-text);
   }
 
+  /* The limit is on the frame: a percentage on the image does not count when the frame takes its width from it, and
+     the frame would stay wider than the image, with the round corners outside of it */
   .discord-attachment .discord-image-wrapper {
+    max-width: 550px;
     border-radius: 8px;
   }
 
@@ -2024,7 +2027,7 @@ export const globalStyles = `
     display: block;
     width: auto;
     height: auto;
-    max-width: min(550px, 100%);
+    max-width: 100%;
     max-height: 350px;
   }
 

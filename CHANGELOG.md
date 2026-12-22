@@ -50,6 +50,7 @@ All notable changes to this project are listed here. The format follows
   the asterisks and the code of the emoji.
 - A custom emoji whose name is a single character is drawn, instead of its code.
 - A timestamp without a format (`<t:0>`) shows the date and the hour, no longer the hour alone.
+- A wide image or video sent alone has its four corners rounded. The ones on the right were square.
 
 ## [1.4.0] - 2026-12-22
 

@@ -5215,6 +5215,13 @@ async function main() {
     'autoplay,loop,muted'
   );
 
+  // a limit on the image alone leaves its frame wider, and the round corners outside of the image
+  check(
+    'the frame of a lone image is as wide as the image may be',
+    /\.discord-attachment \.discord-image-wrapper \{[^}]*max-width: 550px;/.test(gifHtml),
+    true
+  );
+
   await client.destroy();
 
   console.log(`\n${failures === 0 ? 'ALL PASSED' : failures + ' FAILURE(S)'}`);
