@@ -13,6 +13,12 @@ All notable changes to this project are listed here. The format follows
   The filters of the client are there too: `from:`, `in:`, `has:`, `mentions:`, `before:`, `during:`,
   `after:`, `between:`, `pinned:` and `authorType:`, with suggestions, a dialog with all of them and the
   last searches. Accents no longer matter, and a quoted phrase is searched as it is.
+- The pinned messages are shown whole, with their images, embeds and reactions, instead of the start of
+  their text. The last pinned comes first, and the ones of a thread are under its name.
+- The member list opens beside the messages and groups the authors under the roles the server shows apart,
+  with the app tag and the crown of the owner. It is sorted by name, no longer by number of messages, and
+  stays open until its button is used again.
+- On a narrow page the pins and the threads take the whole width, and no longer leave it on the left.
 - With `ui.search` the page carries an index with the id, name, username and avatar of the authors and of
   the mentioned users, which the filters read.
 - A message that is gone to, from a search, a pin or a reply, is lit in blue for a moment, as in the

@@ -222,8 +222,8 @@ await createTranscript(channel, {
   ui: {
     imagePreview: true, // click an image to see it full-screen
     search: true, // search the messages, with the filters of the client
-    memberList: true, // members and how many messages each one sent
-    pinnedMessages: true, // list of pinned messages
+    memberList: true, // everyone who wrote, by role, beside the messages
+    pinnedMessages: true, // the pinned messages, whole
     voicePlayer: true, // the player of voice messages and audio files
     threadModal: true, // open a thread in a panel beside the channel, and list the saved threads in the header
     serverTags: true, // server tag next to the author's name

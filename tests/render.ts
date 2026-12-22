@@ -25,6 +25,7 @@ import renderPage from '../src/generator';
 import { activeFeatures, resolveFeatures, type FeatureDescriptor } from '../src/features';
 import { uiImagePreviewFeature } from '../src/features/ui/imagePreview';
 import { uiMemberListFeature } from '../src/features/ui/memberList';
+import { buildMemberGroups } from '../src/utils/memberGroups';
 import { uiPinnedMessagesFeature } from '../src/features/ui/pinnedMessages';
 import { uiSearchFeature } from '../src/features/ui/search';
 import { uiServerTagsFeature } from '../src/features/ui/serverTags';
@@ -1579,7 +1580,7 @@ async function main() {
     hydrate: true,
     callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
   });
-  // the pins preview reads the message body from this class when the component renders its own DOM
+  // the search reads the message body from this class when the component renders its own DOM
   check(
     'a hydrated message renders its body in .discord-message-body',
     /class="discord-message-body"[^>]*><span class="discord-message-markup"[^>]*>(<!--[^>]*-->)*pinned body/.test(
@@ -2515,6 +2516,7 @@ async function main() {
     const timers = new Map<number, () => void>();
     const observers: Array<(records: unknown[]) => void> = [];
     let nextTimer = 1;
+    let wide = true;
     // the stand-in ignores the second argument of toggle, which the scripts rely on
     const classListPrototype = Object.getPrototypeOf(doc.createElement('div').classList);
     classListPrototype.toggle = function (this: DOMTokenList, name: string, force?: boolean) {
@@ -2526,7 +2528,7 @@ async function main() {
     MockElement.prototype.scrollIntoView = function (this: { id?: string }) {
       scrolled.push(this.id ?? '');
     };
-    (win as unknown as Record<string, unknown>).matchMedia = () => ({ matches: true, addEventListener() {} });
+    (win as unknown as Record<string, unknown>).matchMedia = () => ({ matches: wide, addEventListener() {} });
     (win as unknown as Record<string, unknown>).$discordMessage = { profiles };
     const run = (script: string) =>
       new Function(
@@ -2562,6 +2564,10 @@ async function main() {
       doc,
       scrolled,
       run,
+      // what a media query answers from now on
+      narrow: () => {
+        wide = false;
+      },
       // what a MutationObserver would report
       mutated: (...targets: unknown[]) =>
         observers.forEach((callback) => callback(targets.map((target) => ({ target })))),
@@ -2588,6 +2594,10 @@ async function main() {
     cancelable: true,
     ...extra,
   });
+  const headingsOf = (panel: DomElement) =>
+    Array.from(panel.querySelectorAll('.discord-transcript-members-heading'))
+      .map((heading) => heading.textContent)
+      .join('|');
   const rowsOf = (panel: DomElement) =>
     Array.from(panel.querySelectorAll('.discord-transcript-members-row')).map(
       (row) =>
@@ -2601,17 +2611,19 @@ async function main() {
   memberDom.run(source(uiMemberListFeature));
   const membersButton = memberDom.one('[data-transcript-action="members"]');
   const membersPanel = memberDom.one('.discord-transcript-members-panel');
-  check('the members panel is created under its tool', membersPanel !== null, true);
+  check('the members panel is beside the messages, not under its tool', membersPanel.parentElement?.tagName, 'BODY');
   check('and starts closed', membersPanel.classList.contains('is-open'), false);
   memberDom.fire(membersButton, 'click', clickInit);
   check('the Members tool opens it', membersPanel.classList.contains('is-open'), true);
   check('and marks the tool expanded', membersButton.getAttribute('aria-expanded'), 'true');
   check(
-    'authors are counted most first, the thread messages included',
+    'authors are listed by name, with their messages, the ones of threads included',
     rowsOf(membersPanel).join(),
-    `Alice:5 messages,Bob:4 messages,Carol:2 messages,${hostileName}:1 message`
+    `${hostileName}:1 message,Alice:5 messages,Bob:4 messages,Carol:2 messages`
   );
-  check('the heading counts the members', membersPanel.textContent?.includes('Members · 4'), true);
+  const membersPage = memberDom.doc.body.classList;
+  check('without a role shown apart they are all members', headingsOf(membersPanel), 'Members — 4');
+  check('the page makes room for them', membersPage.contains('has-side-panel'), true);
   check(
     'a role colour is applied',
     /#ff0000/.test(membersPanel.querySelector('.discord-transcript-members-name[style]')?.getAttribute('style') ?? ''),
@@ -2626,12 +2638,166 @@ async function main() {
   check('a hostile name is text, not markup', membersPanel.querySelector('img[onerror]'), null);
   check('and is escaped in the markup', membersPanel.innerHTML.includes('&lt;img src=x onerror=alert(1)&gt;'), true);
   memberDom.fire(memberDom.doc, 'keydown', keyInit('Escape'));
-  check('Escape closes it', membersPanel.classList.contains('is-open'), false);
-  memberDom.fire(membersButton, 'click', clickInit);
-  memberDom.fire(membersPanel.querySelector('.discord-transcript-members-row'), 'click', clickInit);
-  check('a click inside keeps it open', membersPanel.classList.contains('is-open'), true);
   memberDom.fire(memberDom.one('discord-message'), 'click', clickInit);
-  check('a click outside closes it', membersPanel.classList.contains('is-open'), false);
+  check('neither Escape nor a click elsewhere closes it', membersPanel.classList.contains('is-open'), true);
+  memberDom.fire(membersButton, 'click', clickInit);
+  check('its tool does', membersPanel.classList.contains('is-open'), false);
+  check(
+    'and the page is as it was',
+    `${membersButton.getAttribute('aria-expanded')}/${membersPage.contains('has-side-panel')}`,
+    'false/false'
+  );
+
+  // the results of a search take the place of the members, who come back after them
+  memberDom.run(source(uiSearchFeature));
+  memberDom.fire(membersButton, 'click', clickInit);
+  const besideInput = memberDom.one('.discord-transcript-search-input') as unknown as { value: string };
+  const whoIsBeside = () =>
+    `${membersPanel.classList.contains('is-open')}/${memberDom.one('.discord-transcript-results').classList.contains('is-open')}`;
+  const searchFor = (text: string) => {
+    besideInput.value = text;
+    memberDom.fire(besideInput, 'keydown', keyInit('Enter'));
+  };
+  searchFor('fourth');
+  check('a search covers the members', whoIsBeside(), 'false/true');
+  check('whose tool says so', membersButton.getAttribute('aria-expanded'), 'false');
+  searchFor('');
+  check('and gives the place back', whoIsBeside(), 'true/false');
+  check('with room on the page', membersPage.contains('has-side-panel'), true);
+  searchFor('fourth');
+  memberDom.fire(membersButton, 'click', clickInit);
+  check('the tool brings the members over the results', whoIsBeside(), 'true/false');
+  memberDom.fire(membersButton, 'click', clickInit);
+  check('and closing them does not bring the results back', whoIsBeside(), 'false/false');
+
+  memberDom.narrow();
+  memberDom.fire(membersButton, 'click', clickInit);
+  memberDom.fire(memberDom.doc, 'keydown', keyInit('Escape'));
+  check('over the messages of a narrow page, Escape closes the members', whoIsBeside(), 'false/false');
+
+  memberDom.run(source(uiPinnedMessagesFeature));
+  memberDom.fire(membersButton, 'click', clickInit);
+  memberDom.fire(memberDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
+  check('and so does opening the pins, which lead to the messages', whoIsBeside(), 'false/false');
+
+  const hydratedPanels = dom(
+    await generateFromMessages([message({ content: 'kept on a hydrated page', pinned: true })], channel, {
+      returnType: ExportReturnType.String,
+      hydrate: true,
+      callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
+    })
+  );
+  hydratedPanels.run(source(uiMemberListFeature));
+  hydratedPanels.run(source(uiPinnedMessagesFeature));
+  hydratedPanels.fire(hydratedPanels.one('[data-transcript-action="members"]'), 'click', clickInit);
+  hydratedPanels.fire(hydratedPanels.one('[data-transcript-action="pins"]'), 'click', clickInit);
+  check(
+    'a hydrated page has both',
+    `${rowsOf(hydratedPanels.one('.discord-transcript-members-panel')).join()}/${hydratedPanels.one('.discord-transcript-pins-list').textContent?.includes('kept on a hydrated page')}`,
+    'Alice:1 message/true'
+  );
+
+  console.log('\n== member groups ==');
+  const roleData = (id: string, name: string, position: number, extra: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    position,
+    color: 0,
+    colors: { primary_color: 0, secondary_color: null, tertiary_color: null },
+    permissions: '0',
+    hoist: true,
+    managed: false,
+    mentionable: false,
+    flags: 0,
+    ...extra,
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const groupGuild = guild as any;
+  const people = { ada: '901', ben: '902', cy: '903', dan: '904', helper: '905' };
+  const wrote = (name: string, extra: Record<string, unknown> = {}) =>
+    message({
+      content: 'hi',
+      author: {
+        id: people[name as keyof typeof people],
+        username: name,
+        discriminator: '0',
+        global_name: name,
+        avatar: null,
+        ...extra,
+      },
+    });
+  const addedRoles = [
+    roleData(GUILD_ID, '@everyone', 0),
+    roleData('911', 'Staff', 5),
+    roleData('912', '<b>Lead</b>', 9),
+    roleData('913', 'Quiet', 7, { hoist: false }),
+  ];
+  addedRoles.forEach((role) => groupGuild.roles._add(role));
+  const asMember = (name: keyof typeof people, roles: string[]) =>
+    groupGuild.members._add({
+      user: { id: people[name], username: name, discriminator: '0', global_name: name, avatar: null },
+      roles,
+      joined_at: '2025-01-01T00:00:00.000Z',
+      flags: 0,
+    });
+  asMember('ada', ['911', '912']);
+  asMember('ben', ['911']);
+  asMember('cy', ['913']);
+  const ownerBefore = groupGuild.ownerId;
+  groupGuild.ownerId = people.ben;
+  const groupedMessages = [
+    wrote('dan'),
+    wrote('ben'),
+    wrote('cy'),
+    wrote('ada'),
+    wrote('ben'),
+    wrote('helper', { bot: true, public_flags: 1 << 16 }),
+  ];
+  const groupsPage = await renderWith(groupedMessages, {});
+  const groupsDom = dom(groupsPage);
+  groupsDom.run(source(uiMemberListFeature));
+  groupsDom.fire(groupsDom.one('[data-transcript-action="members"]'), 'click', clickInit);
+  const groupsPanel = groupsDom.one('.discord-transcript-members-panel');
+  check(
+    'the roles shown apart head the list, highest first, and the rest are members',
+    headingsOf(groupsPanel),
+    '<b>Lead</b> — 1|Staff — 1|Members — 3'
+  );
+  check(
+    'each author is under the highest of theirs',
+    rowsOf(groupsPanel).join(),
+    'ada:1 message,ben:2 messages,cy:1 message,dan:1 message,helper:1 message'
+  );
+  check('a role name is text, not markup', groupsPanel.querySelector('.discord-transcript-members-heading b'), null);
+  const rowWith = (selector: string) =>
+    Array.from(groupsPanel.querySelectorAll('.discord-transcript-members-row'))
+      .filter((row) => row.querySelector(selector))
+      .map((row) => row.querySelector('.discord-transcript-members-name')?.textContent)
+      .join();
+  check('the owner has the crown', rowWith('.discord-transcript-members-crown'), 'ben');
+  check('an app has its tag', rowWith('.discord-transcript-members-app'), 'helper');
+  check('with the check of a verified one', rowWith('.discord-transcript-members-app svg'), 'helper');
+
+  groupGuild.roles._add(roleData('911', 'Staff', 5, { permissions: '8' }));
+  check(
+    'a role of administrators shown apart takes the crown away',
+    buildMemberGroups(groupedMessages).owner,
+    undefined
+  );
+  check(
+    'the authors of a thread are grouped too',
+    JSON.stringify(buildMemberGroups([wrote('dan')], new Map([['1', [wrote('ben')]]])).groups),
+    '[{"name":"Staff","members":["902"]}]'
+  );
+  const noMembersPage = await renderWith([wrote('ada')], { ui: { memberList: false } });
+  check(
+    'without the list the page carries no groups',
+    noMembersPage.includes('class="discord-transcript-member-groups"'),
+    false
+  );
+  groupGuild.ownerId = ownerBefore;
+  addedRoles.forEach((role) => groupGuild.roles.cache.delete(role.id));
+  Object.values(people).forEach((id) => groupGuild.members.cache.delete(id));
 
   const hostileColor = dom(domPage, {
     '2': { author: 'Bob', avatar: 'x" onerror="alert(1)', roleColor: 'red;background:url(x)' },
@@ -2649,36 +2815,43 @@ async function main() {
   const pinsPanel = pinsDom.one('.discord-transcript-pins-panel');
   pinsDom.fire(pinsButton, 'click', clickInit);
   check('the Pins tool opens its panel', pinsPanel.classList.contains('is-open'), true);
-  const pinRows = Array.from(pinsPanel.querySelectorAll('.discord-transcript-pins-row'));
-  const pinText = (row: Element) =>
-    `${row.querySelector('.discord-transcript-pins-author')?.textContent}:${row.querySelector('.discord-transcript-pins-preview')?.textContent}`;
+  const cardsOf = (panel: DomElement) =>
+    Array.from(panel.querySelectorAll('.discord-transcript-result')) as unknown as DomElement[];
+  const pinRows = cardsOf(pinsPanel);
+  const listedPins = Array.from(pinsPanel.querySelector('.discord-transcript-pins-list')?.children ?? []);
+  const pinText = (row: { textContent: string | null }) => row.textContent?.replace(/Jump$/, '').trim();
   check(
-    'only the messages marked data-pinned are listed, in page order',
-    pinRows.map(pinText).join('|'),
-    `Bob:long ${'x'.repeat(112)}...|Alice:parent|Bob:thread message 1|${hostileName}:hostile body`
+    'only the messages marked data-pinned are listed, the ones of a thread under its name',
+    listedPins.map(pinText).join('|'),
+    `long ${'x'.repeat(150)}|parent|hostile body|thread-2005|thread message 1`
   );
-  check('the heading counts them', pinsPanel.textContent?.includes('Pinned Messages · 4'), true);
-  check(
-    'a thread message is listed when it is pinned',
-    pinRows.some((row) => pinText(row).includes('thread message 1')),
-    true
-  );
-  check(
-    'the parent of a thread does not show the thread text',
-    pinRows.some((row) => pinText(row).includes('thread message 0')),
-    false
-  );
+  check('in copies the components do not know', pinsPanel.querySelector('discord-message'), null);
+  check('that repeat no id', pinsPanel.querySelector('[id]'), null);
   check('a hostile name is text, not markup', pinsPanel.querySelector('img[onerror]'), null);
-  check('and the row targets the message', pinRows[1].getAttribute('href')?.startsWith('#m-'), true);
+  check(
+    'the button of a card says whose message it is',
+    pinRows[1].querySelector('.discord-transcript-result-jump')?.getAttribute('aria-label'),
+    'Jump to message from Alice'
+  );
+  const pinJumps = pinRows.map(
+    (row) => row.querySelector('.discord-transcript-result-jump') as unknown as DomElement & { focused?: boolean }
+  );
+  pinJumps[1].focus = () => {
+    pinJumps[1].focused = true;
+  };
+  pinsDom.fire(pinJumps[0], 'keydown', keyInit('ArrowDown'));
+  check('the arrows go from one to the next', pinJumps[1].focused, true);
 
   const pinnedThreadMessage = pinsDom.all('.discord-thread-messages discord-message[data-pinned]')[0];
   const threadDetails = pinsDom.one('.discord-thread-messages') as unknown as { open?: boolean };
   const threadIsOpen = () => threadDetails.open === true;
   check('the thread is closed to begin with', threadIsOpen(), false);
-  const goingTo = pinRows[2] as unknown as DomElement;
-  const goneTo = pinsDom.fire(goingTo, 'click', clickInit);
-  check('clicking an entry does not follow the link', goneTo.defaultPrevented, true);
-  check('it scrolls to the message', pinsDom.scrolled[pinsDom.scrolled.length - 1], pinnedThreadMessage.id);
+  pinsDom.fire(pinRows[3], 'click', clickInit);
+  check(
+    'clicking a card scrolls to the message',
+    pinsDom.scrolled[pinsDom.scrolled.length - 1],
+    pinnedThreadMessage.id
+  );
   check('opens the thread around it', threadDetails.open, true);
   check('and closes the panel', pinsPanel.classList.contains('is-open'), false);
 
@@ -2701,6 +2874,37 @@ async function main() {
     'which opens the pins panel',
     pinLineDom.one('.discord-transcript-pins-panel').classList.contains('is-open'),
     true
+  );
+
+  // the line about a pin says when it was pinned, which is not when the message was sent
+  const pinOrderDom = dom(
+    await renderWith(
+      [
+        message({ id: '1477636521984000000', content: 'sent first', pinned: true }),
+        message({ id: '1477998909849600000', content: 'sent last', pinned: true }),
+        message({
+          id: '1478361297715200000',
+          type: 6,
+          message_reference: { type: 0, message_id: '1477636521984000000', channel_id: CHANNEL_ID },
+        }),
+      ],
+      {}
+    )
+  );
+  pinOrderDom
+    .one('discord-message[data-pinned]')
+    .insertAdjacentHTML('beforeend', '<span id="inside" data-goto="1"></span>');
+  pinOrderDom.run(source(uiPinnedMessagesFeature));
+  pinOrderDom.fire(pinOrderDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
+  check(
+    'the last pinned comes first',
+    cardsOf(pinOrderDom.one('.discord-transcript-pins-panel')).map(pinText).join(),
+    'sent first,sent last'
+  );
+  check(
+    'a card leads only to its own message, and repeats no id of what is inside it',
+    pinOrderDom.all('.discord-transcript-pins-panel [data-goto], .discord-transcript-pins-panel [id]').length,
+    0
   );
 
   pinsDom.fire(pinsButton, 'click', clickInit);
@@ -3297,7 +3501,7 @@ async function main() {
 
   // search and the pins list scroll to a message of a thread through the modal
   modalDom.run(source(uiPinnedMessagesFeature));
-  const modalPinRows = () => modalDom.all('.discord-transcript-pins-row');
+  const modalPinRows = () => modalDom.all('.discord-transcript-pins-panel .discord-transcript-result');
   modalDom.fire(modalDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
   const threadPin = modalPinRows().find((row) => row.textContent?.includes('thread message 1')) as DomElement;
   modalDom.fire(threadPin, 'click', clickInit);
@@ -3491,7 +3695,7 @@ async function main() {
 
   // a forwarded message is one element, whose author is whoever forwarded it
   const forwardedDom = dom(
-    '<body><div class="discord-transcript-members-anchor"><button data-transcript-action="members" aria-label="Members"></button></div>' +
+    '<body><button data-transcript-action="members" aria-label="Members"></button>' +
       '<discord-message id="m-1" data-author-id="1" data-author-name="Alice"><div class="discord-forwarded"><discord-attachment><img src="f.png"></discord-attachment></div></discord-message></body>'
   );
   forwardedDom.run(source(uiImagePreviewFeature));

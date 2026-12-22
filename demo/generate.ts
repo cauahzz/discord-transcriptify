@@ -99,7 +99,7 @@ const guild = (client.guilds as any)._add({
   features: [],
   owner_id: sam.id,
   roles: [
-    role(GUILD_ID, '@everyone', 0, 0),
+    { ...role(GUILD_ID, '@everyone', 0, 0), hoist: false },
     { ...role('1290000000000000021', 'Support', 0x2ecc71, 2), unicode_emoji: '🛠️' },
     role('1290000000000000022', 'Manager', 0xe67e22, 3),
     role('1290000000000000023', 'Customer', 0x3498db, 1),
@@ -240,6 +240,7 @@ conversation.push(
   add(leo, 3, {
     type: 19,
     message_reference: { type: 0, message_id: first.id, channel_id: CHANNEL_ID, guild_id: GUILD_ID },
+    pinned: true,
     content: `Sorry about that, <@${mia.id}>! I've checked the order and you have two options:\n> **Replacement** — ships tomorrow, arrives in 2 to 3 days\n> **Refund** — back on your card within 5 business days\nEither way you can keep the broken one. Your reference is \`RMA-7731\`.`,
     mentions: [mia],
     reactions: [
@@ -396,6 +397,7 @@ components.push(
 );
 components.push(
   add(leo, 1, {
+    pinned: true,
     content: 'In case you ever need it, here is the return label.',
     attachments: [
       {
@@ -420,6 +422,7 @@ components.push(
 const threadMessages = [
   post(thread, leo, 1, { content: 'Opening this so the paperwork does not get lost in the ticket.' }),
   post(thread, leo, 1, {
+    pinned: true,
     content: `Signed form attached. Nothing else is needed from you, <@${mia.id}>.`,
     mentions: [mia],
     attachments: [image('701', 'form.png', picture('form.png', '#bdc3c7', '#2c3e50'))],

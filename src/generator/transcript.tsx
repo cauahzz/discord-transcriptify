@@ -5,6 +5,7 @@ import type { RenderMessageContext } from '.';
 import MessageContent, { RenderType } from './renderers/content';
 import DiscordMessage from './renderers/message';
 import { globalStyles } from './renderers/components/styles';
+import { buildMemberGroups } from '../utils/memberGroups';
 import { buildSearchIndex } from '../utils/searchIndex';
 import { serializeForScript } from '../utils/utils';
 
@@ -16,9 +17,9 @@ const GLYPH_FORUM = 'M5 3h14a2 2 0 0 1 2 2v14l-4-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2
 const GLYPH_OTHER =
   'M5.47 3.47a.75.75 0 0 1 1.06 0L8.06 5h4.88l1.53-1.53a.75.75 0 1 1 1.06 1.06L14.06 6h2.19a.75.75 0 0 1 0 1.5h-3.69L11.31 12h3.94a.75.75 0 0 1 0 1.5h-4.44l-.72 2.53a.75.75 0 0 1-1.44-.41l.6-2.12H4.75a.75.75 0 0 1 0-1.5h4.94l1.25-4.5H6.75a.75.75 0 0 1 0-1.5h4.6l.72-2.53a.75.75 0 0 1 .41-.5Z';
 const TOOL_PINS =
-  'M15.45 3.05a1 1 0 0 1 1.41 0l4.1 4.1a1 1 0 0 1 0 1.41l-1.28 1.28a3 3 0 0 0-.88 2.12v2.54a1 1 0 0 1-.3.71l-2.1 2.1a1 1 0 0 1-1.41 0l-3.7-3.7-5.58 5.58a1 1 0 1 1-1.41-1.41l5.58-5.58-3.7-3.7a1 1 0 0 1 0-1.41l2.1-2.1a1 1 0 0 1 .7-.3h2.55c.8 0 1.57-.32 2.12-.88l1.3-1.28Z';
+  'M19.38 11.38a3 3 0 0 0 4.24 0l.03-.03a.5.5 0 0 0 0-.7L13.35.35a.5.5 0 0 0-.7 0l-.03.03a3 3 0 0 0 0 4.24L13 5l-2.92 2.92-3.65-.34a2 2 0 0 0-1.6.58l-.62.63a1 1 0 0 0 0 1.42l9.58 9.58a1 1 0 0 0 1.42 0l.63-.63a2 2 0 0 0 .58-1.6l-.34-3.64L19 11l.38.38ZM9.07 17.07a.5.5 0 0 1-.08.77l-5.15 3.43a.5.5 0 0 1-.63-.06l-.42-.42a.5.5 0 0 1-.06-.63L6.16 15a.5.5 0 0 1 .77-.08l2.14 2.14Z';
 const TOOL_MEMBERS =
-  'M12 12.5a3.25 3.25 0 1 0 0-6.5a3.25 3.25 0 0 0 0 6.5Zm-6.25 0a2.75 2.75 0 1 0 0-5.5a2.75 2.75 0 0 0 0 5.5Zm12.5 0a2.75 2.75 0 1 0 0-5.5a2.75 2.75 0 0 0 0 5.5ZM12 14c-3.37 0-6.25 1.7-6.25 4.13c0 .48.39.87.88.87h10.74c.49 0 .88-.39.88-.87C18.25 15.7 15.37 14 12 14Zm-8.93 1.32C1.78 15.87 1 16.7 1 17.66c0 .37.3.67.67.67h2.8c-.06-.27-.09-.56-.09-.85c0-.82.27-1.56.69-2.16Zm17.86 0c.42.6.69 1.34.69 2.16c0 .29-.03.58-.1.85h2.81c.37 0 .67-.3.67-.67c0-.96-.78-1.79-2.07-2.34Z';
+  'M14.5 8a3 3 0 1 0-2.7-4.3c-.2.4.06.86.44 1.12a5 5 0 0 1 2.14 3.08c.01.06.06.1.12.1ZM18.44 17.27c.15.43.54.73 1 .73h1.06c.83 0 1.5-.67 1.5-1.5a7.5 7.5 0 0 0-6.5-7.43c-.55-.08-.99.38-1.1.92-.06.3-.15.6-.26.87-.23.58-.05 1.3.47 1.63a9.53 9.53 0 0 1 3.83 4.78ZM12.5 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2 20.5a7.5 7.5 0 0 1 15 0c0 .83-.67 1.5-1.5 1.5a.2.2 0 0 1-.2-.16c-.2-.96-.56-1.87-.88-2.54-.1-.23-.42-.15-.42.1v2.1a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-2.1c0-.25-.31-.33-.42-.1-.32.67-.67 1.58-.88 2.54a.2.2 0 0 1-.2.16A1.5 1.5 0 0 1 2 20.5Z';
 
 function channelName(channel: Channel) {
   if (!channel.isDMBased()) return channel.name;
@@ -88,7 +89,7 @@ function HeaderTool({
       aria-expanded="false"
       data-transcript-action={action}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="currentColor" d={path} />
       </svg>
     </button>
@@ -103,6 +104,7 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
   const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal } = options.features;
   // the list of threads opens them in the dialog, so it needs both the script and something saved
   const showThreads = uiThreadModal.enabled && (options.threads?.size ?? 0) > 0;
+  const savedThreads = options.features.threadMessages.enabled ? options.threads : undefined;
   const name = channelName(channel);
 
   return (
@@ -153,11 +155,7 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
                 <HeaderTool label="Pinned Messages" action="pins" path={TOOL_PINS} />
               </div>
             )}
-            {uiMemberList.enabled && (
-              <div className="discord-transcript-members-anchor">
-                <HeaderTool label="Members" action="members" path={TOOL_MEMBERS} />
-              </div>
-            )}
+            {uiMemberList.enabled && <HeaderTool label="Members" action="members" path={TOOL_MEMBERS} />}
             {uiSearch.enabled && <div className="discord-transcript-header-search-slot" />}
           </div>
         )}
@@ -167,9 +165,16 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
           type="application/json"
           className="discord-transcript-search-index"
           dangerouslySetInnerHTML={{
-            __html: serializeForScript(
-              buildSearchIndex(messages, options.features.threadMessages.enabled ? options.threads : undefined)
-            ),
+            __html: serializeForScript(buildSearchIndex(messages, savedThreads)),
+          }}
+        />
+      )}
+      {uiMemberList.enabled && (
+        <script
+          type="application/json"
+          className="discord-transcript-member-groups"
+          dangerouslySetInnerHTML={{
+            __html: serializeForScript(buildMemberGroups(messages, savedThreads)),
           }}
         />
       )}

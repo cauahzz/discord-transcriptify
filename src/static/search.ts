@@ -1,3 +1,5 @@
+import { GLYPH_CHANNEL, GLYPH_THREAD } from './messageCards';
+
 /**
  * The search of the client: a box with filters as chips, suggestions while
  * typing, a results panel beside the messages and a dialog with every filter.
@@ -13,16 +15,15 @@ export const enableMessageSearch = String.raw`
   const MAX_PEOPLE = 3;
   const MESSAGES = 'discord-message, discord-system-message';
   const OPEN = 'is-open';
-  const SPLIT = 'has-search-results';
 
   const GLYPHS = {
     search: ['M15.62 17.03a9 9 0 1 1 1.41-1.41l4.68 4.67a1 1 0 0 1-1.42 1.42l-4.67-4.68ZM17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'],
     close: ['M17.3 18.7a1 1 0 0 0 1.4-1.4L13.42 12l5.3-5.3a1 1 0 0 0-1.42-1.4L12 10.58l-5.3-5.3a1 1 0 0 0-1.4 1.42L10.58 12l-5.3 5.3a1 1 0 1 0 1.42 1.4L12 13.42l5.3 5.3Z'],
     from: ['M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM11.53 11A9.53 9.53 0 0 0 2 20.53c0 .81.66 1.47 1.47 1.47h.22c.24 0 .44-.17.5-.4.29-1.12.84-2.17 1.32-2.91.14-.21.43-.1.4.15l-.26 2.61c-.02.3.2.55.5.55h11.7a.5.5 0 0 0 .5-.55l-.27-2.6c-.02-.26.27-.37.41-.16.48.74 1.03 1.8 1.32 2.9.06.24.26.41.5.41h.22c.81 0 1.47-.66 1.47-1.47A9.53 9.53 0 0 0 12.47 11h-.94Z'],
-    in: ['M10.99 3.16A1 1 0 1 0 9 2.84L8.15 8H4a1 1 0 0 0 0 2h3.82l-.67 4H3a1 1 0 1 0 0 2h3.82l-.8 4.84a1 1 0 0 0 1.97.32L8.85 16h4.97l-.8 4.84a1 1 0 0 0 1.97.32l.86-5.16H20a1 1 0 1 0 0-2h-3.82l.67-4H21a1 1 0 1 0 0-2h-3.82l.8-4.84a1 1 0 1 0-1.97-.32L15.15 8h-4.97l.8-4.84ZM14.15 14l.67-4H9.85l-.67 4h4.97Z'],
+    in: ['${GLYPH_CHANNEL}'],
     has: ['M10.57 4.01a6.97 6.97 0 0 1 9.86 0l.54.55a6.99 6.99 0 0 1 0 9.88l-7.26 7.27a1 1 0 0 1-1.42-1.42l7.27-7.26a4.99 4.99 0 0 0 0-7.06L19 5.43a4.97 4.97 0 0 0-7.02 0l-8.02 8.02a3.24 3.24 0 1 0 4.58 4.58l6.24-6.24a1.12 1.12 0 0 0-1.58-1.58l-3.5 3.5a1 1 0 0 1-1.42-1.42l3.5-3.5a3.12 3.12 0 1 1 4.42 4.42l-6.24 6.24a5.24 5.24 0 0 1-7.42-7.42l8.02-8.02Z'],
     mentions: ['M16.44 6.96c.29 0 .51.25.47.54l-.82 6.34c-.02.08-.03.2-.03.34 0 .71.28 1.07.85 1.07.49 0 .94-.21 1.36-.63.43-.42.77-1 1.02-1.72.26-.75.38-1.57.38-2.48 0-1.35-.29-2.54-.87-3.56a5.92 5.92 0 0 0-2.45-2.35 7.68 7.68 0 0 0-3.61-.83c-1.55 0-2.96.37-4.22 1.1a7.66 7.66 0 0 0-2.96 3.07 9.53 9.53 0 0 0-1.09 4.66c0 1.45.26 2.77.78 3.95a6.3 6.3 0 0 0 2.47 2.81 8.3 8.3 0 0 0 4.36 1.05 12.43 12.43 0 0 0 5.35-1.18.5.5 0 0 1 .7.24l.46 1.07c.1.22.02.47-.19.59-.77.43-1.69.77-2.75 1.02-1.23.3-2.48.44-3.76.44-2.18 0-4-.44-5.48-1.33a8.1 8.1 0 0 1-3.27-3.57 11.93 11.93 0 0 1-1.07-5.12c0-2.24.47-4.19 1.4-5.84a9.7 9.7 0 0 1 3.86-3.8c1.62-.9 3.4-1.34 5.36-1.34 1.8 0 3.4.37 4.8 1.12 1.4.72 2.5 1.76 3.28 3.1a8.86 8.86 0 0 1 1.16 4.56c0 1.36-.23 2.57-.7 3.64a5.81 5.81 0 0 1-1.92 2.47c-.82.58-1.76.87-2.81.87a2.4 2.4 0 0 1-1.6-.5c-.4-.35-.65-.78-.73-1.32-.3.55-.74 1-1.36 1.34a4.3 4.3 0 0 1-2.03.48A3.4 3.4 0 0 1 8 16C7.33 15.16 7 14 7 12.5c0-1.14.2-2.16.6-3.05.43-.89 1-1.57 1.73-2.06a4.3 4.3 0 0 1 4.27-.31c.47.29.82.68 1.07 1.16l.3-.95c.06-.2.25-.33.46-.33h1.02Zm-5.06 8.24c.8 0 1.45-.35 1.97-1.04.51-.7.77-1.6.77-2.7 0-.88-.18-1.56-.53-2.03a1.76 1.76 0 0 0-1.5-.73c-.8 0-1.45.35-1.97 1.04a4.28 4.28 0 0 0-.78 2.67c0 .9.17 1.58.51 2.06.36.49.87.73 1.53.73Z'],
-    thread: ['M12 2.81a1 1 0 0 1 0-1.41l.36-.36a1 1 0 0 1 1.41 0l9.2 9.2a1 1 0 0 1 0 1.4l-.7.7a1 1 0 0 1-1.3.13l-9.54-6.72a1 1 0 0 1-.08-1.58l1-1L12 2.8ZM12 21.2a1 1 0 0 1 0 1.41l-.35.35a1 1 0 0 1-1.41 0l-9.2-9.19a1 1 0 0 1 0-1.41l.7-.7a1 1 0 0 1 1.3-.12l9.54 6.72a1 1 0 0 1 .07 1.58l-1 1 .35.36ZM15.66 16.8a1 1 0 0 1-1.38.28l-8.49-5.66A1 1 0 1 1 6.9 9.76l8.49 5.65a1 1 0 0 1 .27 1.39ZM17.1 14.25a1 1 0 1 0 1.11-1.66L9.73 6.93a1 1 0 0 0-1.11 1.66l8.49 5.66Z'],
+    thread: ['${GLYPH_THREAD}'],
     filters: ['M22 5a1 1 0 0 1-1 1h-8.2a2.5 2.5 0 1 1 0-2H21a1 1 0 0 1 1 1ZM6 5c0 .34.04.67.11 1H3a1 1 0 0 1 0-2h3.11A4.5 4.5 0 0 0 6 5ZM22 19a1 1 0 0 1-1 1h-8.2a2.5 2.5 0 1 1 0-2H21a1 1 0 0 1 1 1ZM6 19c0 .34.04.67.11 1H3a1 1 0 1 1 0-2h3.11A4.5 4.5 0 0 0 6 19ZM21 13a1 1 0 1 0 0-2h-3.2a2.5 2.5 0 1 0 0 2H21ZM11.11 13a4.5 4.5 0 0 1 0-2H3a1 1 0 1 0 0 2h8.11Z'],
     sort: ['M16.3 21.7a1 1 0 0 0 1.4 0l4-4a1 1 0 0 0-1.4-1.4L18 18.58V3a1 1 0 1 0-2 0v15.59l-2.3-2.3a1 1 0 0 0-1.4 1.42l4 4ZM6.3 2.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1-1.4 1.4L8 5.42V21a1 1 0 1 1-2 0V5.41l-2.3 2.3a1 1 0 0 1-1.4-1.42l4-4Z'],
     trash: ['M14.25 1c.41 0 .75.34.75.75V3h5.25c.41 0 .75.34.75.75v.5c0 .41-.34.75-.75.75H3.75A.75.75 0 0 1 3 4.25v-.5c0-.41.34-.75.75-.75H9V1.75c0-.41.34-.75.75-.75h4.5Z', 'M5.06 7a1 1 0 0 0-1 1.06l.76 12.13a3 3 0 0 0 3 2.81h8.36a3 3 0 0 0 3-2.81l.75-12.13a1 1 0 0 0-1-1.06H5.07ZM11 12a1 1 0 1 0-2 0v6a1 1 0 1 0 2 0v-6Zm3-1a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1Z'],
@@ -601,14 +602,10 @@ export const enableMessageSearch = String.raw`
   const sortButton = panel.querySelector('[data-results="sort"]');
   const sortMenu = panel.querySelector('.discord-transcript-results-menu');
 
-  const fitHeader = () => {
-    if (header) document.documentElement.style.setProperty('--dt-header-height', header.offsetHeight + 'px');
-  };
-
+  // the members come back when the results that took their place are closed
+  const side = t.side(panel, { width: '419px', over: true });
   const showResults = (open) => {
-    if (open) fitHeader();
-    panel.classList.toggle(OPEN, open);
-    document.body.classList.toggle(SPLIT, open);
+    side.show(open);
     showSort(false);
   };
   const closeResults = () => {
@@ -623,62 +620,6 @@ export const enableMessageSearch = String.raw`
     sortMenu.querySelectorAll('[data-sort]').forEach((option) => {
       option.setAttribute('aria-checked', String(option.getAttribute('data-sort') === sort));
     });
-  };
-
-  // A component draws itself again around what a copy of it already shows. The copy of a message is made of
-  // elements the components do not know, and the rules that name a component are repeated for them once.
-  const STILL = 'still-';
-  let styled = false;
-  const styleCopies = () => {
-    if (styled) return;
-    styled = true;
-    const COMPONENT = /(^|[\s>+~,(])(discord-)/g;
-    const rewrite = (rules) =>
-      Array.from(rules)
-        .map((rule) => {
-          if (rule.selectorText) {
-            const selector = rule.selectorText.replace(COMPONENT, '$1' + STILL + '$2');
-            return selector === rule.selectorText ? '' : selector + '{' + rule.style.cssText + '}';
-          }
-          const nested = rule.media ? rewrite(rule.cssRules) : '';
-          return nested && '@media ' + rule.media.mediaText + '{' + nested + '}';
-        })
-        .join('');
-    const style = document.createElement('style');
-    style.textContent = Array.from(document.styleSheets || [])
-      .map((sheet) => {
-        try {
-          return rewrite(sheet.cssRules);
-        } catch {
-          return '';
-        }
-      })
-      .join('');
-    document.head.appendChild(style);
-  };
-
-  const LEFT_OUT = 'script, style, discord-thread, .discord-thread-messages, .discord-thread-preview-container';
-  const copy = (node) => {
-    const name = node.localName || node.tagName.toLowerCase();
-    const component = name.startsWith('discord-');
-    const drawing = Boolean(node.closest('svg'));
-    const result = drawing
-      ? document.createElementNS(node.namespaceURI, name)
-      : document.createElement(component ? STILL + name : name);
-    Array.from(node.attributes).forEach((attribute) => {
-      // what a component was given, such as an image as text, is already drawn inside it
-      if (component && !/^(class|style|title|role|hidden)$/.test(attribute.name)) return;
-      if (!drawing && /^(id|slot|autoplay|for)$/.test(attribute.name)) return;
-      result.setAttribute(attribute.name, attribute.value);
-    });
-    // a link must not take the reader away from the page and the results in it
-    if (name === 'a' && node.hasAttribute('href')) result.setAttribute('target', '_blank');
-    if (/^(button|input|summary|audio|video|select)$/.test(name)) result.setAttribute('tabindex', '-1');
-    node.childNodes.forEach((child) => {
-      if (child.nodeType === 3) result.appendChild(document.createTextNode(child.data ?? child.textContent));
-      else if (child.nodeType === 1 && !child.matches(LEFT_OUT)) result.appendChild(copy(child));
-    });
-    return result;
   };
 
   const mark = (node, terms) => {
@@ -709,26 +650,15 @@ export const enableMessageSearch = String.raw`
   };
 
   const cardOf = (message, at) => {
-    const card = element('discord-transcript-result');
-    card.setAttribute('data-result', String(at));
-    const list = element('discord-messages hydrated', STILL + 'discord-messages');
-    const still = copy(message.node);
-    ['discord-message-continuation', 'discord-message-has-thread', 'is-jumped'].forEach((name) => still.classList.remove(name));
-    mark(still, found.terms);
-    list.appendChild(still);
-    card.appendChild(list);
-    const jump = element('discord-transcript-result-jump', 'button');
-    jump.setAttribute('type', 'button');
     const user = index.users[message.author];
-    jump.setAttribute('aria-label', 'Jump to message' + (user ? ' from ' + user.name : ''));
-    jump.textContent = 'Jump';
-    card.appendChild(jump);
+    const card = t.card(message.node, user && user.name);
+    card.setAttribute('data-result', String(at));
+    mark(card.firstChild, found.terms);
     return card;
   };
 
   let shown = [];
   const drawResults = () => {
-    styleCopies();
     const all = sorted();
     const last = Math.max(0, Math.ceil(all.length / PAGE_SIZE) - 1);
     page = Math.min(page, last);
@@ -746,9 +676,7 @@ export const enableMessageSearch = String.raw`
     shown.forEach((message, at) => {
       if (message.thread !== place) {
         place = message.thread;
-        const heading = element('discord-transcript-results-place');
-        heading.innerHTML = glyph(place ? 'thread' : 'in', 16) + '<span>' + t.escapeHtml(place ? index.threads[place] || 'Thread' : channelName) + '</span>';
-        body.appendChild(heading);
+        body.appendChild(t.place(place ? index.threads[place] || 'Thread' : channelName, Boolean(place)));
       }
       body.appendChild(cardOf(message, at));
     });
@@ -782,17 +710,9 @@ export const enableMessageSearch = String.raw`
     }
     t.goTo(message.node);
   };
+  t.cards(body, jumpTo);
 
   panel.addEventListener('click', (event) => {
-    // what a copy of a message would do is left to the message itself; only its links work here
-    const card = event.target.closest('.discord-transcript-result');
-    if (card) {
-      if (event.target.closest('a[href]')) return;
-      event.preventDefault();
-      const selection = window.getSelection ? String(window.getSelection()) : '';
-      if (!selection || event.target.closest('.discord-transcript-result-jump')) jumpTo(card);
-      return;
-    }
     const target = event.target.closest('button');
     if (!target) {
       showSort(false);
@@ -835,9 +755,7 @@ export const enableMessageSearch = String.raw`
       return;
     }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const list = Array.from(
-      sortMenu.contains(event.target) ? sortMenu.querySelectorAll('button') : body.querySelectorAll('.discord-transcript-result-jump')
-    );
+    const list = Array.from(sortMenu.querySelectorAll('button'));
     const at = list.indexOf(event.target);
     if (!step || at < 0) return;
     event.preventDefault();
@@ -1209,9 +1127,6 @@ export const enableMessageSearch = String.raw`
     document.body.appendChild(panel);
     document.body.appendChild(dialog);
     drawBox();
-    window.addEventListener('resize', () => {
-      if (panel.classList.contains(OPEN)) fitHeader();
-    });
     document.addEventListener('click', (event) => {
       if (!panel.contains(event.target)) showSort(false);
       // what was clicked may have been drawn again since, as the X is, and is then in none of them

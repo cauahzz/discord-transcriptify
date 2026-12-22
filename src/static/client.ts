@@ -139,8 +139,8 @@ export const enableImagePreview = `
     if (!image.matches(SELECTOR)) return false;
     // an image behind a spoiler stays hidden until the spoiler itself is revealed
     if (image.closest('.discord-spoiler')) return false;
-    // a search result goes to its message wherever it is clicked
-    if (image.closest('.discord-transcript-results')) return false;
+    // a card in a panel goes to its message wherever it is clicked
+    if (image.closest('.discord-transcript-result')) return false;
     return !(image.closest('discord-embed') && image.getBoundingClientRect().width < MIN_EMBED_WIDTH);
   };
 
@@ -182,165 +182,184 @@ export const enableImagePreview = `
   });
 })();
 `;
-export const enableMemberStats = `
+
+/**
+ * The member list of the client, beside the messages and under the roles the
+ * server shows apart. It has the authors of the transcript, not the whole
+ * server, and how much each wrote where the client has what they are playing.
+ */
+export const enableMemberList = `
 (() => {
   const t = window.__transcript;
-
-  const formatMessageCount = (count) => {
-    if (count === 1) return '1 message';
-    return count + ' messages';
-  };
+  const CROWN = 'M5 18a1 1 0 0 0-1 1 3 3 0 0 0 3 3h10a3 3 0 0 0 3-3 1 1 0 0 0-1-1H5ZM3.04 7.76a1 1 0 0 0-1.52 1.15l2.25 6.42a1 1 0 0 0 .94.67h14.55a1 1 0 0 0 .95-.71l1.94-6.45a1 1 0 0 0-1.55-1.1l-4.11 3-3.55-5.33.82-.82a.83.83 0 0 0 0-1.18l-1.17-1.17a.83.83 0 0 0-1.18 0l-1.17 1.17a.83.83 0 0 0 0 1.18l.82.82-3.61 5.42-4.41-3.07Z';
+  const CHECK = 'M7.4,11.17,4,8.62,5,7.26l2,1.53L10.64,4l1.36,1Z';
 
   // every discord-message counts, a thread's included; a forwarded message belongs to whoever forwarded it
-  const buildRows = () => {
+  const readAuthors = () => {
     const authors = new Map();
     document.querySelectorAll('discord-message[data-author-id]').forEach((element) => {
       const id = element.getAttribute('data-author-id');
-      const entry = authors.get(id);
-      if (entry) {
-        entry.count += 1;
-      } else {
-        authors.set(id, { count: 1, profile: t.profile(element) });
-      }
+      const known = authors.get(id);
+      if (known) known.count += 1;
+      else authors.set(id, { id, count: 1, profile: t.profile(element) });
     });
-    return [...authors.values()].sort((a, b) => b.count - a.count || a.profile.author.localeCompare(b.profile.author));
+    return authors;
   };
 
-  const renderPanel = (panel) => {
-    const rows = buildRows();
-    if (rows.length === 0) {
+  const row = (author, data) => {
+    const { profile, count } = author;
+    const app = Object.keys(data.apps).includes(author.id) ? data.apps[author.id] : null;
+    return (
+      '<li class="discord-transcript-members-row">' +
+      t.avatar('discord-transcript-members-avatar', profile) +
+      '<span class="discord-transcript-members-copy"><span class="discord-transcript-members-title"><span class="discord-transcript-members-name"' +
+      (profile.roleColor ? ' style="color:' + t.escapeHtml(profile.roleColor) + '"' : '') +
+      '>' +
+      t.escapeHtml(profile.author) +
+      '</span>' +
+      (app
+        ? '<span class="discord-transcript-members-app">' +
+          (app.verified ? '<svg width="16" height="16" viewBox="0 0 16 15.2" role="img" aria-label="Verified"><path fill="currentColor" d="' + CHECK + '"/></svg>' : '') +
+          'APP</span>'
+        : '') +
+      (author.id === data.owner
+        ? '<svg class="discord-transcript-members-crown" width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="Server Owner"><path fill="currentColor" d="' + CROWN + '"/></svg>'
+        : '') +
+      '</span><span class="discord-transcript-members-count">' +
+      count.toLocaleString() +
+      (count === 1 ? ' message' : ' messages') +
+      '</span></span></li>'
+    );
+  };
+
+  const draw = (panel) => {
+    const authors = readAuthors();
+    if (authors.size === 0) {
       panel.innerHTML = '<div class="discord-transcript-members-empty">No user messages found.</div>';
       return;
     }
+    const source = document.querySelector('.discord-transcript-member-groups');
+    const data = source ? JSON.parse(source.textContent) : { groups: [], apps: {} };
+    const listed = new Set(data.groups.flatMap((group) => group.members));
+    const others = Array.from(authors.keys()).filter((id) => !listed.has(id));
 
-    const list = rows
-      .map((row) => {
-        const nameStyle = row.profile.roleColor ? ' style="color:' + t.escapeHtml(row.profile.roleColor) + '"' : '';
-        return (
-          '<div class="discord-transcript-members-row">' +
-          t.avatar('discord-transcript-members-avatar', row.profile) +
-          '<span class="discord-transcript-members-name"' +
-          nameStyle +
-          '>' +
-          t.escapeHtml(row.profile.author) +
-          '</span>' +
-          '<span class="discord-transcript-members-count">' +
-          t.escapeHtml(formatMessageCount(row.count)) +
-          '</span>' +
-          '</div>'
-        );
-      })
+    panel.innerHTML = data.groups
+      .concat({ name: 'Members', members: others })
+      .map((group) => ({
+        name: group.name,
+        members: group.members
+          .filter((id) => authors.has(id))
+          .map((id) => authors.get(id))
+          .sort((a, b) => a.profile.author.localeCompare(b.profile.author)),
+      }))
+      .filter((group) => group.members.length > 0)
+      .map(
+        (group) =>
+          '<h3 class="discord-transcript-members-heading"><span>' +
+          t.escapeHtml(group.name) +
+          '</span> \u2014 ' +
+          group.members.length +
+          '</h3><ul class="discord-transcript-members-list">' +
+          group.members.map((author) => row(author, data)).join('') +
+          '</ul>'
+      )
       .join('');
-
-    panel.innerHTML =
-      '<div class="discord-transcript-members-heading">Members \xB7 ' +
-      t.escapeHtml(String(rows.length)) +
-      '</div><div class="discord-transcript-members-list">' +
-      list +
-      '</div>';
   };
 
   t.onReady(() => {
-    t.dropdown('members', renderPanel);
+    const button = document.querySelector('[data-transcript-action="members"]');
+    if (!button) return;
+    const panel = document.createElement('aside');
+    panel.className = 'discord-transcript-members-panel';
+    panel.setAttribute('aria-label', 'Members');
+    document.body.appendChild(panel);
+
+    let open = false;
+    const side = t.side(panel, {
+      width: '264px',
+      changed: (shown) => {
+        open = shown;
+        button.classList.toggle('is-active', shown);
+        button.setAttribute('aria-expanded', String(shown));
+      },
+    });
+    button.addEventListener('click', () => {
+      // the messages of the page do not change, so the list is drawn once
+      if (!panel.firstChild) draw(panel);
+      side.show(!open);
+    });
+    document.addEventListener('keydown', (event) => {
+      // beside the messages it stays, as in the client; over them it is in the way
+      if (event.key === 'Escape' && open && !window.matchMedia('(min-width: 901px)').matches) side.show(false);
+    });
   });
 })();
 `;
+
+/** The pinned messages, whole and the last pinned first, as the client shows them. */
 export const enablePinnedMessages = `
 (() => {
   const t = window.__transcript;
-  const PREVIEW_LENGTH = 120;
 
-  const truncate = (value, max = PREVIEW_LENGTH) => {
-    const text = String(value || '').replace(/\\s+/g, ' ').trim();
-    if (!text) return '';
-    return text.length > max ? text.slice(0, max - 3) + '...' : text;
+  // a message does not say when it was pinned, but the line about it does; without one, its own time is all there is
+  const pinTimes = () => {
+    const times = new Map();
+    document.querySelectorAll('discord-system-message[data-timestamp]').forEach((line) => {
+      const link = line.querySelector('[data-open-pins]') && line.querySelector('[data-goto]');
+      if (link) times.set('m-' + link.getAttribute('data-goto'), Date.parse(line.getAttribute('data-timestamp')));
+    });
+    return times;
   };
 
-  const formatTimestamp = (iso) => {
-    if (!iso) return '';
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return '';
-
-    const now = new Date();
-    const sameYear = date.getFullYear() === now.getFullYear();
-    // the reader's locale, like the message timestamps the components render
-    return date.toLocaleDateString(undefined, sameYear
-      ? { month: 'short', day: 'numeric' }
-      : { month: 'short', day: 'numeric', year: 'numeric' });
+  // data-pinned is the message's own state, so a pin that was later removed is not listed
+  const readPins = () => {
+    const times = pinTimes();
+    const seen = new Set();
+    const pins = [];
+    document.querySelectorAll('discord-message[data-pinned]').forEach((message) => {
+      // a thread may start with a copy of the message it hangs from
+      if (seen.has(message.id)) return;
+      seen.add(message.id);
+      // read now, since the thread panel moves the messages out of their thread while it is open
+      const thread = message.closest('.discord-thread-messages');
+      pins.push({
+        message,
+        thread,
+        time: times.get(message.id) || Date.parse(message.getAttribute('data-timestamp')) || 0,
+      });
+    });
+    const newest = pins.sort((a, b) => b.time - a.time);
+    const places = Array.from(new Set([null].concat(newest.map((pin) => pin.thread))));
+    return places.flatMap((place) => newest.filter((pin) => pin.thread === place));
   };
 
-  // the text of the message itself: not its reply, reactions or command, and not the messages of a thread inside it
-  const getMessageBodyText = (message) => {
-    const body = message.querySelector('.discord-message-body') || message;
-    const clone = body.cloneNode(true);
-    clone
-      .querySelectorAll(
-        'discord-reply, [slot="reply"], discord-reactions, [slot="reactions"], discord-command, [slot="command"], discord-thread, [slot="thread"], .discord-thread-messages'
-      )
-      .forEach((element) => element.remove());
-
-    const text = truncate(clone.textContent);
-    if (text) return text;
-
-    const embed = message.querySelector('discord-embed');
-    if (embed) {
-      const title = embed.getAttribute('embed-title') || embed.querySelector('.discord-embed-title')?.textContent?.trim();
-      const description = embed.querySelector('.discord-embed-description')?.textContent?.trim();
-      const fallback = [title, description].filter(Boolean).join(' - ');
-      return truncate(fallback) || 'Embed';
-    }
-
-    return 'Pinned message';
-  };
-
-  const renderPanel = (panel, pinned) => {
-    const list = pinned
-      .map((message, index) => {
-        const profile = t.profile(message);
-        const authorStyle = profile.roleColor ? ' style="color:' + t.escapeHtml(profile.roleColor) + '"' : '';
-        // the component rewrites its timestamp attribute into the reader's format, which Date cannot parse back
-        const timestamp = formatTimestamp(message.getAttribute('data-timestamp'));
-        const dateMarkup = timestamp
-          ? '<span class="discord-transcript-pins-date">' + t.escapeHtml(timestamp) + '</span>'
-          : '';
-
-        return (
-          '<a class="discord-transcript-pins-row" href="#' +
-          t.escapeHtml(message.id) +
-          '" data-pin-index="' +
-          index +
-          '">' +
-          t.avatar('discord-transcript-pins-avatar', profile) +
-          '<div class="discord-transcript-pins-copy"><div class="discord-transcript-pins-header"><span class="discord-transcript-pins-author"' +
-          authorStyle +
-          '>' +
-          t.escapeHtml(profile.author) +
-          '</span>' +
-          dateMarkup +
-          '</div><span class="discord-transcript-pins-preview">' +
-          t.escapeHtml(getMessageBodyText(message)) +
-          '</span></div></a>'
-        );
-      })
-      .join('');
-
+  const draw = (panel, button, pins) => {
     panel.innerHTML =
-      '<div class="discord-transcript-pins-heading">Pinned Messages \xB7 ' +
-      t.escapeHtml(String(pinned.length)) +
-      '</div><div class="discord-transcript-pins-list">' +
-      list +
-      '</div>';
+      '<div class="discord-transcript-pins-head">' +
+      button.querySelector('svg').outerHTML +
+      'Pinned Messages</div><div class="discord-transcript-pins-list"></div>';
+    const list = panel.querySelector('.discord-transcript-pins-list');
+    let place = null;
+    pins.forEach((pin, index) => {
+      if (pin.thread !== place) {
+        place = pin.thread;
+        list.appendChild(t.place(place.getAttribute('data-thread-name') || 'Thread', true));
+      }
+      const card = t.card(pin.message, t.profile(pin.message).author);
+      card.setAttribute('data-pin-index', String(index));
+      list.appendChild(card);
+    });
   };
 
   t.onReady(() => {
-    // data-pinned is the message's own state, so a pin that was later removed is not listed
-    const pinned = Array.from(document.querySelectorAll('discord-message[data-pinned]'));
-    if (pinned.length === 0) {
+    const pins = readPins();
+    if (pins.length === 0) {
       document.querySelector('.discord-transcript-pins-anchor')?.remove();
       return;
     }
 
-    const dropdown = t.dropdown('pins', (panel) => renderPanel(panel, pinned));
+    const button = document.querySelector('[data-transcript-action="pins"]');
+    const dropdown = t.dropdown('pins', (panel) => draw(panel, button, pins));
     if (!dropdown) return;
 
     // a pin line's "See all pinned messages" opens this panel, as it does in the client
@@ -350,18 +369,13 @@ export const enablePinnedMessages = `
       link.addEventListener('click', (event) => {
         // left to bubble, the click would reach the listener that closes every panel
         event.stopPropagation();
-        if (!dropdown.panel.classList.contains('is-open')) {
-          document.querySelector('[data-transcript-action="pins"]').click();
-        }
+        if (!dropdown.panel.classList.contains('is-open')) button.click();
       });
     });
 
-    dropdown.panel.addEventListener('click', (event) => {
-      const row = event.target.closest('.discord-transcript-pins-row[data-pin-index]');
-      if (!row) return;
-      event.preventDefault();
+    t.cards(dropdown.panel, (card) => {
       dropdown.close();
-      t.goTo(pinned[Number(row.getAttribute('data-pin-index'))]);
+      t.goTo(pins[Number(card.getAttribute('data-pin-index'))].message);
     });
   });
 })();

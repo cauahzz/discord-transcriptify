@@ -1,3 +1,5 @@
+import { messageCards } from './messageCards';
+
 /** Goes to a message and lights it; also what a reply does on a page without any feature script. */
 export const jumpTo = `function jumpTo(node) {
     var distance = Math.abs(node.getBoundingClientRect().top);
@@ -42,6 +44,38 @@ export const prelude = `(function () {
   }
 
   ${jumpTo}
+  ${messageCards}
+
+  // the panel beside the messages; there is room for one
+  var beside = null;
+
+  function hasRoom() {
+    return window.matchMedia('(min-width: 901px)').matches;
+  }
+
+  function fitHeader() {
+    var header = document.querySelector('.discord-transcript-header-bar');
+    if (header) document.documentElement.style.setProperty('--dt-header-height', header.offsetHeight + 'px');
+  }
+
+  function putBeside(entry) {
+    var before = beside;
+    beside = entry;
+    if (before) {
+      before.panel.classList.remove('is-open');
+      if (before.changed) before.changed(false);
+    }
+    document.body.classList.toggle('has-side-panel', Boolean(entry));
+    if (!entry) return;
+    fitHeader();
+    document.documentElement.style.setProperty('--dt-side-width', entry.width);
+    entry.panel.classList.add('is-open');
+    if (entry.changed) entry.changed(true);
+  }
+
+  window.addEventListener('resize', function () {
+    if (beside) fitHeader();
+  });
 
   function setOpen(entry, open) {
     entry.panel.classList.toggle('is-open', open);
@@ -65,7 +99,12 @@ export const prelude = `(function () {
       });
     });
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeAll();
+      if (event.key !== 'Escape') return;
+      dropdowns.forEach(function (entry) {
+        // the focus would otherwise be left on something that is no longer shown
+        if (entry.panel.contains(document.activeElement)) entry.button.focus();
+      });
+      closeAll();
     });
   }
 
@@ -148,6 +187,29 @@ export const prelude = `(function () {
       return '<span class="' + prefix + ' ' + prefix + '--fallback" aria-hidden="true">' + initial + '</span>';
     },
 
+    card: card,
+    cards: cards,
+    place: place,
+
+    // a panel beside the messages, or over them on a narrow page. Opening one closes the other, which comes back
+    // after a panel that only goes over it
+    side: function (panel, options) {
+      var entry = { panel: panel, width: options.width, changed: options.changed };
+      var under = null;
+      return {
+        show: function (open) {
+          if (open === (beside === entry)) return;
+          if (open) {
+            under = options.over && hasRoom() ? beside : null;
+            putBeside(entry);
+          } else {
+            putBeside(hasRoom() ? under : null);
+            under = null;
+          }
+        },
+      };
+    },
+
     // the panel under a header tool; at most one is open at a time, and render fills it each time it opens
     dropdown: function (action, render) {
       var button = document.querySelector('[data-transcript-action="' + action + '"]');
@@ -166,6 +228,8 @@ export const prelude = `(function () {
         var wasOpen = panel.classList.contains('is-open');
         closeAll();
         if (wasOpen) return;
+        // what is picked in it leads to the messages, which a panel covers on a narrow page
+        if (!hasRoom()) putBeside(null);
         setOpen(entry, true);
         render(panel);
       });
