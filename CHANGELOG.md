@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The message under the pointer has a bar that copies its text, its link or its id. `ui.messageActions`
+  turns it off.
+- A long transcript has the bar of the client that goes to the last messages. `ui.jumpToPresent` turns it
+  off.
+
 ### Changed
 
 - The search works as it does in the client. Enter opens the results beside the messages, by pages and

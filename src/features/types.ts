@@ -32,6 +32,8 @@ export type ResolvedFeatures = {
   uiThreadModal: { enabled: boolean };
   uiServerTags: { enabled: boolean };
   uiSelectMenus: { enabled: boolean };
+  uiMessageActions: { enabled: boolean };
+  uiJumpToPresent: { enabled: boolean };
 };
 
 export type CollectContext = {

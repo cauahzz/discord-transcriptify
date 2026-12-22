@@ -64,5 +64,7 @@ export function resolveFeatures(options: FeatureOptions = {}): ResolvedFeatures 
     uiThreadModal: ui(options.ui, 'threadModal'),
     uiServerTags: ui(options.ui, 'serverTags'),
     uiSelectMenus: ui(options.ui, 'selectMenus'),
+    uiMessageActions: ui(options.ui, 'messageActions'),
+    uiJumpToPresent: ui(options.ui, 'jumpToPresent'),
   };
 }

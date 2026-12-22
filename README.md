@@ -228,6 +228,8 @@ await createTranscript(channel, {
     threadModal: true, // open a thread in a panel beside the channel, and list the saved threads in the header
     serverTags: true, // server tag next to the author's name
     selectMenus: true, // close an open select menu on a click elsewhere or Escape
+    messageActions: true, // copy the text, the link or the id of the message under the pointer
+    jumpToPresent: true, // a way back to the end of a long transcript
   },
 });
 ```

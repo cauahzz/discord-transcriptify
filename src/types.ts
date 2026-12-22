@@ -62,6 +62,8 @@ export type UiOptions = Partial<{
   threadModal: boolean;
   serverTags: boolean;
   selectMenus: boolean;
+  messageActions: boolean;
+  jumpToPresent: boolean;
 }>;
 
 /** Limits for the voice messages that `saveVoiceMessages` downloads. */

@@ -560,6 +560,8 @@ export const enableThreadModal = `
     const messages = Array.from(source.children).filter((node) => node.tagName !== 'SUMMARY');
     messages.forEach((node) => list.appendChild(node));
     active = { details, source, messages };
+    // the messages have left the element that says which thread they are in
+    overlay.setAttribute('data-thread-id', details.getAttribute('data-thread-id') || '');
     lastTrigger = trigger || null;
 
     modalName.textContent = header.name;

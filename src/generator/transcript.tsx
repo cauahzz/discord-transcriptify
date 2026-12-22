@@ -101,7 +101,7 @@ function HeaderTool({
  * Expects window.$discordMessage.profiles to be set for profile information.
  */
 export default async function DiscordMessages({ messages, channel, callbacks, ...options }: RenderMessageContext) {
-  const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal } = options.features;
+  const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal, uiMessageActions } = options.features;
   // the list of threads opens them in the dialog, so it needs both the script and something saved
   const showThreads = uiThreadModal.enabled && (options.threads?.size ?? 0) > 0;
   const savedThreads = options.features.threadMessages.enabled ? options.threads : undefined;
@@ -111,7 +111,15 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
     <DiscordMessagesComponent style={{ minHeight: '100vh' }}>
       <style dangerouslySetInnerHTML={{ __html: globalStyles }} />
       {/* the search script reads the channel name from here for its placeholder */}
-      <div className="discord-transcript-header-bar" data-channel-name={name}>
+      <div
+        className="discord-transcript-header-bar"
+        data-channel-name={name}
+        data-channel-url={
+          uiMessageActions.enabled
+            ? `https://discord.com/channels/${channel.isDMBased() ? '@me' : channel.guild.id}/${channel.id}`
+            : undefined
+        }
+      >
         <div className="discord-transcript-header-main">
           <HeaderServerIcon channel={channel} />
           <span className="discord-transcript-header-guild">

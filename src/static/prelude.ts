@@ -46,6 +46,19 @@ export const prelude = `(function () {
   ${jumpTo}
   ${messageCards}
 
+  function copyBySelecting(text) {
+    var focused = document.activeElement;
+    var field = document.createElement('textarea');
+    field.value = text;
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    document.execCommand('copy');
+    field.remove();
+    if (focused && focused.focus) focused.focus();
+  }
+
   // the panel beside the messages; there is room for one
   var beside = null;
 
@@ -188,16 +201,11 @@ export const prelude = `(function () {
     },
 
     copyText: function (text) {
-      if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(function () {});
-      // a page that is not served over https has no clipboard to write to
-      var field = document.createElement('textarea');
-      field.value = text;
-      field.style.position = 'fixed';
-      field.style.opacity = '0';
-      document.body.appendChild(field);
-      field.select();
-      document.execCommand('copy');
-      field.remove();
+      // a page that is not served over https has no clipboard to write to, and one that is may not be allowed to
+      if (!navigator.clipboard) return copyBySelecting(text);
+      navigator.clipboard.writeText(text).catch(function () {
+        copyBySelecting(text);
+      });
     },
 
     card: card,

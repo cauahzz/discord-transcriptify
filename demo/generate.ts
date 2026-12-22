@@ -12,7 +12,7 @@ import { buildShowcase, fillPictures, resolveInvite, resolveTextFile, type DemoK
 
 const outDir = process.argv[2] ?? join(__dirname, 'out');
 
-const GUILD_ID = '1291063402814373952';
+const GUILD_ID = '1427000000000000042';
 const CHANNEL_ID = '1427001234567890123';
 const THREAD_ID = '1427001234567890456';
 

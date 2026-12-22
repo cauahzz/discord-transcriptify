@@ -42,7 +42,7 @@ export const messageCards = String.raw`
     document.head.appendChild(style);
   };
 
-  const LEFT_OUT = 'script, style, discord-thread, .discord-thread-messages, .discord-thread-preview-container';
+  const LEFT_OUT = 'script, style, discord-thread, .discord-message-actions, .discord-thread-messages, .discord-thread-preview-container';
   const copy = (node) => {
     const name = node.localName || node.tagName.toLowerCase();
     const component = name.startsWith('discord-');

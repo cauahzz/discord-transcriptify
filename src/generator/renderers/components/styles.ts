@@ -2351,6 +2351,112 @@ export const globalStyles = `
     background-color: var(--dt-border-strong);
   }
 
+  /* What can be copied of the message under the pointer. */
+  .discord-message-actions {
+    position: absolute;
+    top: -16px;
+    right: 14px;
+    display: flex;
+    padding: 2px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+    line-height: 0;
+    z-index: 2;
+  }
+
+  .discord-message-actions button {
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dt-text-interactive);
+    cursor: pointer;
+  }
+
+  .discord-message-actions button:hover {
+    background: var(--dt-mod-normal);
+    color: var(--dt-text-strong);
+  }
+
+  .discord-message-actions button.is-copied {
+    color: #45a366;
+  }
+
+  .discord-system-message {
+    position: relative;
+  }
+
+  /* The way back to the end, over the messages and under whatever opens over them. */
+  .discord-transcript-present {
+    position: fixed;
+    right: var(--dt-beside, 0px);
+    bottom: 16px;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    max-width: calc(100% - 32px);
+    margin: 0 auto;
+    padding: 8px 12px 8px 16px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 16px;
+    background: var(--dt-surface-highest);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.16);
+    box-sizing: border-box;
+    color: var(--dt-text);
+    font: 500 14px/18px var(--dt-font);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+    z-index: 15;
+  }
+
+  @media (min-width: 901px) {
+    body.has-thread-panel:not(.has-side-panel) .discord-transcript-present {
+      right: max(420px, 42vw);
+    }
+  }
+
+  .discord-transcript-present.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .discord-transcript-present button {
+    flex: 0 0 auto;
+    padding: 6px 11px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--dt-brand);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .discord-transcript-present button:hover {
+    background: #4752c4;
+  }
+
+  .discord-message-actions button:focus-visible,
+  .discord-transcript-present button:focus-visible {
+    outline: 2px solid var(--dt-link);
+    outline-offset: 1px;
+  }
+
+  @media print {
+    .discord-message-actions,
+    .discord-transcript-present {
+      display: none;
+    }
+  }
+
   /* The media viewer, measured on the client's own. */
   .discord-image-preview-overlay {
     position: fixed;

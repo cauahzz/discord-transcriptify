@@ -12,6 +12,8 @@ import { uiVoicePlayerFeature } from './ui/voicePlayer';
 import { uiThreadModalFeature } from './ui/threadModal';
 import { uiServerTagsFeature } from './ui/serverTags';
 import { uiSelectMenusFeature } from './ui/selectMenus';
+import { uiMessageActionsFeature } from './ui/messageActions';
+import { uiJumpToPresentFeature } from './ui/jumpToPresent';
 import type { FeatureDescriptor, ResolvedFeatures } from './types';
 
 export { resolveFeatures, type FeatureOptions } from './resolve';
@@ -34,6 +36,8 @@ export const FEATURES: FeatureDescriptor[] = [
   uiThreadModalFeature,
   uiServerTagsFeature,
   uiSelectMenusFeature,
+  uiMessageActionsFeature,
+  uiJumpToPresentFeature,
 ];
 
 /**

@@ -29,6 +29,8 @@ import { buildMemberGroups } from '../src/utils/memberGroups';
 import { uiPinnedMessagesFeature } from '../src/features/ui/pinnedMessages';
 import { uiSearchFeature } from '../src/features/ui/search';
 import { uiServerTagsFeature } from '../src/features/ui/serverTags';
+import { uiMessageActionsFeature } from '../src/features/ui/messageActions';
+import { uiJumpToPresentFeature } from '../src/features/ui/jumpToPresent';
 import { uiThreadModalFeature } from '../src/features/ui/threadModal';
 import { uiVoicePlayerFeature } from '../src/features/ui/voicePlayer';
 import { applyServerTags, enableAudioPlayback } from '../src/static/client';
@@ -1462,7 +1464,7 @@ async function main() {
     activeFeatures(off)
       .map((feature) => feature.key)
       .join(),
-    'members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent'
   );
   check('saveThreadMessages off by default', off.threadMessages.enabled, false);
   check('thread limit defaults to 500', off.threadMessages.limit, 500);
@@ -1481,7 +1483,7 @@ async function main() {
     activeFeatures(on)
       .map((feature) => feature.key)
       .join(),
-    'images,members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus'
+    'images,members,invites,textFiles,uiImagePreview,uiSearch,uiMemberList,uiPinnedMessages,uiVoicePlayer,uiThreadModal,uiServerTags,uiSelectMenus,uiMessageActions,uiJumpToPresent'
   );
 
   // `requires` has no real user yet, so it is exercised against a made up registry
@@ -1658,12 +1660,14 @@ async function main() {
     ['voice player', uiVoicePlayerFeature],
     ['thread modal', uiThreadModalFeature],
     ['server tags', uiServerTagsFeature],
+    ['message actions', uiMessageActionsFeature],
+    ['jump to present', uiJumpToPresentFeature],
   ] as const;
   const source = (feature: FeatureDescriptor) => feature.clientScript?.(off) ?? '';
   const hasScripts = (html: string) => scriptsOf.map(([, feature]) => html.includes(source(feature))).join('/');
 
   check('default output has the prelude', withUi.includes('window.__transcript'), true);
-  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true');
+  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true/true/true');
   check(
     'prelude comes before the feature script',
     withUi.indexOf('window.__transcript =') < withUi.indexOf(source(uiImagePreviewFeature)),
@@ -1698,12 +1702,14 @@ async function main() {
         threadModal: false,
         serverTags: false,
         selectMenus: false,
+        messageActions: false,
+        jumpToPresent: false,
       }),
     ],
   ];
   for (const [name, html] of withoutUi) {
     check(`${name} has no prelude`, html.includes('__transcript'), false);
-    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false');
+    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false/false/false');
     check(`${name} has no header tool`, controls(html), 'false/false/false');
     check(`${name} has no tools container`, html.includes('class="discord-transcript-header-tools"'), false);
     check(`${name} still has the header`, html.includes('class="discord-transcript-header-bar"'), true);
@@ -1713,12 +1719,12 @@ async function main() {
   check(
     'ui: { search: false } keeps the rest',
     hasScripts(await renderUi({ search: false })),
-    'true/false/true/true/true/true/true'
+    'true/false/true/true/true/true/true/true/true'
   );
   check(
     'ui: { imagePreview: false } keeps the rest',
     hasScripts(await renderUi({ imagePreview: false })),
-    'false/true/true/true/true/true/true'
+    'false/true/true/true/true/true/true/true/true'
   );
   check(
     'ui: { search: false } removes only the search slot',
@@ -2895,7 +2901,10 @@ async function main() {
   );
   pinOrderDom
     .one('discord-message[data-pinned]')
-    .insertAdjacentHTML('beforeend', '<span id="inside" data-goto="1"></span>');
+    .insertAdjacentHTML(
+      'beforeend',
+      '<span id="inside" data-goto="1"></span><div class="discord-message-actions"></div>'
+    );
   pinOrderDom.run(source(uiPinnedMessagesFeature));
   pinOrderDom.fire(pinOrderDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
   check(
@@ -2907,6 +2916,12 @@ async function main() {
     'a card leads only to its own message, and repeats no id of what is inside it',
     pinOrderDom.all('.discord-transcript-pins-panel [data-goto], .discord-transcript-pins-panel [id]').length,
     0
+  );
+
+  check(
+    'nor the bar of the message under the pointer',
+    pinOrderDom.one('.discord-transcript-pins-panel .discord-message-actions'),
+    null
   );
 
   pinsDom.fire(pinsButton, 'click', clickInit);
@@ -3387,6 +3402,105 @@ async function main() {
   );
   check('and the author is the one of the message', viewer.one('.discord-image-preview-name').textContent, 'Leo');
 
+  // what can be copied of a message
+  const actionsDom = dom(
+    `<body><div data-channel-url="https://discord.com/channels/1/2"></div><discord-messages>
+    <discord-message id="m-10"><div class="discord-message-body"><span class="discord-message-markup">Hi <discord-mention type="user">@Mia</discord-mention> in <discord-mention type="channel"><svg></svg>help</discord-mention> <discord-custom-emoji name="party"><img alt="x"></discord-custom-emoji><discord-custom-emoji name="🎉"><img alt="x"></discord-custom-emoji><br>see <a href="https://a.test/x">this</a> or <a href="https://b.test/">https://b.test</a><ol start="3"><li>three</li><li>four</li></ol><ul><li>dot</li></ul><discord-code-block><code>code</code></discord-code-block>end<span class="discord-message-edited">(edited)</span><details class="discord-thread-messages" data-thread-id="77"><summary>1 message</summary><discord-messages><discord-message id="m-11"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-messages></details></span></div></discord-message>
+    <discord-message id="m-12"><div class="discord-message-body"><span class="discord-message-markup"></span></div></discord-message>
+    <discord-system-message id="m-13">started a thread<discord-message id="m-14"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-system-message>
+    <discord-message id="other"></discord-message>
+    </discord-messages><p>outside</p></body>`
+  );
+  let copiedText = '';
+  (actionsDom.doc as unknown as Record<string, unknown>).execCommand = () => {
+    copiedText = (actionsDom.one('textarea') as unknown as { value: string }).value;
+  };
+  actionsDom.run(source(uiMessageActionsFeature));
+  const over = (selector: string) => actionsDom.fire(actionsDom.one(selector), 'mouseover', { bubbles: true });
+  const offered = () =>
+    actionsDom
+      .all('.discord-message-actions button')
+      .map((button) => button.getAttribute('aria-label'))
+      .join();
+  const copyWith = (action: string) => {
+    copiedText = '';
+    actionsDom.fire(actionsDom.one(`[data-copy-action="${action}"]`), 'click', clickInit);
+    return copiedText;
+  };
+  over('#m-10 .discord-message-markup');
+  check('a message offers its text, link and id', offered(), 'Copy Text,Copy Message Link,Copy Message ID');
+  check(
+    'the text is what is written, without the thread',
+    copyWith('text'),
+    'Hi @Mia in #help :party:🎉\nsee this (https://a.test/x) or https://b.test\n3. three\n4. four\n- dot\ncode\nend'
+  );
+  check('the button says it was copied', offered(), 'Copied,Copy Message Link,Copy Message ID');
+  check('the link leads to the message', copyWith('link'), 'https://discord.com/channels/1/2/10');
+  check('only the last one says so', offered(), 'Copy Text,Copied,Copy Message ID');
+  actionsDom.settle();
+  check('and not for long', offered(), 'Copy Text,Copy Message Link,Copy Message ID');
+  check('the id is the one of Discord', copyWith('id'), '10');
+  over('#m-11');
+  check('a message of a thread is linked in it', copyWith('link'), 'https://discord.com/channels/1/77/11');
+  check('there is one bar', actionsDom.all('.discord-message-actions').length, 1);
+  over('#m-12');
+  check('a message without text has none to copy', offered(), 'Copy Message Link,Copy Message ID');
+  over('#m-13');
+  check('and neither has a system line', offered(), 'Copy Message Link,Copy Message ID');
+  over('#other');
+  check('a message without an id has no bar', actionsDom.one('.discord-message-actions'), null);
+  over('#m-13');
+  over('p');
+  check('nor has the rest of the page', actionsDom.one('.discord-message-actions'), null);
+  check(
+    'the page says which channel it is',
+    withUi.includes(`data-channel-url="https://discord.com/channels/${GUILD_ID}/`),
+    true
+  );
+  check(
+    'and does not without the feature',
+    (await renderUi({ messageActions: false })).includes('data-channel-url="'),
+    false
+  );
+
+  // the way back to the end
+  const presentDom = dom('<body><discord-messages><discord-message></discord-message></discord-messages></body>');
+  const view = presentDom.doc.defaultView as unknown as Record<string, unknown>;
+  const pageOf = { scrollHeight: 10000 };
+  Object.defineProperty(presentDom.doc, 'scrollingElement', { value: pageOf, configurable: true });
+  Object.defineProperty(view, 'innerHeight', { value: 1000, configurable: true });
+  const scrollTo = (y: number) => {
+    Object.defineProperty(view, 'scrollY', { value: y, configurable: true });
+    presentDom.fire(view, 'scroll');
+    return presentDom.one('.discord-transcript-present').classList.contains('is-open');
+  };
+  Object.defineProperty(view, 'scrollY', { value: 0, configurable: true });
+  let wentTo = -1;
+  view.scrollTo = (_x: number, y: number) => {
+    wentTo = y;
+  };
+  presentDom.run(source(uiJumpToPresentFeature));
+  check(
+    'a long transcript opens with the way to its end',
+    presentDom.one('.discord-transcript-present').classList.contains('is-open'),
+    true
+  );
+  check('which makes way for who reads on', scrollTo(300), false);
+  check('a small move back is not a turn', scrollTo(290), false);
+  check('and comes back for who goes up', scrollTo(100), true);
+  check('or was taken far away', scrollTo(5000), true);
+  check('near the end there is none', scrollTo(7400), false);
+  check('and going up there does not bring it', scrollTo(7100), false);
+  presentDom.fire(presentDom.one('.discord-transcript-present button'), 'click', clickInit);
+  check('the button goes to the end', wentTo, 10000);
+  pageOf.scrollHeight = 12000;
+  presentDom.fire(presentDom.one('discord-message'), 'load', { bubbles: true });
+  check('and stays there while images load', wentTo, 12000);
+  presentDom.fire(view, 'wheel');
+  pageOf.scrollHeight = 13000;
+  presentDom.fire(presentDom.one('discord-message'), 'load', { bubbles: true });
+  check('until the reader moves', wentTo, 12000);
+
   // the voice player
   const voiceMarkup = (n: number) =>
     `<div class="discord-voice-message" id="v${n}"><button type="button" class="discord-voice-play-button"></button><audio controls="" src="a${n}.ogg"></audio></div>`;
@@ -3657,6 +3771,11 @@ async function main() {
     '3 messages in thread'
   );
   check('the messages moved into it', `${modalMessages()}/${detailsMessages()}`, '3/0');
+  check(
+    'and it says which thread they are of',
+    modalOverlay.getAttribute('data-thread-id'),
+    modalDetails.getAttribute('data-thread-id')
+  );
   modalDom.fire(modalDom.doc, 'keydown', keyInit('Escape'));
   check('Escape closes it', modalOverlay.classList.contains('is-open'), false);
   check('the messages go back where they were', `${modalMessages()}/${detailsMessages()}`, '0/3');
