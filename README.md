@@ -31,8 +31,8 @@ and v15.
   messages, forwarded messages, threads, stickers and system messages.
 - **Full Components V2.** Containers, sections, text displays, media galleries, separators and files,
   next to the classic buttons and select menus.
-- **One file, nothing to host.** Search, member list, pinned messages, image preview and a thread
-  panel are built in. Images and voice messages can be embedded so the file keeps working after
+- **One file, nothing to host.** Search, member list, pinned messages, image viewer, thread panel and
+  profile cards are built in. Images and voice messages can be embedded so the file keeps working after
   Discord's links expire.
 - **Safe with untrusted content.** Everything is escaped, and the image downloader blocks private
   addresses, redirects and oversized files. See [Security](#security).
@@ -123,11 +123,21 @@ The file also carries a small interface for whoever reads it. All of it can be
 
 |                       Message search                        |                             Member list                             |
 | :---------------------------------------------------------: | :-----------------------------------------------------------------: |
-| ![Searching the transcript](./.github/assets/ui-search.png) |   ![Members and message counts](./.github/assets/ui-members.png)    |
+| ![Searching the transcript](./.github/assets/ui-search.png) | ![The members, under their roles](./.github/assets/ui-members.png)  |
 |                     **Pinned messages**                     |                          **Thread panel**                           |
 |    ![Pinned messages list](./.github/assets/ui-pins.png)    | ![A thread open beside the channel](./.github/assets/ui-thread.png) |
+|                      **Image viewer**                       |                          **Profile card**                           |
+|     ![An image, opened](./.github/assets/ui-viewer.png)     |      ![The card of a member](./.github/assets/ui-profile.png)       |
 
-Clicking an image opens it full-screen.
+- **Search** has the filters of the client, such as `from:`, `has:` and `before:`, and opens the results
+  beside the messages.
+- **Pinned messages** are shown whole, and a click goes to the message in the channel.
+- **An image** opens full-screen, where it can be zoomed, and the others of the message are one arrow or
+  one swipe away.
+- **A name, an avatar or a mention** opens the card of that person, with their roles, dates and number of
+  messages.
+- **A message** has a bar that copies its text, its link or its id, and a long transcript a way back to its
+  end.
 
 ## Requirements
 
