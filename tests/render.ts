@@ -2550,6 +2550,7 @@ async function main() {
         'requestAnimationFrame',
         'setTimeout',
         'clearTimeout',
+        'navigator',
         script
       )(
         win,
@@ -2567,7 +2568,9 @@ async function main() {
           timers.set(nextTimer, fn);
           return nextTimer++;
         },
-        (id: number) => timers.delete(id)
+        (id: number) => timers.delete(id),
+        // without a clipboard, and not the one of Node, which has none before 21
+        {}
       );
     run(prelude);
     return {
