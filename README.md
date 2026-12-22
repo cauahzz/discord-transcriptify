@@ -220,7 +220,7 @@ By default the file includes a small amount of JavaScript. Each feature has its 
 ```js
 await createTranscript(channel, {
   ui: {
-    imagePreview: true, // click an image to see it full-screen
+    imagePreview: true, // click an image to see it full-screen, zoom it and go through the others
     search: true, // search the messages, with the filters of the client
     memberList: true, // everyone who wrote, by role, beside the messages
     pinnedMessages: true, // the pinned messages, whole

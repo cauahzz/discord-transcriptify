@@ -1754,9 +1754,9 @@ async function main() {
     source(uiImagePreviewFeature).includes("'aria-label', 'Image preview'"),
     true
   );
-  // modal only because Tab is held on the close button; drop aria-modal if that trap goes
+  // modal only because Tab goes around inside; drop aria-modal if that trap goes
   check('and is modal', source(uiImagePreviewFeature).includes("'aria-modal', 'true'"), true);
-  check('with Tab held inside', source(uiImagePreviewFeature).includes("event.key === 'Tab'"), true);
+  check('with Tab held inside', source(uiImagePreviewFeature).includes("event.key !== 'Tab'"), true);
 
   // the DOM tests below run the scripts, but a syntax error would surface there as a crash rather than a failed check
   for (const [name, script] of [['prelude', prelude], ...scriptsOf.map(([name, feature]) => [name, source(feature)])]) {
@@ -1964,7 +1964,7 @@ async function main() {
   const savedCards = await renderWith(uncachedPair, { saveThreadMessages: true });
   check(
     'and a saved one is shown in its place, on both cards',
-    [/<discord-thread-message\b[^]*?<\/discord-thread-message>/, /discord-thread-preview-message[^]*?<\/time>/]
+    [/<discord-thread-message\b[^]*?<\/discord-thread-message>/, /class="discord-thread-preview-message[^]*?<\/time>/]
       .map((card) => card.exec(savedCards)?.[0].includes('thread message 2'))
       .join(),
     'true,true'
@@ -2580,6 +2580,8 @@ async function main() {
       },
       fire: (target: unknown, type: string, init: Record<string, unknown> = {}) => {
         const event = type === 'keydown' ? new win.KeyboardEvent(type, init) : new win.MouseEvent(type, init);
+        // the stand-in drops what it does not know, such as what a pointer says
+        Object.assign(event, init);
         (target as { dispatchEvent: (e: unknown) => void }).dispatchEvent(event);
         return event;
       },
@@ -3211,6 +3213,179 @@ async function main() {
   );
   thumbnailDom.fire(thumbnail, 'click', clickInit);
   check('a section thumbnail opens', thumbnailOverlay.classList.contains('is-open'), true);
+
+  // the images of a message, one after the other
+  const viewer = dom(
+    `<body>
+    <discord-message id="first" data-author-name="Mia &lt;b&gt;" data-timestamp="2026-01-02T03:04:00.000Z">
+      <div class="discord-author-info"><span class="discord-application-tag">APP</span></div>
+      <discord-attachments>
+        <div class="discord-attachment-gallery"><img src="https://cdn.test/a/one%20cat.png?ex=1" alt="one"><img src="https://cdn.test/two.png" alt="two"></div>
+        <discord-attachment><img src="data:image/png;base64,AAAA" alt="three.png"></discord-attachment>
+        <discord-spoiler class="discord-spoiler"><discord-attachment><img src="hidden.png"></discord-attachment></discord-spoiler>
+      </discord-attachments>
+      <div class="discord-media-gallery"><img src="https://cdn.test/g1.png"><img src="https://cdn.test/g2.png"></div>
+      <img class="discord-thumbnail" src="https://cdn.test/thumb.png">
+      <discord-embed><img class="discord-embed-thumbnail" src="https://cdn.test/small.png"><img class="wide" src="https://cdn.test/wide.png"></discord-embed>
+    </discord-message>
+    <discord-message id="second" data-author-name="Leo"><discord-attachment><img src="javascript:void 0"></discord-attachment></discord-message>
+    </body>`
+  );
+  let copied = '';
+  (viewer.doc as unknown as Record<string, unknown>).execCommand = () => {
+    copied = (viewer.one('textarea') as unknown as { value: string }).value;
+  };
+  (viewer.doc.createElement('textarea').constructor.prototype as Record<string, unknown>).select = () => {};
+  viewer.run(source(uiImagePreviewFeature));
+  const viewerPart = (name: string) => viewer.one(`.discord-image-preview-${name}`);
+  const viewerOverlay = viewerPart('overlay');
+  const shown = () =>
+    [
+      viewerPart('image').getAttribute('src'),
+      viewer.all('.discord-image-preview-strip button').findIndex((item) => item.hasAttribute('aria-current')) + 1,
+      viewer.all('.discord-image-preview-strip button').length,
+    ].join();
+  const press = (key: string, extra: Record<string, unknown> = {}) =>
+    viewer.fire(viewer.doc, 'keydown', keyInit(key, extra));
+  const clickOn = (target: unknown, detail = 1) => viewer.fire(target, 'click', { ...clickInit, detail });
+  const point = (type: string, target: unknown, x: number, y: number, extra: Record<string, unknown> = {}) =>
+    viewer.fire(target, type, {
+      bubbles: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 1,
+      clientX: x,
+      clientY: y,
+      ...extra,
+    });
+
+  clickOn(viewer.one('img[alt="two"]'));
+  check(
+    'the viewer goes through the attachments of the message, without the hidden one and without the gallery',
+    shown(),
+    'https://cdn.test/two.png,2,3'
+  );
+  check('it says who sent it', viewer.one('.discord-image-preview-name').textContent, 'Mia <b>');
+  check('and that it was an app', viewerPart('author').querySelector('.discord-transcript-members-app') !== null, true);
+  check('and when', /2026/.test(viewerPart('author').querySelector('time')?.textContent ?? ''), true);
+  check(
+    'the image can be opened',
+    `${viewerPart('source').getAttribute('href')},${viewerPart('source').getAttribute('target')}`,
+    'https://cdn.test/two.png,_blank'
+  );
+  press('ArrowRight');
+  check('the right arrow goes to the next', shown(), 'data:image/png;base64,AAAA,3,3');
+  check(
+    'an image that is in the page is saved instead',
+    `${viewerPart('source').getAttribute('download')},${viewerPart('source').hasAttribute('target')}`,
+    'three.png,false'
+  );
+  clickOn(viewerPart('more'));
+  check('and has no link to copy', viewer.one('[data-copy]'), null);
+  press('ArrowRight');
+  check('after the last comes the first', shown(), 'https://cdn.test/a/one%20cat.png?ex=1,1,3');
+  check('and the menu closes', viewerPart('menu').classList.contains('is-open'), false);
+  press('ArrowLeft');
+  check('and before the first the last', shown().endsWith(',3,3'), true);
+  clickOn(viewerPart('next'));
+  clickOn(viewerPart('next'));
+  check('the buttons do the same', shown().endsWith(',2,3'), true);
+  clickOn(viewerPart('previous'));
+  check('both of them', shown().endsWith(',1,3'), true);
+  clickOn(viewer.one('.discord-image-preview-strip [data-item="1"]'));
+  check('a small image goes to its own', shown().endsWith(',2,3'), true);
+  press('ArrowLeft');
+
+  clickOn(viewerPart('more'));
+  check('the menu has the name of the file', viewerPart('menu').querySelector('dd')?.textContent, 'one cat.png');
+  clickOn(viewer.one('[data-copy]'));
+  check('and copies the link', copied, 'https://cdn.test/a/one%20cat.png?ex=1');
+  clickOn(viewerPart('more'));
+  press('Escape');
+  check(
+    'Escape closes the menu before the image',
+    `${viewerPart('menu').classList.contains('is-open')},${viewerOverlay.classList.contains('is-open')}`,
+    'false,true'
+  );
+
+  // a page of 1000 by 500 with an image of 600 by 400 in its middle
+  const sized = (node: DomElement, sizes: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(node, name, { value, configurable: true });
+  };
+  sized(viewerOverlay, { clientWidth: 1000, clientHeight: 500 });
+  sized(viewerPart('image'), { offsetWidth: 600, offsetHeight: 400 });
+  sized(viewerPart('stage'), { getBoundingClientRect: () => ({ top: 0, height: 500 }) });
+  const transform = () => (viewerPart('image') as unknown as HTMLElement).style.transform;
+  const isZoomed = () => viewerOverlay.classList.contains('is-zoomed');
+  clickOn(viewerPart('image'));
+  check('a click on the image zooms it', `${isZoomed()} ${transform()}`, 'true translate(0px, 0px) scale(2.5)');
+  check(
+    'and Tab has only the close button to go to',
+    viewer.fire(viewerPart('close'), 'keydown', keyInit('Tab')).defaultPrevented,
+    true
+  );
+  check('the button says so', viewerPart('zoom').getAttribute('aria-label'), 'Zoom Out');
+  point('pointerdown', viewerPart('image'), 0, 0);
+  point('pointermove', viewerPart('image'), 40, -30);
+  check('it follows the pointer', transform(), 'translate(40px, -30px) scale(2.5)');
+  point('pointermove', viewerPart('image'), 4000, -4000);
+  check('until its edge', transform(), 'translate(250px, -250px) scale(2.5)');
+  point('pointerup', viewerPart('image'), 4000, -4000);
+  clickOn(viewerPart('image'));
+  check('and the click that ends the drag does not undo the zoom', isZoomed(), true);
+  point('pointermove', viewerPart('image'), 0, 0);
+  check('nor does the image follow afterwards', transform(), 'translate(250px, -250px) scale(2.5)');
+  point('pointerdown', viewerPart('image'), 0, 0);
+  point('pointermove', viewerPart('image'), -100, 0, { buttons: 0 });
+  check('nor after a release outside of the window', transform(), 'translate(250px, -250px) scale(2.5)');
+  clickOn(viewerPart('image'));
+  check('a plain click does', `${isZoomed()}${transform()}`, 'false');
+  clickOn(viewerPart('zoom'));
+  press('ArrowRight');
+  check('the next image starts without zoom', `${isZoomed()} ${shown()}`, 'false https://cdn.test/two.png,2,3');
+
+  const swipe = (x: number, y: number, pointerType = 'touch') => {
+    point('pointerdown', viewerPart('image'), 200, 200, { pointerType });
+    point('pointermove', viewerPart('image'), 200 + x, 200 + y, { pointerType });
+    point('pointerup', viewerPart('image'), 200 + x, 200 + y, { pointerType });
+    return shown().slice(-3);
+  };
+  check('a finger to the left brings the next', swipe(-80, 10), '3,3');
+  check('and to the right the previous', swipe(80, 10), '2,3');
+  check('not when it goes down', swipe(60, 90), '2,3');
+  check('nor when it is a mouse', swipe(-80, 0, 'mouse'), '2,3');
+  clickOn(viewerPart('close'), 0);
+  check('the keyboard still closes after a swipe', viewerOverlay.classList.contains('is-open'), false);
+
+  clickOn(viewer.one('img[src*="g2.png"]'));
+  check('a gallery is a group of its own', shown(), 'https://cdn.test/g2.png,2,2');
+  press('Escape');
+  clickOn(viewer.one('.discord-thumbnail'));
+  check(
+    'and a thumbnail is alone',
+    `${shown()},${viewerOverlay.classList.contains('is-alone')}`,
+    'https://cdn.test/thumb.png,0,0,true'
+  );
+  press('ArrowRight');
+  check('where the arrows do nothing', shown(), 'https://cdn.test/thumb.png,0,0');
+  press('Escape');
+  // smaller ones are the icons of the embed, and nothing has a size here
+  viewer.all('discord-embed img').forEach((image) => {
+    Object.defineProperty(image, 'getBoundingClientRect', { value: () => ({ width: 80 }) });
+  });
+  clickOn(viewer.one('discord-embed .wide'));
+  check('the image of an embed goes without its thumbnail', shown(), 'https://cdn.test/wide.png,0,0');
+  press('Escape');
+  clickOn(viewer.one('.discord-embed-thumbnail'));
+  check('which opens on its own', shown(), 'https://cdn.test/small.png,0,0');
+  press('Escape');
+  clickOn(viewer.one('#second img'));
+  check(
+    'an address that is a script cannot be opened',
+    (viewerPart('source') as unknown as { hidden: boolean }).hidden,
+    true
+  );
+  check('and the author is the one of the message', viewer.one('.discord-image-preview-name').textContent, 'Leo');
 
   // the voice player
   const voiceMarkup = (n: number) =>

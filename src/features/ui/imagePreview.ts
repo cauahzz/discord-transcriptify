@@ -1,4 +1,4 @@
-import { enableImagePreview } from '../../static/client';
+import { enableImagePreview } from '../../static/imagePreview';
 import type { FeatureDescriptor } from '../types';
 
 export const uiImagePreviewFeature: FeatureDescriptor = {

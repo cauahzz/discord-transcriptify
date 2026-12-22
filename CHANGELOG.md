@@ -18,6 +18,10 @@ All notable changes to this project are listed here. The format follows
 - The member list opens beside the messages and groups the authors under the roles the server shows apart,
   with the app tag and the crown of the owner. It is sorted by name, no longer by number of messages, and
   stays open until its button is used again.
+- The image preview is the media viewer of the client: the other images of the message are one arrow, one
+  swipe or one click away, the image can be zoomed and dragged, and the page shows who sent it and when.
+  It also opens the image in the browser, or saves it when it is embedded, copies its link and tells its
+  name and size.
 - On a narrow page the pins and the threads take the whole width, and no longer leave it on the left.
 - With `ui.search` the page carries an index with the id, name, username and avatar of the authors and of
   the mentioned users, which the filters read.

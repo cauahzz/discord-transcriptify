@@ -2351,34 +2351,46 @@ export const globalStyles = `
     background-color: var(--dt-border-strong);
   }
 
+  /* The media viewer, measured on the client's own. */
   .discord-image-preview-overlay {
     position: fixed;
     inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: rgba(5, 5, 7, 0.88);
-    backdrop-filter: blur(8px);
+    padding: 76px 76px 24px;
+    background: rgba(0, 0, 0, 0.92);
+    color: var(--dt-text-strong);
+    font-family: var(--dt-font);
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.16s ease;
+    visibility: hidden;
+    transition: opacity 0.16s ease, visibility 0.16s;
+    box-sizing: border-box;
+    overflow: hidden;
+    color-scheme: dark;
     z-index: 9999;
   }
 
   .discord-image-preview-overlay.is-open {
     opacity: 1;
-    pointer-events: auto;
+    visibility: visible;
+    /* visible at once, or it could not take the focus yet */
+    transition: opacity 0.16s ease;
+  }
+
+  .discord-image-preview-overlay:focus {
+    outline: none;
   }
 
   .discord-image-preview-stage {
     display: flex;
+    flex: 1 1 auto;
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 100%;
-    max-width: min(100vw - 48px, 1440px);
-    max-height: min(100vh - 48px, 1100px);
+    min-height: 0;
+    /* a finger moves the image or goes to the next one; two still zoom the page */
+    touch-action: pinch-zoom;
   }
 
   .discord-image-preview-image {
@@ -2386,34 +2398,261 @@ export const globalStyles = `
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
-    border-radius: 12px;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
-    background: var(--dt-bg-lowest);
+    cursor: zoom-in;
+    touch-action: inherit;
+    user-select: none;
   }
 
-  .discord-image-preview-close {
+  .is-zoomed .discord-image-preview-image {
+    cursor: zoom-out;
+    touch-action: none;
+  }
+
+  .is-zoomed > :not(.discord-image-preview-stage, .discord-image-preview-close) {
+    visibility: hidden;
+  }
+
+  .discord-image-preview-author {
     position: absolute;
-    top: 20px;
-    right: 20px;
+    top: 24px;
+    left: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100% - 260px);
+  }
+
+  .discord-image-preview-avatar {
+    flex: 0 0 auto;
     width: 40px;
     height: 40px;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(18, 18, 20, 0.9);
-    color: var(--dt-text-strong);
+    border-radius: 50%;
+  }
+
+  .discord-image-preview-avatar--fallback {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    background: var(--dt-brand);
+    font-weight: 600;
+  }
+
+  .discord-image-preview-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 4px;
+    min-width: 0;
+  }
+
+  .discord-image-preview-name {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .discord-image-preview-copy time {
+    flex: 0 0 100%;
+    color: var(--dt-text-subtle);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+  }
+
+  .discord-image-preview-tools,
+  .discord-image-preview-close,
+  .discord-image-preview-previous,
+  .discord-image-preview-next {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    border: 1px solid var(--dt-border);
+    border-radius: 12px;
+    background: #18181c;
+    color: var(--dt-text-interactive);
+    box-sizing: border-box;
+  }
+
+  .discord-image-preview-tools {
+    top: 24px;
+    right: 76px;
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .discord-image-preview-tools > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
     cursor: pointer;
-    transition: background-color 0.16s ease, transform 0.16s ease;
   }
 
-  .discord-image-preview-close:hover {
-    background: rgba(36, 36, 41, 0.96);
+  .discord-image-preview-close,
+  .discord-image-preview-previous,
+  .discord-image-preview-next {
+    width: 40px;
+    padding: 0;
+    cursor: pointer;
   }
 
-  .discord-image-preview-close:active {
-    transform: scale(0.97);
+  .discord-image-preview-close {
+    top: 24px;
+    right: 24px;
+  }
+
+  .discord-image-preview-previous,
+  .discord-image-preview-next {
+    top: calc(50% - 20px);
+  }
+
+  .discord-image-preview-previous {
+    left: 24px;
+  }
+
+  .discord-image-preview-next {
+    right: 24px;
+  }
+
+  .is-alone .discord-image-preview-previous,
+  .is-alone .discord-image-preview-next,
+  .is-alone .discord-image-preview-strip {
+    display: none;
+  }
+
+  .discord-image-preview-tools > [hidden] {
+    display: none;
+  }
+
+  .discord-image-preview-tools > :hover,
+  .discord-image-preview-tools > [aria-expanded='true'],
+  .discord-image-preview-close:hover,
+  .discord-image-preview-previous:hover,
+  .discord-image-preview-next:hover {
+    background: #2c2d32;
+    color: var(--dt-text-strong);
+  }
+
+  .discord-image-preview-overlay :is(button, a):focus-visible {
+    outline: 2px solid var(--dt-link);
+    outline-offset: 1px;
+  }
+
+  .discord-image-preview-menu {
+    display: none;
+    position: absolute;
+    top: 72px;
+    right: 76px;
+    min-width: 180px;
+    max-width: min(320px, calc(100% - 32px));
+    padding: 8px;
+    border: 1px solid var(--dt-border-subtle);
+    border-radius: 8px;
+    background: var(--dt-surface-higher);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    box-sizing: border-box;
+    z-index: 1;
+  }
+
+  .discord-image-preview-menu.is-open {
+    display: block;
+  }
+
+  .discord-image-preview-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--dt-text);
+    font: 500 14px/18px var(--dt-font);
+    cursor: pointer;
+  }
+
+  .discord-image-preview-menu button:hover {
+    background: var(--dt-mod-subtle);
+  }
+
+  .discord-image-preview-menu dl {
+    margin: 0;
+    padding: 0 8px 8px;
+  }
+
+  .discord-image-preview-menu dt {
+    margin-top: 8px;
+    color: var(--dt-text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+  }
+
+  .discord-image-preview-menu dd {
+    margin: 2px 0 0;
+    color: var(--dt-text-muted);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .discord-image-preview-strip {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 2px;
+    max-width: 100%;
+    margin-top: 12px;
+    padding: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    box-sizing: border-box;
+  }
+
+  .discord-image-preview-strip button {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: #000;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .discord-image-preview-strip button:first-child {
+    border-radius: 8px 2px 2px 8px;
+  }
+
+  .discord-image-preview-strip button:last-child {
+    border-radius: 2px 8px 8px 2px;
+  }
+
+  .discord-image-preview-strip img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.5;
+  }
+
+  .discord-image-preview-strip button:hover img,
+  .discord-image-preview-strip [aria-current] img {
+    opacity: 1;
   }
 
   .discord-transcript-header-bar {
@@ -3924,10 +4163,6 @@ export const globalStyles = `
     flex: 0 1 auto;
   }
 
-  .discord-image-preview-overlay:focus {
-    outline: none;
-  }
-
   .discord-transcript-footer {
     display: flex;
     justify-content: center;
@@ -4080,18 +4315,45 @@ export const globalStyles = `
       height: 12px;
     }
 
+    /* the image takes the width of the page, with the arrows over it */
     .discord-image-preview-overlay {
-      padding: 16px;
+      padding: 64px 0 12px;
+    }
+
+    .discord-image-preview-author {
+      top: 12px;
+      left: 12px;
+      gap: 8px;
+      height: 40px;
+      max-width: calc(100% - 192px);
+    }
+
+    .discord-image-preview-avatar {
+      width: 32px;
+      height: 32px;
+    }
+
+    .discord-image-preview-tools {
+      top: 12px;
+      right: 60px;
     }
 
     .discord-image-preview-close {
-      top: calc(env(safe-area-inset-top) + 14px);
-      right: calc(env(safe-area-inset-right) + 14px);
+      top: 12px;
+      right: 12px;
     }
 
-    .discord-image-preview-stage {
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 32px);
+    .discord-image-preview-menu {
+      top: 58px;
+      right: 12px;
+    }
+
+    .discord-image-preview-previous {
+      left: 12px;
+    }
+
+    .discord-image-preview-next {
+      right: 12px;
     }
 
     .discord-transcript-header-bar {
