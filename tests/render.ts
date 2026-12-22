@@ -4799,7 +4799,7 @@ async function main() {
     );
     check('a recent emoji is an image too', emojiOf('\u{1FAEA}'), image('1faea'));
 
-    const preview = shape(parseMarkdown('- a\n- b', { preview: true }));
+    const preview = shape(parseMarkdown('- a\n- b', 'preview'));
     check('a reply preview keeps the bullets', preview, '- a/- b');
 
     const html = (await render([message({ content: 'x\n10. a\n11. <b>\n- <id:customize>' })])).replace(/<!-- -->/g, '');
@@ -5079,6 +5079,141 @@ async function main() {
     );
     client.rest.get = get;
   }
+
+  console.log('\n== media of embeds ==');
+  const mediaOf = (width: number, height: number) => ({ url: 'https://cdn.test/media.png', width, height });
+  const embedHtml = async (embed: Record<string, unknown>, content = '', resolve?: () => string | null) =>
+    render([message({ content, embeds: [embed] })], resolve);
+  const embedTag = (html: string) => /<discord-embed\b[^>]*>/.exec(html)?.[0] ?? '';
+  const embedWidth = async (width: number, height: number) =>
+    /--dt-embed-width:(\d+px)/.exec(embedTag(await embedHtml({ type: 'rich', image: mediaOf(width, height) })))?.[1];
+  // the widths of the client, without the four pixels of its coloured border
+  check('a wide image is fitted by its width', await embedWidth(800, 400), '428px');
+  check('a tall one by its height', await embedWidth(416, 378), '359px');
+  check('a small one does not narrow the embed', await embedWidth(120, 90), undefined);
+  check(
+    'nor does one whose size is not known',
+    embedTag(await embedHtml({ type: 'rich', image: { url: 'https://cdn.test/a.png' } })).includes('style='),
+    false
+  );
+
+  const richThumb = embedTag(await embedHtml({ type: 'rich', thumbnail: mediaOf(300, 300) }));
+  check(
+    'the thumbnail a bot set stays small',
+    `${richThumb.includes('thumbnail="')},${richThumb.includes(' image="')}`,
+    'true,false'
+  );
+  const article = embedTag(await embedHtml({ type: 'article', title: 'Page', thumbnail: mediaOf(1200, 630) }));
+  check(
+    'the one of a page is its large image',
+    `${article.includes('thumbnail="')},${article.includes(' image="')}`,
+    'false,true'
+  );
+
+  const titled = async (title: string, name = 'x', url?: string) =>
+    (await embedHtml({ type: 'rich', title, url, fields: [{ name, value: 'v' }] })).replaceAll('<!-- -->', '');
+  const titleOf = (html: string) =>
+    /class="discord-embed-title"><span class="discord-embed-description">(.*?)<\/span><\/div>/.exec(html)?.[1] ?? '';
+  const styledTitle = titleOf(await titled('<:gg:1427009000000000001> **Bold**'));
+  check(
+    'the title of an embed draws its emoji and its style',
+    /<discord-custom-emoji name="gg"[^>]*embed-emoji.*<discord-bold>Bold/.test(styledTitle),
+    true
+  );
+  check(
+    'a block or a mention in it is only text',
+    titleOf(await titled('# 1. <@1> https://a.test')),
+    '# 1. &lt;@1&gt; https://a.test'
+  );
+  check(
+    'its link goes around it',
+    titleOf(await titled('Go', 'x', 'https://a.test/')).startsWith('<a href="https://a.test/"'),
+    true
+  );
+  check('but not to a script', titleOf(await titled('Go', 'x', 'javascript:alert(1)')), 'Go');
+  check(
+    'the name of a field has its style too',
+    (await titled('t', '**Data**')).includes('class="discord-field-title"><discord-bold>Data</discord-bold></div>'),
+    true
+  );
+  const oneLetter = await render([message({ content: 'x <:_:1427009000000000001>' })]);
+  check('an emoji can have a name of one character', oneLetter.includes('<discord-custom-emoji name="_"'), true);
+  const times = await render([message({ content: '<t:1746359258> <t:1746359258:R>' })]);
+  check(
+    'a time without a format is a date and an hour',
+    (times.match(/format="\w"/g) ?? []).join(),
+    'format="f",format="R"'
+  );
+
+  const siteVideo = {
+    type: 'video',
+    url: 'https://video.test/watch',
+    title: 'A video',
+    description: 'said of itself',
+    provider: { name: 'Video Site' },
+    thumbnail: mediaOf(1280, 720),
+    video: { url: 'https://video.test/embed', width: 1280, height: 720 },
+  };
+  const siteVideoHtml = await embedHtml(siteVideo);
+  check('a video has the name of its site', embedTag(siteVideoHtml).includes('provider="Video Site"'), true);
+  check('and not what it says of itself', siteVideoHtml.includes('said of itself'), false);
+  check(
+    'its picture goes to the page that plays it',
+    /<a href="https:\/\/video\.test\/watch"[^>]*><img class="discord-embed-image"/.test(siteVideoHtml),
+    true
+  );
+  check('and is not a thumbnail as well', embedTag(siteVideoHtml).includes('thumbnail='), false);
+  const badVideo = await embedHtml({ ...siteVideo, url: 'javascript:alert(1)', video: { url: 'javascript:alert(2)' } });
+  check('but never to a script', badVideo.includes('javascript:'), false);
+  const fileVideo = await embedHtml({
+    ...siteVideo,
+    video: { ...siteVideo.video, proxy_url: 'https://cdn.test/v.mp4' },
+  });
+  check(
+    'a file Discord serves is played in place',
+    /<video[^>]*src="https:\/\/cdn\.test\/v\.mp4"[^>]*controls/.test(fileVideo),
+    true
+  );
+
+  const imageLink = { type: 'image', url: 'https://pics.test/cat.png', thumbnail: mediaOf(600, 400) };
+  const bare = await embedHtml(imageLink, 'https://pics.test/cat.png');
+  check(
+    'a link to an image is the image, without a box',
+    `${bare.includes('<discord-embed ')},${bare.includes('class="discord-embed-bare"')}`,
+    'false,true'
+  );
+  check('in the place of the link', bare.includes('class="discord-embed-source"'), true);
+  check(
+    'also when the link is masked',
+    (await embedHtml(imageLink, '[cat](https://pics.test/cat.png)')).includes('class="discord-embed-source"'),
+    true
+  );
+  check(
+    'which stays when there is more text',
+    (await embedHtml(imageLink, 'look https://pics.test/cat.png')).includes('class="discord-embed-source"'),
+    false
+  );
+  check(
+    'and when the image was left out',
+    (await embedHtml(imageLink, 'https://pics.test/cat.png', () => null)).includes('class="discord-embed-bare"'),
+    false
+  );
+  const gifHtml = await embedHtml({
+    type: 'gifv',
+    url: 'https://gifs.test/x',
+    thumbnail: mediaOf(200, 200),
+    video: { url: 'https://gifs.test/x.mp4', width: 200, height: 200 },
+    provider: { name: 'Gifs' },
+  });
+  check(
+    'a GIF plays by itself, without sound',
+    /<video[^>]*x\.mp4"[^>]*>/
+      .exec(gifHtml)?.[0]
+      .match(/autoplay|loop|muted|controls/gi)
+      ?.join()
+      .toLowerCase(),
+    'autoplay,loop,muted'
+  );
 
   await client.destroy();
 

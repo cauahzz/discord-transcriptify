@@ -62,6 +62,12 @@ const guildNavigation: Rule = {
   parse: ([, page, linkedRoles, roleId]) => ({ navigation: page ?? linkedRoles, roleId: roleId ?? null }),
 };
 
+// the package wants two letters in the name of an emoji, and some servers call theirs "_"
+const emoji: Rule = {
+  ...(rules.emoji as unknown as Rule),
+  match: (source) => /^<(a)?:(\w+):(\d+)>/.exec(source),
+};
+
 const baseTwemoji = rules.twemoji as unknown as Rule;
 
 // the package leaves the variation selector of some emoji behind, and draws it as an emoji of its own
@@ -86,6 +92,7 @@ function withDiscordRules(base: Rules, extra: Rules = {}): Rules {
     ...base,
     ...extra,
     guildNavigation,
+    emoji,
     twemoji,
     heading: outsideLists(base.heading),
     subtext: outsideLists(base.subtext),
@@ -101,7 +108,30 @@ const parseExtended = SimpleMarkdown.parserFor(withDiscordRules(rulesExtended as
 // a reply preview is one line, where the client keeps the bullets as they were typed
 const parsePreview = SimpleMarkdown.parserFor(withDiscordRules(rules as unknown as Rules) as never);
 
+// in the title of an embed and the name of a field the client only reads styles and emojis, and nothing that is a block or a link
+const TITLE_RULES = [
+  'escape',
+  'em',
+  'strong',
+  'underline',
+  'strikethrough',
+  'inlineCode',
+  'spoiler',
+  'emoji',
+  'twemoji',
+  'emoticon',
+  'br',
+  'text',
+];
+const parseTitle = SimpleMarkdown.parserFor(
+  Object.fromEntries(
+    Object.entries(withDiscordRules(rules as unknown as Rules)).filter(([name]) => TITLE_RULES.includes(name))
+  ) as never
+);
+
+const PARSERS = { full: parseExtended, preview: parsePreview, title: parseTitle };
+
 /** Throws on some input, such as `</:id>` with no command name. */
-export function parseMarkdown(content: string, { preview = false } = {}): SingleASTNode[] {
-  return (preview ? parsePreview : parseExtended)(content, { inline: true });
+export function parseMarkdown(content: string, as: keyof typeof PARSERS = 'full'): SingleASTNode[] {
+  return PARSERS[as](content, { inline: true });
 }

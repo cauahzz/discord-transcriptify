@@ -270,7 +270,7 @@ export function buildShowcase(kit: DemoKit): Message[] {
           url: 'https://example.com',
           icon_url: picture('', '#fee75c', '#f0883e', 64, 64),
         },
-        title: 'Parcel ACME-99-2041',
+        title: '<:gg:1427009000000000001> Parcel ACME-99-2041',
         url: 'https://example.com/track',
         description: 'Left the **warehouse** and is on its way.\n- Packed\n- Shipped\n```\nETA 2 days\n```',
         color: 0xfee75c,
@@ -280,12 +280,49 @@ export function buildShowcase(kit: DemoKit): Message[] {
           { name: 'From', value: 'Lisbon', inline: true },
           { name: 'To', value: 'Porto', inline: true },
           { name: 'Weight', value: '450 g', inline: true },
-          { name: 'Note', value: 'Leave it with a neighbour if nobody is home.', inline: false },
+          { name: '**Note** 📝', value: 'Leave it with a neighbour if nobody is home.', inline: false },
         ],
         footer: { text: 'Updated', icon_url: picture('', '#57f287', '#2d7d46', 64, 64) },
         timestamp: '2026-10-12T15:00:00.000Z',
       },
       { type: 'rich', description: 'An embed with no colour and only a description.' },
+    ],
+  });
+  add(sam, 1, {
+    content: 'https://example.com/packing',
+    embeds: [
+      {
+        type: 'video',
+        url: 'https://example.com/packing',
+        title: 'How we pack your mug',
+        description: 'The client leaves this out.',
+        color: 0xff0000,
+        provider: { name: 'Video site' },
+        author: { name: 'Acme Store' },
+        thumbnail: { url: picture('Video', '#434343', '#000000', 1280, 720), width: 1280, height: 720 },
+        video: { url: 'https://example.com/embed/packing', width: 1280, height: 720 },
+      },
+    ],
+  });
+  add(sam, 1, {
+    content: 'https://example.com/blog',
+    embeds: [
+      {
+        type: 'article',
+        url: 'https://example.com/blog',
+        title: 'A page with a large image',
+        thumbnail: { url: picture('Page', '#ee9ca7', '#b06ab3', 1200, 630), width: 1200, height: 630 },
+      },
+    ],
+  });
+  add(sam, 1, {
+    content: 'https://example.com/mug.png',
+    embeds: [
+      {
+        type: 'image',
+        url: 'https://example.com/mug.png',
+        thumbnail: { url: picture('Only a link', '#f6a560', '#d9534f', 600, 400), width: 600, height: 400 },
+      },
     ],
   });
 

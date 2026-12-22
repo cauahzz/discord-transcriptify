@@ -31,6 +31,8 @@ const GUIDE_ICON = [
 
 export enum RenderType {
   EMBED,
+  /** the title of an embed or the name of one of its fields */
+  TITLE,
   REPLY,
   NORMAL,
   WEBHOOK,
@@ -45,9 +47,9 @@ type RenderContentContext = RenderMessageContext & {
 };
 
 // the parser throws on some input, such as </:id> with no command name, and one message must not stop the export
-function parseOrText(content: string, preview: boolean): SingleASTNode[] {
+function parseOrText(content: string, type: RenderType): SingleASTNode[] {
   try {
-    return parseMarkdown(content, { preview });
+    return parseMarkdown(content, type === RenderType.REPLY ? 'preview' : type === RenderType.TITLE ? 'title' : 'full');
   } catch {
     return [{ type: 'text', content }];
   }
@@ -57,12 +59,12 @@ export default async function MessageContent({ content, context }: { content: st
   if (context.type === RenderType.REPLY && content.length > 180) content = content.slice(0, 180) + '...';
 
   // Discord takes masked links in any message now, not only in embeds and webhooks
-  const parsed = parseOrText(content, context.type === RenderType.REPLY);
+  const parsed = parseOrText(content, context.type);
 
   const isOnlyEmojis = parsed.every(
     (node) => ['emoji', 'twemoji'].includes(node.type) || (node.type === 'text' && node.content.trim().length === 0)
   );
-  if (isOnlyEmojis) {
+  if (isOnlyEmojis && context.type !== RenderType.TITLE) {
     const emojis = parsed.filter((node) => ['emoji', 'twemoji'].includes(node.type));
     if (emojis.length <= 25) {
       context._internal = {
@@ -288,13 +290,14 @@ export async function MessageSingleASTNode({ node, context }: { node: SingleASTN
         <DiscordCustomEmoji
           name={node.name}
           url={parseDiscordEmoji(node as APIMessageComponentEmoji)}
-          embedEmoji={context.type === RenderType.EMBED}
+          embedEmoji={context.type === RenderType.EMBED || context.type === RenderType.TITLE}
           largeEmoji={context._internal?.largeEmojis}
         />
       );
 
     case 'timestamp':
-      return <DiscordTime timestamp={parseInt(node.timestamp) * 1000} format={node.format} />;
+      // the component takes a time without a format as the hour alone, and Discord as the date and the hour
+      return <DiscordTime timestamp={parseInt(node.timestamp) * 1000} format={node.format ?? 'f'} />;
 
     case 'heading': {
       const level = (node.level as number) || 2;

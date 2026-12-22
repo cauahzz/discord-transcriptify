@@ -21,6 +21,7 @@ export const enableImagePreview = String.raw`
     '.discord-media-gallery img',
     '.discord-thumbnail',
     'discord-embed img',
+    '.discord-embed-bare img',
   ].join(',');
 
   const LENS = 'M15.62 17.03a9 9 0 1 1 1.41-1.41l4.68 4.67a1 1 0 0 1-1.42 1.42l-4.67-4.68ZM17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z';
@@ -87,6 +88,8 @@ export const enableImagePreview = String.raw`
     if (!image.matches(SELECTOR)) return false;
     // an image behind a spoiler stays hidden until the spoiler itself is revealed
     if (image.closest('.discord-spoiler')) return false;
+    // the picture of a video is the link to it
+    if (image.closest('.discord-embed-video, a')) return false;
     // a card in a panel goes to its message wherever it is clicked
     if (image.closest('.discord-transcript-result')) return false;
     return !(image.closest('discord-embed') && image.getBoundingClientRect().width < MIN_EMBED_WIDTH);

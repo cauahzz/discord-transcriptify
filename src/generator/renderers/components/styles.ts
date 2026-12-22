@@ -1912,6 +1912,9 @@ export const globalStyles = `
   }
 
   .discord-embed .discord-embed-wrapper {
+    grid-template-columns: minmax(0, 1fr);
+    width: var(--dt-embed-width, auto);
+    max-width: min(100%, 517px);
     background-color: var(--dt-surface);
     border: 1px solid var(--dt-border-subtle);
     border-left: 0;
@@ -1922,6 +1925,75 @@ export const globalStyles = `
   .discord-embed .discord-embed-title,
   .discord-embed .discord-embed-field .discord-field-title {
     color: var(--dt-text-strong);
+  }
+
+  .discord-embed .discord-embed-title > .discord-embed-description {
+    margin: 0;
+    font: inherit;
+    line-height: inherit;
+  }
+
+  /* both are bold already, and a bold part of them is not bolder */
+  .discord-embed :is(.discord-embed-title, .discord-field-title) strong {
+    font-weight: inherit;
+  }
+
+  .discord-embed .discord-embed-provider {
+    color: var(--dt-text);
+  }
+
+  /* the media goes under the thumbnail, across the whole embed, and only then has the footer a second column to span */
+  .discord-embed .discord-embed-grid:has(> .discord-embed-thumbnail) {
+    grid-template-columns: minmax(0, 1fr) min-content;
+  }
+
+  .discord-embed .discord-embed-grid:has(> .discord-embed-thumbnail) > .discord-embed-media {
+    grid-column: 1 / 3;
+  }
+
+  .discord-embed .discord-embed-grid:not(:has(> .discord-embed-thumbnail)) > .discord-embed-footer {
+    grid-column: 1 / 1;
+  }
+
+  .discord-embed-media .discord-embed-image.discord-embed-image,
+  .discord-embed-bare .discord-embed-image {
+    display: block;
+    width: var(--dt-embed-media-fill, auto);
+    height: auto;
+    max-width: min(100%, var(--dt-embed-media-width, 400px));
+    max-height: 300px;
+    aspect-ratio: var(--dt-embed-media-ratio, auto);
+    border-radius: 4px;
+  }
+
+  .discord-embed-video,
+  .discord-embed-video a {
+    display: block;
+    position: relative;
+  }
+
+  .discord-embed-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    padding: 8px 20px;
+    border-radius: 20px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    transform: translate(-50%, -50%);
+  }
+
+  .discord-embed-video a:hover .discord-embed-play {
+    background: rgba(0, 0, 0, 0.8);
+  }
+
+  .discord-embed-bare {
+    margin-top: 2px;
+  }
+
+  .discord-message:has(.discord-embed-bare) .discord-embed-source {
+    display: none;
   }
 
   .discord-embed .discord-embed-title a {

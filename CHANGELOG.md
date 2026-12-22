@@ -38,6 +38,19 @@ All notable changes to this project are listed here. The format follows
 - A message that is gone to, from a search, a pin or a reply, is lit in blue for a moment, as in the
   client. A long way is no longer scrolled through, and `prefers-reduced-motion` is respected.
 
+### Fixed
+
+- The image of an embed goes under the thumbnail and across the whole embed, instead of being squeezed into
+  the column of the text, and has the size it has in the client.
+- The preview of a page shows its image large, and the one of a video its picture with a play button that
+  opens it, or a player when Discord serves the file. Both had a small thumbnail. The name of the site is
+  shown too.
+- A link to an image or a GIF is shown as the image alone, without a box around it.
+- The title of an embed and the names of its fields show their bold text and their custom emojis, instead of
+  the asterisks and the code of the emoji.
+- A custom emoji whose name is a single character is drawn, instead of its code.
+- A timestamp without a format (`<t:0>`) shows the date and the hour, no longer the hour alone.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

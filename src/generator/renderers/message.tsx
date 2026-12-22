@@ -12,6 +12,7 @@ import { MessageFlags, MessageReferenceType, type Message as MessageType } from 
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName } from '../../utils/buildProfiles';
+import { isBareEmbed } from '../../utils/embeds';
 import { commandInvocation } from '../../utils/commandInvocation';
 import { continuesGroup } from '../../utils/messageGroups';
 import { emptyMessageLabel, formatDate, threadNotice, hasFlag, parseDiscordEmoji } from '../../utils/utils';
@@ -28,6 +29,9 @@ import { ThreadMessages } from './threadMessages';
 
 // the part of a message that a forwarded snapshot carries as well
 type MessageBodySource = Pick<MessageType, 'content' | 'attachments' | 'embeds' | 'components' | 'flags' | 'stickers'>;
+
+// an address, or a masked link
+const ONLY_LINK = /^(?:https?:\/\/\S+|\[[^\]\n]+\]\(<?https?:\/\/[^\s)]+\))$/;
 
 /**
  * Renders content, attachments, embeds and components.
@@ -46,6 +50,15 @@ async function MessageBody({
   inline?: boolean;
 }) {
   const isComponentsV2 = hasFlag(source.flags, MessageFlags.IsComponentsV2);
+  // the client shows the image in the place of its link; the stylesheet does it, so an image that was left out keeps the link
+  const isOnlyMedia =
+    source.embeds.length === 1 && isBareEmbed(source.embeds[0]) && ONLY_LINK.test(source.content.trim());
+  const content = (
+    <MessageContent
+      content={source.content}
+      context={{ ...context, type: message.webhookId ? RenderType.WEBHOOK : RenderType.NORMAL }}
+    />
+  );
 
   const components = source.components.map((component, id) => (
     <ComponentRow
@@ -61,12 +74,9 @@ async function MessageBody({
   return (
     <>
       {/* components V2 messages carry no content, attachments, stickers or embeds of their own */}
-      {!isComponentsV2 && source.content && (
-        <MessageContent
-          content={source.content}
-          context={{ ...context, type: message.webhookId ? RenderType.WEBHOOK : RenderType.NORMAL }}
-        />
-      )}
+      {!isComponentsV2 &&
+        source.content &&
+        (isOnlyMedia ? <span className="discord-embed-source">{content}</span> : content)}
 
       {!isComponentsV2 && source.content && <Invites content={source.content} context={context} inline={inline} />}
 
