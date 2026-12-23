@@ -2564,6 +2564,8 @@ async function main() {
   };
   const { MockElement, MockHTMLElement, MockWindow } = loadMockDoc();
   type DomElement = InstanceType<typeof MockHTMLElement>;
+  // the stand-in types what it finds as any
+  const allIn = (parent: DomElement, selector: string): DomElement[] => Array.from(parent.querySelectorAll(selector));
   const dom = (html: string, profiles: Record<string, unknown> = {}) => {
     const win = new MockWindow(html);
     const doc = win.document;
@@ -2655,11 +2657,11 @@ async function main() {
     ...extra,
   });
   const headingsOf = (panel: DomElement) =>
-    Array.from(panel.querySelectorAll('.discord-transcript-members-heading'))
+    allIn(panel, '.discord-transcript-members-heading')
       .map((heading) => heading.textContent)
       .join('|');
   const rowsOf = (panel: DomElement) =>
-    Array.from(panel.querySelectorAll('.discord-transcript-members-row')).map(
+    allIn(panel, '.discord-transcript-members-row').map(
       (row) =>
         `${row.querySelector('.discord-transcript-members-name')?.textContent}:${row.querySelector('.discord-transcript-members-count')?.textContent}`
     );
@@ -2813,7 +2815,7 @@ async function main() {
   );
   check('a role name is text, not markup', groupsPanel.querySelector('.discord-transcript-members-heading b'), null);
   const rowWith = (selector: string) =>
-    Array.from(groupsPanel.querySelectorAll('.discord-transcript-members-row'))
+    allIn(groupsPanel, '.discord-transcript-members-row')
       .filter((row) => row.querySelector(selector))
       .map((row) => row.querySelector('.discord-transcript-members-name')?.textContent)
       .join();
@@ -2874,10 +2876,9 @@ async function main() {
   const pinsPanel = pinsDom.one('.discord-transcript-pins-panel');
   pinsDom.fire(pinsButton, 'click', clickInit);
   check('the Pins tool opens its panel', pinsPanel.classList.contains('is-open'), true);
-  const cardsOf = (panel: DomElement) =>
-    Array.from(panel.querySelectorAll('.discord-transcript-result')) as unknown as DomElement[];
+  const cardsOf = (panel: DomElement) => allIn(panel, '.discord-transcript-result');
   const pinRows = cardsOf(pinsPanel);
-  const listedPins = Array.from(pinsPanel.querySelector('.discord-transcript-pins-list')?.children ?? []);
+  const listedPins: DomElement[] = Array.from(pinsPanel.querySelector('.discord-transcript-pins-list')?.children ?? []);
   const pinText = (row: {
     querySelector(selector: string): { textContent: string | null } | null;
     textContent: string | null;
@@ -3631,7 +3632,7 @@ async function main() {
   check('a click on a name opens the card', `${cardOpen()},${partOf('name')?.textContent}`, 'true,Mia');
   check(
     'with the roles',
-    Array.from(profileCard.querySelectorAll('li'))
+    allIn(profileCard, 'li')
       .map((role) => role.textContent)
       .join(),
     '<b>High</b>,Low'
