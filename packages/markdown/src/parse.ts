@@ -33,7 +33,8 @@ const SPOILER = /\|\|([\s\S]+?)\|\|/y;
 const ESCAPE = /\\([^0-9A-Za-z\s])/uy;
 const SHRUG = '¯\\_(ツ)_/¯';
 
-const HEADING = /(#{1,3}) +([^ \n][^\n]*)\n?/y;
+// the client leaves out the empty lines after a heading, and only there
+const HEADING = /(#{1,3}) +([^ \n][^\n]*)(?:\n(?: *\n)*)?/y;
 const SUBTEXT = /-# +([^ \n][^\n]*)\n?/y;
 const QUOTE_TO_END = / *>>> /y;
 const QUOTED_LINE = / *> ([^\n]*)(?:\n|$)/y;

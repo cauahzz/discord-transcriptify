@@ -107,6 +107,8 @@ reads('the shrug keeps its arm', '¯\\_(ツ)_/¯', '¯\\_(ツ)_/¯');
 
 console.log('\n== blocks ==');
 reads('headings', '# a\n## b\n### c\n#### d', 'h1[a]h2[b]h3[c]#### d');
+reads('the empty lines after a heading', '# a\n\n \nb\n\nc', 'h1[a]b//c');
+reads('the spaces of the line after a heading', '# a\n\n  b', 'h1[a]  b');
 reads('a heading needs the space and the start of a line', '#a\nb # c', '#a/b # c');
 reads('small text', 'a\n-# b\nc', 'a/subtext[b]c');
 reads('lines quoted one after the other are one quote', '> a\n> b\nc', 'blockQuote[a/b]c');
