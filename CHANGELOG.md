@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-22
+
 ### Changed
 
 - The markdown is read by a parser of our own, published as
@@ -274,7 +276,8 @@ All notable changes to this project are listed here. The format follows
 
 First release.
 
-[Unreleased]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.2.0...v1.3.0
