@@ -1,22 +1,32 @@
 'use client';
-import React, { useState, type KeyboardEvent, type ReactNode } from 'react';
+import React, { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useDiscord } from './context.js';
 
-/** A text behind a bar, until someone asks for it. */
-export function Spoiler({ children }: { children?: ReactNode }) {
+export type SpoilerProps = {
+  children?: ReactNode;
+  /** for anything that is not text, which has a label over it */
+  isBlock?: boolean;
+};
+
+/** What is behind a bar until someone asks for it. */
+export function Spoiler({ children, isBlock = false }: SpoilerProps) {
   const { labels } = useDiscord();
   const [isRevealed, setIsRevealed] = useState(false);
-  if (isRevealed) return <span className="dmsg-spoiler">{children}</span>;
+  const Tag = isBlock ? 'div' : 'span';
+  const className = isBlock ? 'dmsg-spoiler dmsg-spoiler--block' : 'dmsg-spoiler';
+  if (isRevealed) return <Tag className={className}>{children}</Tag>;
 
   const reveal = () => setIsRevealed(true);
   return (
-    <span
-      className="dmsg-spoiler dmsg-spoiler--hidden"
+    <Tag
+      className={`${className} dmsg-spoiler--hidden`}
+      // drawn by the stylesheet, so that it is not part of the text
+      data-label={isBlock ? labels.spoiler : undefined}
       role="button"
       tabIndex={0}
       aria-label={labels.spoiler}
       aria-expanded={false}
-      onClick={(event) => {
+      onClick={(event: MouseEvent) => {
         // what is behind the bar does not answer to the click that removes it
         event.preventDefault();
         event.stopPropagation();
@@ -29,6 +39,6 @@ export function Spoiler({ children }: { children?: ReactNode }) {
       }}
     >
       {children}
-    </span>
+    </Tag>
   );
 }

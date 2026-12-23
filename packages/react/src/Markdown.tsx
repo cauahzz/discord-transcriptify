@@ -8,7 +8,11 @@ import { ChannelMention, GuildNavigation, Mention, RoleMention, UserMention } fr
 import { Spoiler } from './Spoiler.js';
 import { Timestamp } from './Timestamp.js';
 
-export type MarkdownProps = { content: string; mode?: MarkdownMode };
+export type MarkdownProps = {
+  /** nothing is drawn while there is none, as in a field that is still being written */
+  content: string | null | undefined;
+  mode?: MarkdownMode;
+};
 
 // a message of only this many emoji shows them large
 const LARGE_EMOJI_LIMIT = 25;
@@ -28,7 +32,7 @@ function hasOnlyEmoji(nodes: MarkdownNode[]): boolean {
 
 /** The text of a message, or of any part of one, with everything Discord draws in it. */
 export function Markdown({ content, mode = 'message' }: MarkdownProps) {
-  const nodes = useMemo(() => parseMarkdown(content, mode), [content, mode]);
+  const nodes = useMemo(() => parseMarkdown(content ?? '', mode), [content, mode]);
   const classes = ['dmsg-markdown'];
   if (mode === 'reply') classes.push('dmsg-markdown--inline');
   if (mode === 'message' && hasOnlyEmoji(nodes)) classes.push('dmsg-markdown--large-emoji');
@@ -41,23 +45,32 @@ export function Markdown({ content, mode = 'message' }: MarkdownProps) {
 
 type NodesProps = {
   nodes: MarkdownNode[];
+  /** a heading may contain another, which HTML does not allow */
+  isInHeading?: boolean;
   /** the single line above a reply, where a block has no line of its own */
   isInline: boolean;
 };
 
-function Nodes({ nodes, isInline }: NodesProps) {
+function Nodes({ nodes, isInline, isInHeading = false }: NodesProps) {
   return (
     <>
       {nodes.map((node, i) => (
-        <Node key={i} node={node} isInline={isInline} isFirst={i === 0} isLast={i === nodes.length - 1} />
+        <Node
+          key={i}
+          node={node}
+          isInline={isInline}
+          isInHeading={isInHeading}
+          isFirst={i === 0}
+          isLast={i === nodes.length - 1}
+        />
       ))}
     </>
   );
 }
 
-type NodeProps = { node: MarkdownNode; isInline: boolean; isFirst: boolean; isLast: boolean };
+type NodeProps = Omit<Required<NodesProps>, 'nodes'> & { node: MarkdownNode; isFirst: boolean; isLast: boolean };
 
-function Node({ node, isInline, isFirst, isLast }: NodeProps) {
+function Node({ node, isInline, isInHeading, isFirst, isLast }: NodeProps) {
   const { data } = useDiscord();
 
   switch (node.type) {
@@ -70,40 +83,40 @@ function Node({ node, isInline, isFirst, isLast }: NodeProps) {
     case 'strong':
       return (
         <strong className="dmsg-strong">
-          <Nodes nodes={node.content} isInline={isInline} />
+          <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />
         </strong>
       );
 
     case 'em':
       return (
         <em className="dmsg-em">
-          <Nodes nodes={node.content} isInline={isInline} />
+          <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />
         </em>
       );
 
     case 'underline':
       return (
         <u className="dmsg-underline">
-          <Nodes nodes={node.content} isInline={isInline} />
+          <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />
         </u>
       );
 
     case 'strikethrough':
       return (
         <s className="dmsg-strikethrough">
-          <Nodes nodes={node.content} isInline={isInline} />
+          <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />
         </s>
       );
 
     case 'spoiler':
       return (
         <Spoiler>
-          <Nodes nodes={node.content} isInline={isInline} />
+          <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />
         </Spoiler>
       );
 
     case 'link': {
-      const content = <Nodes nodes={node.content} isInline={isInline} />;
+      const content = <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />;
       if (!isSafeLinkTarget(node.target)) return content;
       return (
         <a className="dmsg-link" href={node.target} title={node.title} target="_blank" rel="noopener noreferrer">
@@ -113,9 +126,9 @@ function Node({ node, isInline, isFirst, isLast }: NodeProps) {
     }
 
     case 'heading': {
-      const content = <Nodes nodes={node.content} isInline={isInline} />;
+      const content = <Nodes nodes={node.content} isInline={isInline} isInHeading />;
       if (isInline) return <span className="dmsg-heading--inline">{content}</span>;
-      const Heading = `h${node.level}` as const;
+      const Heading = isInHeading ? 'span' : (`h${node.level}` as const);
       // by its place and not by :first-child, which does not see the text before it
       const classes = ['dmsg-heading', `dmsg-heading--${node.level}`];
       if (isFirst) classes.push('dmsg-heading--first');
@@ -124,13 +137,13 @@ function Node({ node, isInline, isFirst, isLast }: NodeProps) {
     }
 
     case 'subtext': {
-      const content = <Nodes nodes={node.content} isInline={isInline} />;
+      const content = <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />;
       if (isInline) return <>{content} </>;
       return <small className="dmsg-subtext">{content}</small>;
     }
 
     case 'blockQuote': {
-      const content = <Nodes nodes={node.content} isInline={isInline} />;
+      const content = <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />;
       // in one line, only a space keeps the quote apart from what follows it
       if (isInline) return <>{content} </>;
       return (

@@ -1,12 +1,14 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { EmbedType, type APIEmbed } from 'discord-api-types/v10';
+import { EmbedType, type APIEmbed, type APIMessageTopLevelComponent } from 'discord-api-types/v10';
 import React from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 // by its own name, so what is tested is what the package exports once built
 import {
   browserScript,
+  menuScript,
+  Components,
   DiscordProvider,
   Embed,
   emojiUrl,
@@ -14,8 +16,11 @@ import {
   formatTimestamp,
   isBareEmbed,
   Markdown,
+  Message,
   styles,
   type DiscordProviderProps,
+  type DrawnMessage,
+  type MessageAttachment,
 } from 'discord-message-react';
 import type * as Package from 'discord-message-react';
 import { highlight } from 'discord-message-react/highlight';
@@ -236,6 +241,69 @@ check(
   '{"users":["100000000000000001"],"roles":["100000000000000002","100000000000000004"],"channels":["100000000000000003"],"media":[],"emojis":["https://cdn.discordapp.com/emojis/5.png"]}'
 );
 check('a message without a text', findReferences({}).users.length, 0);
+check(
+  'an image used twice has the size of the larger',
+  JSON.stringify(
+    findReferences({
+      embeds: [
+        { author: { name: 'a', icon_url: 'https://a.test/i' }, thumbnail: { url: 'https://a.test/i', width: 512 } },
+      ],
+    } as unknown as DrawnMessage).media
+  ),
+  '[{"url":"https://a.test/i","width":512}]'
+);
+check(
+  'a mention that only the text in one line has',
+  [undefined, 'reply' as const]
+    .map((mode) => findReferences({ content: '[x](http://a<@123456789012345678>)' }, mode).users.length)
+    .join(),
+  '0,1'
+);
+check(
+  'nothing of what a video says of itself',
+  findReferences({ embeds: [{ type: EmbedType.Video, description: '<@123456789012345678>' }] }).users.length,
+  0
+);
+check(
+  'lists that are not there yet',
+  findReferences({ content: null, embeds: null, components: null }).users.length,
+  0
+);
+
+console.log('what someone is still writing');
+check('no text', draw(<Markdown content={null} />), '<span class="dmsg-markdown"></span>');
+check(
+  'fields without a name, a value or anything',
+  [null, [{}]].map((fields) => typeof draw(<Embed embed={{ title: 'a', fields } as unknown as APIEmbed} />)).join(),
+  'string,string'
+);
+check(
+  'a size and a color that are not numbers',
+  /url\(|evil/.test(
+    draw(
+      <Embed
+        embed={
+          {
+            color: 'red;evil',
+            image: { url: 'https://a.test', width: '1;url(//evil)', height: 1 },
+          } as unknown as APIEmbed
+        }
+      />
+    )
+  ),
+  false
+);
+check(
+  'a heading inside another',
+  text('# # a'),
+  '<h1 class="dmsg-heading dmsg-heading--1 dmsg-heading--first dmsg-heading--last"><span class="dmsg-heading dmsg-heading--1 dmsg-heading--first dmsg-heading--last">a</span></h1>'
+);
+check('code with an endless line stays plain', highlight('a'.repeat(5000), 'java'), null);
+check(
+  'the script of the page is text once built',
+  readFileSync(join(__dirname, '../dist/esm/browserScript.js'), 'utf8').includes('toString()'),
+  false
+);
 
 console.log('embeds');
 const embed = (value: APIEmbed, settings?: DiscordProviderProps) =>
@@ -339,6 +407,210 @@ check(
   true
 );
 
+console.log('components');
+const parts = (components: unknown[], settings?: DiscordProviderProps, attachments?: MessageAttachment[]) =>
+  draw(
+    <Components components={components as APIMessageTopLevelComponent[]} attachments={attachments} />,
+    settings
+  ).replace(/^(<link [^>]*>)+/, '');
+const row = (...components: unknown[]) => ({ type: 1, components });
+const buttons = parts([
+  row(
+    { type: 2, style: 1, label: 'Go', custom_id: 'a' },
+    { type: 2, style: 5, label: 'Site', url: 'https://a.test' },
+    { type: 2, style: 5, label: 'Off', url: 'https://a.test', disabled: true },
+    { type: 2, style: 5, label: 'Bad', url: 'javascript:alert(1)' },
+    { type: 2, style: 6, sku_id: '1' },
+    { type: 2, style: 99, label: 'New' }
+  ),
+]);
+check('only a link that works is a link', buttons.match(/href="[^"]*"/g)?.join(), 'href="https://a.test"');
+check(
+  'the look of each style',
+  [...buttons.matchAll(/dmsg-button--(\w+)/g)].map(([, name]) => name).join(),
+  'primary,secondary,secondary,disabled,secondary,primary,secondary'
+);
+check('what is sold has a name', buttons.includes('>Shop<'), true);
+check('rows of buttons are not a column of V2', buttons.startsWith('<div class="dmsg-components">'), true);
+
+const menus = (component: Record<string, unknown>, settings?: DiscordProviderProps) =>
+  parts([row({ custom_id: 'a', ...component })], settings);
+const people: DiscordProviderProps = {
+  data: {
+    users: { '1': { name: 'Mia', avatarUrl: 'https://a.test/mia.png' } },
+    roles: { '2': { name: 'Staff', color: 0x2ecc71 } },
+  },
+};
+check('an empty menu says what it is for', menus({ type: 6 }).includes('>Select Role<'), true);
+check('and does not open', menus({ type: 6 }).includes('<details'), false);
+const string = menus({
+  type: 3,
+  options: [
+    { label: 'One', value: '1', description: 'first', emoji: { name: '😀' } },
+    { label: 'Two', value: '2', default: true },
+  ],
+});
+check('one with options does', /<details class="dmsg-select"><summary/.test(string), true);
+check('and shows the one that is chosen', /dmsg-select-value">Two</.test(string.replace(/<!-- -->/g, '')), true);
+check(
+  'a menu that is off does not open',
+  menus({ type: 3, disabled: true, options: [{ label: 'a', value: 'a' }] }).includes('<details'),
+  false
+);
+const chosen = menus(
+  {
+    type: 7,
+    max_values: 3,
+    default_values: [
+      { id: '1', type: 'user' },
+      { id: '2', type: 'role' },
+      { id: 'constructor', type: 'user' },
+    ],
+  },
+  people
+);
+check('many values are a pill each', chosen.match(/class="dmsg-select-pill"/g)?.length, 3);
+check('with a picture', chosen.includes('src="https://a.test/mia.png"') && chosen.includes('fill="#2ecc71"'), true);
+check('and the code of who is not known', chosen.includes('&lt;@constructor&gt;'), true);
+
+const image = (n: number) => ({ media: { url: `https://a.test/${n}.png`, width: 10, height: 20 } });
+const gallery = (count: number, settings?: DiscordProviderProps) =>
+  parts([{ type: 12, items: Array.from({ length: count }, (_, n) => image(n)) }], settings);
+const shape = (html: string) =>
+  `${/dmsg-gallery--(\w+)/.exec(html)?.[1]} ${html.match(/<img/g)?.length} ${html.match(/item--(full|half)/g)?.length ?? 0}`;
+check(
+  'the shape of a gallery',
+  [1, 2, 3, 4, 5, 6, 7, 10, 12].map((count) => shape(gallery(count))).join(', '),
+  'one 1 0, rows 2 2, three 3 0, four 4 0, rows 5 2, rows 6 0, rows 7 1, rows 10 1, rows 10 1'
+);
+check(
+  'follows the images that are left',
+  shape(gallery(5, { data: { media: { 'https://a.test/1.png': null } } })),
+  'four 4 0'
+);
+check(
+  'and is gone with the last',
+  parts([{ type: 12, items: [image(1)] }], { data: { media: { 'https://a.test/1.png': null } } }).includes('gallery'),
+  false
+);
+
+const files: MessageAttachment[] = [
+  { filename: 'a b.pdf', url: 'https://cdn.test/a%20b.pdf', size: 2048 },
+  { filename: 'clip.mp4', url: 'https://cdn.test/clip.mp4', content_type: 'video/mp4' },
+];
+const file = (url: string, more = {}) => parts([{ type: 13, file: { url }, ...more }], undefined, files);
+check(
+  'a file of the message',
+  /href="https:\/\/cdn.test\/a%20b.pdf"[^>]*>a b.pdf<.*>2 KB</.test(file('attachment://a b.pdf')),
+  true
+);
+check('one that did not come with it', file('attachment://gone.txt', { name: 'gone.txt' }).includes('href'), false);
+check('one that is a script', file('javascript:alert(1)').includes('href'), false);
+check(
+  'a video of a gallery has a player',
+  /<video [^>]*src="https:\/\/cdn.test\/clip.mp4"[^>]*controls/.test(
+    parts([{ type: 12, items: [{ media: { url: 'attachment://clip.mp4' } }] }], undefined, files)
+  ),
+  true
+);
+
+const container = parts([
+  {
+    type: 17,
+    accent_color: 0xff,
+    spoiler: true,
+    components: [
+      {
+        type: 9,
+        components: [{ type: 10, content: '# Hi' }],
+        accessory: { type: 11, media: { url: 'https://a.test/t.png' } },
+      },
+      { type: 14, spacing: 2 },
+      { type: 14, divider: false },
+      { type: 999 },
+      row({ type: 2, style: 4, label: 'No', custom_id: 'b' }),
+    ],
+  },
+]);
+check('a container has its color', container.includes('--dmsg-accent:#0000ff'), true);
+check(
+  'and its spoiler a label that is no text',
+  /class="dmsg-spoiler dmsg-spoiler--block dmsg-spoiler--hidden"[^>]*data-label="Spoiler"/.test(container) &&
+    !container.includes('>Spoiler<'),
+  true
+);
+check(
+  'the two sizes of a separator',
+  container.match(/class="dmsg-separator[^"]*"/g)?.join(),
+  'class="dmsg-separator dmsg-separator--large dmsg-separator--divider",class="dmsg-separator"'
+);
+check('what is not known does not take the rest with it', container.includes('dmsg-button--danger'), true);
+check(
+  'odd JSON is not an error',
+  parts([
+    { type: 17 },
+    { type: 9 },
+    { type: 1 },
+    { type: 12 },
+    { type: 13 },
+    { type: 10 },
+    { type: 12, items: [{}] },
+  ]).includes('dmsg-container'),
+  true
+);
+const inside = findReferences({
+  attachments: files,
+  components: [
+    {
+      type: 17,
+      components: [
+        { type: 10, content: '<@100000000000000001>' },
+        { type: 12, items: [image(1), { media: { url: 'attachment://clip.mp4' } }] },
+      ],
+    },
+    { type: 9, components: [], accessory: { type: 11, media: { url: 'https://a.test/t.png' } } },
+    row({ type: 8, custom_id: 'a', default_values: [{ id: '3', type: 'channel' }] }),
+  ] as unknown as APIMessageTopLevelComponent[],
+});
+check(
+  'what components refer to',
+  [inside.users, inside.channels, inside.media.map(({ url, height }) => `${url} ${height}`)].join(),
+  '100000000000000001,3,https://a.test/1.png 20,https://a.test/t.png undefined'
+);
+
+console.log('messages');
+const author = { id: '100000000000000001', username: 'mia', global_name: 'Mia' };
+const said = (
+  value: Omit<DrawnMessage, 'author'> & { author?: DrawnMessage['author'] },
+  settings?: DiscordProviderProps
+) => draw(<Message message={{ author, ...value }} />, settings).replace(/^(<link [^>]*>)+/, '');
+check(
+  'a name, and a face for who has none',
+  /embed\/avatars\/\d\.png.*dmsg-message-author">Mia</.test(said({ content: 'Hi' })),
+  true
+);
+check('an app says so', said({ author: { ...author, bot: true } }).includes('dmsg-app-tag">APP<'), true);
+check(
+  'the name and the color the page knows',
+  /style="color:#2ecc71">Boss</.test(
+    said({}, { data: { users: { '100000000000000001': { name: 'Boss', color: 0x2ecc71 } } } })
+  ),
+  true
+);
+check('an id that is not one', said({ author: { id: 'preview', username: 'x' } }).includes('avatars/0.png'), true);
+check(
+  'an image in the place of its link',
+  said({ content: 'https://g.test', embeds: [gif] }).includes('dmsg-message-content'),
+  false
+);
+check(
+  'V2 has nothing of the rest',
+  said({ flags: 1 << 15, content: 'old', components: [row()] as unknown as APIMessageTopLevelComponent[] }).includes(
+    'old'
+  ),
+  false
+);
+
 console.log('a name that every object has');
 check(
   'is not an entry',
@@ -377,7 +649,11 @@ check(
   [...classes].filter((name) => !styled.has(name) && !/^dmsg-(ansi|heading--|heading--last)/.test(name)).join(),
   ''
 );
-check('the script of a page without React is one', typeof new Function(browserScript), 'function');
+check(
+  'the scripts of a page are some',
+  [browserScript, menuScript].map((script) => typeof new Function(script)).join(),
+  'function,function'
+);
 
 async function main() {
   // the build for a browser, which Node loads as it is

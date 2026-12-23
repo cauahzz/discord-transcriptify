@@ -1,12 +1,9 @@
 'use client';
 import type { GuildNavigationNode } from 'discord-message-markdown';
 import React, { type ReactNode } from 'react';
+import { hexColor } from './color.js';
 import { entryOf, useDiscord } from './context.js';
 import { CHANNEL_LIST_ICON, channelIcon, Icon, SERVER_GUIDE_ICON } from './icons.js';
-
-function hexColor(color: number): string {
-  return `#${color.toString(16).padStart(6, '0')}`;
-}
 
 export function Mention({ children }: { children: ReactNode }) {
   return <span className="dmsg-mention">{children}</span>;

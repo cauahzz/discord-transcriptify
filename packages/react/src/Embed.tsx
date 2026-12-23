@@ -2,6 +2,7 @@
 import type { APIEmbed, APIEmbedVideo } from 'discord-api-types/v10';
 import { isSafeLinkTarget } from 'discord-message-markdown';
 import React from 'react';
+import { hexColor } from './color.js';
 import { mediaSource, useDiscord } from './context.js';
 import { embedImages, embedParts, fieldColumns, isBareEmbed, mediaStyle, servedUrl } from './embedLayout.js';
 import { Icon, PLAY_ICON } from './icons.js';
@@ -81,17 +82,19 @@ export function Embed({ embed }: EmbedProps) {
   const image = mediaSource(data, urls.large) ?? undefined;
   if (isBareEmbed(embed)) return <BareEmbed embed={embed} image={image} />;
 
-  const { provider, author, title, fields = [], footer, timestamp } = embed;
+  const { provider, author, title, footer, timestamp } = embed;
   const authorIcon = mediaSource(data, urls.author);
   const footerIcon = mediaSource(data, urls.footer);
   const thumbnail = mediaSource(data, urls.small);
   // the client leaves out what a video says of itself
   const description = embed.type === 'video' ? undefined : embed.description;
+  // null while it is being written
+  const fields = embed.fields ?? [];
   const columns = fieldColumns(fields);
   const seconds = timestamp ? Date.parse(timestamp) / 1000 : NaN;
   const hasDate = !Number.isNaN(seconds);
   // 0 is black here, unlike in a role
-  const color = typeof embed.color === 'number' ? `#${embed.color.toString(16).padStart(6, '0')}` : undefined;
+  const color = hexColor(embed.color);
 
   return (
     <article

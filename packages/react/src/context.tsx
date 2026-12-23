@@ -9,6 +9,16 @@ export const DEFAULT_LABELS: DiscordLabels = {
   serverGuide: 'Server Guide',
   linkedRoles: 'Linked Roles',
   watchVideo: 'Watch the video',
+  app: 'APP',
+  edited: '(edited)',
+  shop: 'Shop',
+  file: 'file',
+  download: 'Download',
+  selectOption: 'Make a Selection',
+  selectUser: 'Select User',
+  selectRole: 'Select Role',
+  selectMentionable: 'Select Mentionable',
+  selectChannel: 'Select Channel',
 };
 
 export type DiscordSettings = {

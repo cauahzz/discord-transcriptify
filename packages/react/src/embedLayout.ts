@@ -37,13 +37,16 @@ const NARROWING_WIDTH = 300;
 // the padding and the borders on the sides of the media
 const FRAME = 32;
 
+// it goes into a style, and the JSON may be what someone wrote
+const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+
 /**
  * How large the media of an embed is, for the stylesheet: it cannot tell before the image loads, and the embed itself
  * is only as wide as a large one.
  */
 export function mediaStyle(media: { width?: number; height?: number } | undefined): CSSProperties | undefined {
   // an embed that was just sent has no size yet, or a size of zero
-  if (!media?.width || !media.height) return undefined;
+  if (!isSize(media?.width) || !isSize(media.height)) return undefined;
   const width = Math.ceil(media.width * Math.min(1, MEDIA_WIDTH / media.width, MEDIA_HEIGHT / media.height));
   return {
     '--dmsg-media-width': `${width}px`,

@@ -30,13 +30,34 @@ export function Preview() {
 `Embed` takes an embed as the API writes it, which is also what `EmbedBuilder#toJSON()` and `message.embeds[0].data` of
 discord.js give.
 
-| Component   | Props                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------- |
-| `Markdown`  | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads |
-| `Embed`     | `embed`                                                                                 |
-| `CodeBlock` | `code`, `language`                                                                      |
-| `Timestamp` | `timestamp` in seconds, `format`                                                        |
-| `Spoiler`   | `children`                                                                              |
+A whole message, with its author, takes the JSON you would send:
+
+```tsx
+<Message
+  message={{
+    author: { id: '123456789012345678', username: 'shop', bot: true },
+    content: 'Your order is ready.',
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track it', url: 'https://example.com' }] }],
+  }}
+/>
+```
+
+Both kinds of components work, the rows of buttons and menus and Components V2. A button that is not a link does
+nothing, and a menu opens to show its options.
+
+| Component      | Props                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `Message`      | `message`: `author`, `content`, `embeds`, `components`, `attachments`, `flags` and the dates |
+| `Components`   | `components`, the `attachments` they point at, and `isV2`                                    |
+| `Markdown`     | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads      |
+| `Embed`        | `embed`                                                                                      |
+| `Button`       | `component`                                                                                  |
+| `SelectMenu`   | `component`                                                                                  |
+| `MediaGallery` | `items`, `attachments`                                                                       |
+| `FileCard`     | `name`, `url`, `size` in bytes                                                               |
+| `CodeBlock`    | `code`, `language`                                                                           |
+| `Timestamp`    | `timestamp` in seconds, `format`                                                             |
+| `Spoiler`      | `children`, and `isBlock` for anything that is not text                                      |
 
 ## Names and images
 
@@ -59,7 +80,7 @@ make and hand to the browser:
 What is missing is drawn as its code, `<@123456789012345678>`. An address in `media` takes the place of the one in the
 JSON, and `null` leaves the image out.
 
-`findReferences({ content, embeds })` says what there is to look up: the `users`, `roles` and `channels` by id, the
+`findReferences({ content, embeds, components, attachments })` says what there is to look up: the `users`, `roles` and `channels` by id, the
 `media` with their sizes, and the `emojis`. It can be called on a server.
 
 The provider also takes:
@@ -77,6 +98,9 @@ import { highlight } from 'discord-message-react/highlight';
 
 <DiscordProvider highlight={highlight}>…</DiscordProvider>;
 ```
+
+With the server components of Next.js, this has to be in a file of your own that starts with `'use client'`: a function
+cannot be handed from a server component to the browser.
 
 Any function that takes the code and the language works, as long as the HTML it returns is escaped.
 
@@ -102,6 +126,8 @@ A page that is only rendered on the server has no one to reveal a spoiler or to 
 ```tsx
 <script dangerouslySetInnerHTML={{ __html: browserScript }} />
 ```
+
+A menu opens and closes by itself. `menuScript`, for any page, also closes it on a click elsewhere or on Escape.
 
 ## Versions
 

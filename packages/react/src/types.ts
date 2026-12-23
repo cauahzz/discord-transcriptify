@@ -1,6 +1,11 @@
 import type { ChannelType } from 'discord-api-types/v10';
 
-export type DiscordUserData = { name: string; avatarUrl?: string };
+export type DiscordUserData = {
+  name: string;
+  avatarUrl?: string;
+  /** of the name above a message, which is the color of the highest role that has one */
+  color?: number;
+};
 
 export type DiscordRoleData = {
   name: string;
@@ -30,6 +35,16 @@ export type DiscordLabels = {
   serverGuide: string;
   linkedRoles: string;
   watchVideo: string;
+  app: string;
+  edited: string;
+  shop: string;
+  file: string;
+  download: string;
+  selectOption: string;
+  selectUser: string;
+  selectRole: string;
+  selectMentionable: string;
+  selectChannel: string;
 };
 
 /** The HTML of a colored code, or null to leave it plain. It goes into the page as it is, so it has to be escaped. */

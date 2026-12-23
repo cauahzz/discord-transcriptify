@@ -1,8 +1,8 @@
 import { formatTimestamp } from './formatTimestamp.js';
 
 /**
- * A script for a page made only on the server, where no React answers to the reader: it reveals the spoilers and writes
- * the dates in the language and the time zone of the browser. A page that is hydrated does not need it.
+ * A script for a page made only on the server, where no React answers to the reader: it reveals the spoilers
+ * and writes the dates in the language and the time zone of the browser. A page that is hydrated does not need it.
  */
 export const browserScript = `(() => {
   const format = ${formatTimestamp.toString()};
@@ -14,7 +14,7 @@ export const browserScript = `(() => {
     event.preventDefault();
     event.stopPropagation();
     spoiler.classList.remove(HIDDEN);
-    ['role', 'tabindex', 'aria-label', 'aria-expanded'].forEach((name) => spoiler.removeAttribute(name));
+    ['role', 'tabindex', 'aria-label', 'aria-expanded', 'data-label'].forEach((name) => spoiler.removeAttribute(name));
   };
   document.addEventListener('click', reveal, true);
   document.addEventListener('keydown', (event) => {
@@ -36,4 +36,21 @@ export const browserScript = `(() => {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();`;
+
+/** Closes an open menu on a click elsewhere or on Escape, as the client does. For any page, hydrated or not. */
+export const menuScript = `(() => {
+  const OPEN = 'details.dmsg-select[open]';
+  const closeMenus = (except) =>
+    document.querySelectorAll(OPEN).forEach((menu) => {
+      if (menu !== except) menu.removeAttribute('open');
+    });
+  document.addEventListener('click', (event) => {
+    closeMenus(event.target instanceof Element ? event.target.closest('details.dmsg-select') : null);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !document.querySelector(OPEN)) return;
+    event.preventDefault();
+    closeMenus(null);
+  });
 })();`;

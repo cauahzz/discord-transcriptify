@@ -6,4 +6,4 @@ All notable changes to this package are listed here. The format follows
 
 ## [Unreleased]
 
-First version: the markdown and the embeds of a message.
+First version: the markdown, the embeds and the components of a message, and the message around them.
