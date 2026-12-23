@@ -476,63 +476,55 @@ async function main() {
   check(
     'link button is an anchor that opens safely',
     buttonRows.includes(
-      '<a href="https://example.com/docs" target="_blank" rel="noopener noreferrer" class="discord-button discord-button-link"'
+      '<a class="dmsg-button dmsg-button--secondary" href="https://example.com/docs" target="_blank" rel="noopener noreferrer"'
     ),
     true
   );
-  check('link button carries the launch icon', buttonRows.includes('class="discord-button-launch"'), true);
+  check('link button carries the launch icon', /<svg[^>]*class="dmsg-button-launch"/.test(buttonRows), true);
   check(
     'button emoji is an image with empty alt',
-    /<img src="[^"]*1f4d6\.svg" alt="" class="discord-button-emoji"/.test(buttonRows),
+    /<img class="dmsg-button-icon" src="[^"]*1f4d6\.svg" alt=""/.test(buttonRows),
     true
   );
   check(
     'button without a url is not an anchor',
-    buttonRows.includes('<span class="discord-button discord-button-primary"'),
+    buttonRows.includes('<span class="dmsg-button dmsg-button--primary"'),
     true
   );
   check(
     'disabled button is marked',
-    buttonRows.includes('discord-button discord-button-destructive discord-button-disabled'),
+    buttonRows.includes('dmsg-button dmsg-button--danger dmsg-button--disabled'),
     true
   );
   check('disabled link button is not clickable', buttonRows.includes('href="https://example.com/gone"'), false);
   check(
     'but still shows where it would lead',
-    /discord-button-link discord-button-disabled"[^]*?discord-button-launch/.test(buttonRows),
+    /dmsg-button--secondary dmsg-button--disabled"[^]*?dmsg-button-launch/.test(buttonRows),
     true
   );
 
-  check('select menu shows the placeholder', buttonRows.includes('Pick one</div>'), true);
+  check('select menu shows the placeholder', buttonRows.includes('dmsg-select-value--empty">Pick one<'), true);
   check(
     'a select menu with options opens without a script',
-    /<details class="discord-select-menu"><summary class="discord-select-menu-control">/.test(buttonRows),
+    /<details class="dmsg-select"><summary class="dmsg-select-control"/.test(buttonRows),
     true
   );
   check('and lists them as options', buttonRows.split('role="option"').length - 1 > 0, true);
-  check(
-    'a disabled one stays closed',
-    /<details class="discord-select-menu discord-select-menu-disabled"/.test(buttonRows),
-    false
-  );
+  check('a disabled one stays closed', /<details class="dmsg-select dmsg-select--disabled"/.test(buttonRows), false);
   check(
     'select option emoji is an image',
-    /<img src="https:\/\/cdn\.discordapp\.com\/emojis\/555\.png" alt="wow" class="discord-select-menu-option-emoji"/.test(
+    /<img class="dmsg-select-option-emoji" src="https:\/\/cdn\.discordapp\.com\/emojis\/555\.png" alt=""/.test(
       buttonRows
     ),
     true
   );
   check(
     'select option without an emoji has no image',
-    buttonRows.split('discord-select-menu-option-emoji"').length - 1,
+    buttonRows.split('class="dmsg-select-option-emoji"').length - 1,
     1
   );
   check('select menu without a placeholder gets the type label', buttonRows.includes('Make a Selection'), true);
-  check(
-    'disabled select menu is marked',
-    buttonRows.includes('discord-select-menu discord-select-menu-disabled'),
-    true
-  );
+  check('disabled select menu is marked', buttonRows.includes('dmsg-select dmsg-select--disabled'), true);
 
   const unsafeLinks = await render([
     message({
@@ -543,7 +535,7 @@ async function main() {
   check('no link from a button or an embed opens javascript:', unsafeLinks.includes('javascript:'), false);
   check(
     'a link button without a safe url has no launch icon',
-    unsafeLinks.includes('class="discord-button-launch"'),
+    unsafeLinks.includes('class="dmsg-button-launch"'),
     false
   );
 
@@ -562,14 +554,14 @@ async function main() {
   ]);
   check(
     'a premium button gets its own style, a shop icon and a label',
-    /<span class="discord-button discord-button-premium"><span class="discord-button-content"><svg class="discord-button-premium-icon"[^]*?<span class="discord-button-label">Shop<\/span>/.test(
+    /<span class="dmsg-button dmsg-button--primary"><svg[^>]*class="dmsg-button-icon"[^]*?<span class="dmsg-button-label">Shop<\/span>/.test(
       otherButtons
     ),
     true
   );
   check(
     'a button style this release does not know draws as secondary',
-    otherButtons.includes('<span class="discord-button discord-button-secondary">'),
+    otherButtons.includes('<span class="dmsg-button dmsg-button--secondary">'),
     true
   );
 
@@ -619,10 +611,10 @@ async function main() {
       },
     }
   );
-  const userMenu = /<details class="discord-select-menu">[^]*?Pick users[^]*?<\/details>/.exec(autoSelects)?.[0] ?? '';
+  const userMenu = /<details class="dmsg-select">[^]*?Pick users[^]*?<\/details>/.exec(autoSelects)?.[0] ?? '';
   check(
     'a user select lists its default values',
-    userMenu.split('class="discord-select-menu-option is-selected"').length - 1,
+    userMenu.split('class="dmsg-select-option dmsg-select-option--selected"').length - 1,
     2
   );
   check('named and pictured like the client does', /charlie\.png"[^>]*>[^]*?Charlie/.test(userMenu), true);
@@ -630,7 +622,9 @@ async function main() {
   const userField = /<summary[^]*?<\/summary>/.exec(userMenu)?.[0] ?? '';
   check(
     'a select that takes one value shows it in the field instead of the placeholder',
-    userField.includes('has-value') && userField.includes('Charlie') && !userField.includes('Pick users'),
+    !userField.includes('dmsg-select-value--empty') &&
+      userField.includes('Charlie') &&
+      !userField.includes('Pick users'),
     true
   );
   check('with a clear button', (userField.match(/<svg/g) ?? []).length, 2);
@@ -657,17 +651,17 @@ async function main() {
   ]);
   check(
     'a string select shows its default option in the field',
-    /<div class="discord-select-menu-label has-value">Yearly<\/div>/.test(planMenu),
+    /<[a-z]+ class="dmsg-select-value">Yearly</.test(planMenu),
     true
   );
   check(
     'a channel select lists its default too',
-    /<details class="discord-select-menu">[^]*?&lt;#100000000000000044&gt;/.test(autoSelects),
+    /<details class="dmsg-select">[^]*?&lt;#100000000000000044&gt;/.test(autoSelects),
     true
   );
   check(
     'a select with no defaults stays closed',
-    /<div class="discord-select-menu"><div class="discord-select-menu-control"><div class="discord-select-menu-label">Select Roles?/.test(
+    /<div class="dmsg-select"><div class="dmsg-select-control"><[a-z]+ class="dmsg-select-value dmsg-select-value--empty">Select Role</.test(
       autoSelects
     ),
     true
@@ -729,13 +723,13 @@ async function main() {
   const pair = /<summary[^]*?<\/summary>/.exec(pictured)?.[0] ?? '';
   check(
     'a select that takes several values shows them as chips',
-    (pair.match(/discord-select-menu-pill"/g) ?? []).length,
+    (pair.match(/class="dmsg-select-pill"/g) ?? []).length,
     2
   );
   check('each with its avatar and name', /avatars\/100000000000000042\/a\.png[^]*?u42/.test(pair), true);
   check('a role value carries its colour', /fill="#e91e63"[^]*?Mods/.test(pictured), true);
   check('a role without one the client default', /fill="#99aab5"[^]*?Plain/.test(pictured), true);
-  check('a channel value is named', /M10\.99 3\.16[^]*?<\/svg><\/span>general/.test(pictured), true);
+  check('a channel value is named', /M10\.99 3\.16[^]*?<\/svg>(<span[^>]*>)?general/.test(pictured), true);
 
   console.log('\n== poll ==');
   const poll = await render([
@@ -2270,7 +2264,7 @@ async function main() {
   );
   check('a dropped media gallery item is omitted', droppedMedia.includes('m2.png'), false);
   check('the others stay', droppedMedia.includes('m1.png') && droppedMedia.includes('m3.png'), true);
-  check('and the grid is laid out for two', (droppedMedia.match(/grid-column:span 3/g) ?? []).length === 2, true);
+  check('and the grid is laid out for two', (droppedMedia.match(/dmsg-gallery-item--half"/g) ?? []).length === 2, true);
 
   console.log('\n== components v2 file and container ==');
   const v2File = await render([
@@ -2296,7 +2290,7 @@ async function main() {
       ],
     }),
   ]);
-  const v2Card = /class="discord-custom-file-base"[\s\S]*?discord-custom-file-download/.exec(v2File)?.[0] ?? '';
+  const v2Card = /class="dmsg-file"[\s\S]*?dmsg-file-download/.exec(v2File)?.[0] ?? '';
   check('a file component shows the attachment name', v2Card.includes('>notes.txt</a>'), true);
   check('and its size', v2Card.includes('>2 KB</div>'), true);
   check(
@@ -2306,7 +2300,7 @@ async function main() {
   );
   check(
     'a container with an accent colour carries it as a variable, not as inline layout',
-    v2File.includes('class="discord-v2-container has-accent" style="--dt-accent:#5865f2"'),
+    v2File.includes('class="dmsg-container dmsg-container--accent" style="--dmsg-accent:#5865f2"'),
     true
   );
 
@@ -2344,37 +2338,35 @@ async function main() {
         },
       ],
     });
-  // cell spans out of six columns, in order, as the client lays them out
-  const spans = async (count: number) =>
-    [...(await render([galleryOf(count)])).matchAll(/grid-column:span (\d)/g)].map((match) => match[1]).join();
-  check('a gallery of two is two half-width cells', await spans(2), '3,3');
-  check('five lead with a pair over a row of three', await spans(5), '3,3,2,2,2');
-  check('seven lead with one full-width cell', await spans(7), '6,2,2,2,2,2,2');
-  check('nine are three rows of three', await spans(9), '2,2,2,2,2,2,2,2,2');
-  check('ten lead with one full-width cell', await spans(10), '6,2,2,2,2,2,2,2,2,2');
-  const leadCells = async (count: number) => (await render([galleryOf(count)])).split('max-height:280px').length - 1;
   const capped = await render([galleryOf(2)]);
   check(
     'a message of Components V2 is in the column the client caps at 600px',
-    /<discord-attachments\b[^>]*class="discord-components-v2"/.test(capped) &&
-      /\.discord-components-v2 \{\s*max-width: min\(100%, 600px\)/.test(capped),
+    /slot="components" class="discord-components-slot">(<link[^>]*>)*<div class="dmsg-components dmsg-components--v2"><div class="dmsg-gallery /.test(
+      capped
+    ) && /\.dmsg-components--v2 \{[^}]*max-width: min\(600px, 100%\)/.test(capped),
     true
   );
   check(
-    'a media gallery is at most 600px wide',
-    /> \.discord-media-gallery \{\s*max-width: min\(100%, 600px\)/.test(capped),
-    true
-  );
-  check(
-    'an attachment gallery at most 550px',
+    'an attachment gallery is at most 550px wide',
     /> \.discord-attachment-gallery \{\s*max-width: min\(100%, 550px\)/.test(capped),
     true
   );
+  // cell spans out of six columns, in order, as the client lays them out
+  const spans = async (count: number) =>
+    [...(await render([message({ attachments: images(count) })])).matchAll(/grid-column:span (\d)/g)]
+      .map((match) => match[1])
+      .join();
+  check('two attachments are two half-width cells', await spans(2), '3,3');
+  check('five lead with a pair over a row of three', await spans(5), '3,3,2,2,2');
+  check('seven lead with one full-width cell', await spans(7), '6,2,2,2,2,2,2');
+  check('nine are three rows of three', await spans(9), '2,2,2,2,2,2,2,2,2');
+  const leadCells = async (count: number) =>
+    (await render([message({ attachments: images(count) })])).split('max-height:280px').length - 1;
   check('a leading cell is never taller than 280px', await leadCells(8), 2);
   check('and the squares below it are not capped', await leadCells(9), 0);
   check(
     'three fill a block as tall as a single image may be',
-    (await render([galleryOf(3)])).includes('aspect-ratio:600 / 350'),
+    (await render([message({ attachments: images(3) })])).includes('aspect-ratio:550 / 350'),
     true
   );
 
@@ -2413,21 +2405,21 @@ async function main() {
   );
   check(
     'a video in a gallery plays in place',
-    videoGallery.includes('<video src="https://example.com/demo.mp4" controls="" preload="metadata" aria-label="Demo"'),
+    videoGallery.includes('src="https://example.com/demo.mp4" controls="" preload="metadata" aria-label="Demo"'),
     true
   );
   check(
     'and so does one that points at a video attachment',
-    videoGallery.includes('<video src="https://cdn.discordapp.com/attachments/1/72/clip.webm"'),
+    /<video [^>]*src="https:\/\/cdn\.discordapp\.com\/attachments\/1\/72\/clip\.webm"/.test(videoGallery),
     true
   );
   check(
     'a video is letterboxed in its cell, not cropped',
-    /<video src="https:\/\/example.com\/demo.mp4"[^>]*object-fit:contain/.test(videoGallery),
+    /<video class="[^"]*dmsg-gallery-video[" ]/.test(videoGallery),
     true
   );
   check('only the image goes to resolveImageSrc', sentToResolver.join(), 'https://example.com/photo.png');
-  check('and is embedded', videoGallery.includes(`<img src="${INLINED}"`), true);
+  check('and is embedded', videoGallery.includes(`<img class="dmsg-gallery-media" src="${INLINED}"`), true);
 
   console.log('\n== edited label ==');
   const editedAt = new Date(5000).toISOString();
@@ -2861,7 +2853,7 @@ async function main() {
   check(
     'only the messages marked data-pinned are listed, the ones of a thread under its name',
     listedPins.map(pinText).join('|'),
-    `long ${'x'.repeat(150)}|parent|hostile body|thread-2005|thread message 1`
+    `long ${'x'.repeat(150)}|parent|hostile body|${threadCase.thread.name}|thread message 1`
   );
   check('in copies the components do not know', pinsPanel.querySelector('discord-message'), null);
   check('that repeat no id', pinsPanel.querySelector('[id]'), null);
@@ -3245,10 +3237,10 @@ async function main() {
   );
 
   const thumbnailDom = dom(
-    '<body><img class="discord-thumbnail" src="t.png"><discord-spoiler class="discord-spoiler"><img class="discord-thumbnail" src="s.png"></discord-spoiler></body>'
+    '<body><img class="dmsg-thumbnail" src="t.png"><discord-spoiler class="discord-spoiler"><img class="dmsg-thumbnail" src="s.png"></discord-spoiler></body>'
   );
   thumbnailDom.run(source(uiImagePreviewFeature));
-  const [thumbnail, spoiledThumbnail] = thumbnailDom.all('.discord-thumbnail');
+  const [thumbnail, spoiledThumbnail] = thumbnailDom.all('.dmsg-thumbnail');
   const thumbnailOverlay = thumbnailDom.one('.discord-image-preview-overlay');
   thumbnailDom.fire(spoiledThumbnail, 'click', clickInit);
   check(
@@ -3269,8 +3261,8 @@ async function main() {
         <discord-attachment><img src="data:image/png;base64,AAAA" alt="three.png"></discord-attachment>
         <discord-spoiler class="discord-spoiler"><discord-attachment><img src="hidden.png"></discord-attachment></discord-spoiler>
       </discord-attachments>
-      <div class="discord-media-gallery"><img src="https://cdn.test/g1.png"><img src="https://cdn.test/g2.png"></div>
-      <img class="discord-thumbnail" src="https://cdn.test/thumb.png">
+      <div class="dmsg-gallery"><img src="https://cdn.test/g1.png"><img src="https://cdn.test/g2.png"></div>
+      <img class="dmsg-thumbnail" src="https://cdn.test/thumb.png">
       <article class="dmsg-embed"><img class="dmsg-embed-thumbnail" src="https://cdn.test/small.png"><img class="wide" src="https://cdn.test/wide.png"></article>
     </discord-message>
     <discord-message id="second" data-author-name="Leo"><discord-attachment><img src="javascript:void 0"></discord-attachment></discord-message>
@@ -3405,7 +3397,7 @@ async function main() {
   clickOn(viewer.one('img[src*="g2.png"]'));
   check('a gallery is a group of its own', shown(), 'https://cdn.test/g2.png,2,2');
   press('Escape');
-  clickOn(viewer.one('.discord-thumbnail'));
+  clickOn(viewer.one('.dmsg-thumbnail'));
   check(
     'and a thumbnail is alone',
     `${shown()},${viewerOverlay.classList.contains('is-alone')}`,

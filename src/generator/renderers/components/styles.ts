@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { ButtonStyle } from 'discord.js';
 
 export const containerStyle = {
   display: 'grid',
@@ -12,15 +11,6 @@ export const baseImageStyle = {
   position: 'relative',
   background: 'var(--dt-surface)',
 } satisfies CSSProperties;
-
-export const ButtonStyleMapping = {
-  [ButtonStyle.Primary]: 'primary',
-  [ButtonStyle.Secondary]: 'secondary',
-  [ButtonStyle.Success]: 'success',
-  [ButtonStyle.Danger]: 'destructive',
-  [ButtonStyle.Link]: 'link',
-  [ButtonStyle.Premium]: 'premium',
-} as const;
 
 export const globalStyles = `
   /* Voice message */
@@ -182,141 +172,13 @@ export const globalStyles = `
     min-width: 30px;
   }
 
-  /* Components V2 */
-  .discord-v2-container {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    box-sizing: border-box;
-    width: fit-content;
-    min-width: 0;
-    max-width: 100%;
-    padding: 16px;
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  /* a gallery has no width of its own, so it asks for the whole row */
-  .discord-v2-container:has(.discord-media-gallery) {
-    width: 100%;
-  }
-
-  .discord-v2-container.has-accent::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 4px;
-    background-color: var(--dt-accent);
-  }
-
-  .discord-text-display {
-    --dmsg-text-size: 14px;
-    --dmsg-text-line: 1.375;
-    font-size: var(--dmsg-text-size);
-    line-height: var(--dmsg-text-line);
-    overflow-wrap: anywhere;
-  }
-
-  /* the component around it already keeps its distance */
-  .discord-text-display .dmsg-heading--first {
-    margin-top: 0;
-  }
-
-  .discord-text-display .dmsg-heading--last {
-    margin-bottom: 0;
-  }
-
-  .discord-text-display :is(.dmsg-quote-text, .dmsg-code-block) {
-    max-width: none;
-  }
-
-  /* outside a container the client sets components V2 in a column as wide as its content, with full-size text */
-  discord-messages discord-attachments.discord-attachments:has(> .discord-text-display, > .discord-separator) {
-    grid-row-gap: 8px;
-  }
-
-  discord-messages
-    discord-attachments.discord-attachments:has(> .discord-text-display, > .discord-separator):not(
-      :has(> .discord-media-gallery)
-    ) {
-    width: fit-content;
-  }
-
-  /* the client caps the whole message, whatever its components are */
-  discord-messages .discord-components-v2 {
-    max-width: min(100%, 600px);
-  }
-
-  .discord-attachments > .discord-text-display {
-    --dmsg-text-size: 16px;
-  }
-
-  .discord-attachments > .discord-separator {
-    justify-self: stretch;
-  }
-
-  .discord-separator.is-large {
-    margin: 8px 0;
-  }
-
-  .discord-separator.has-divider {
-    border-bottom: 1px solid var(--dt-border);
-  }
-
-  .discord-section {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    width: 100%;
-  }
-
-  .discord-section-content {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .discord-section-accessory {
-    flex: none;
-  }
-
-  .discord-thumbnail {
-    display: block;
-    width: 85px;
-    height: 85px;
-    object-fit: cover;
-    border-radius: 8px;
-  }
-
-  .discord-media-gallery,
   .discord-attachment-gallery {
     max-width: 550px;
     border-radius: 8px;
     overflow: hidden;
   }
 
-  /* the client draws a Components V2 gallery up to 600px wide */
-  .discord-media-gallery {
-    max-width: 600px;
-  }
-
-  .discord-v2-container .discord-media-gallery {
-    max-width: none;
-  }
-
-  /* the rows of components sit 6px apart, 4px from the grid and 2px from here */
-  .discord-attachments > .discord-component-row + .discord-component-row {
-    margin-top: 2px;
-  }
-
-  /* fixed-width children (select menus, file cards) would otherwise stretch the column past a narrow screen */
+  /* fixed-width children (file cards) would otherwise stretch the column past a narrow screen */
   discord-messages .discord-message-content {
     min-width: 0;
   }
@@ -330,11 +192,7 @@ export const globalStyles = `
     max-width: 100%;
   }
 
-  /* the rule above is more specific than the galleries' own caps, so they are restated at its weight */
-  discord-messages discord-attachments.discord-attachments > .discord-media-gallery {
-    max-width: min(100%, 600px);
-  }
-
+  /* the rule above is more specific than the gallery's own cap, so it is restated at its weight */
   discord-messages discord-attachments.discord-attachments > .discord-attachment-gallery {
     max-width: min(100%, 550px);
   }
@@ -342,317 +200,6 @@ export const globalStyles = `
   discord-messages discord-attachments.discord-attachments > .discord-text-file {
     min-width: min(100%, 302px);
     max-width: min(100%, 956px);
-  }
-
-  discord-action-row.discord-action-row {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  /* Buttons */
-  .discord-button {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    height: 32px;
-    min-width: 0;
-    margin: 0;
-    padding: 3px 11px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    color: #fff !important;
-    font-family: var(--dt-font);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 18px;
-    text-align: center;
-    text-decoration: none !important;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 0.17s ease;
-  }
-
-  .discord-button-content,
-  .discord-button-launch {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .discord-button-emoji,
-  .discord-button-premium-icon {
-    width: 19px;
-    height: 19px;
-    margin-right: 4px;
-    flex-shrink: 0;
-  }
-
-  .discord-button-label {
-    line-height: 18px;
-  }
-
-  .discord-button-launch {
-    margin-left: 8px;
-  }
-
-  .discord-button-primary,
-  .discord-button-premium {
-    background-color: var(--dt-brand);
-  }
-  .discord-button-primary:hover,
-  .discord-button-premium:hover {
-    background-color: #4452bb;
-  }
-
-  .discord-button-secondary,
-  .discord-button-link {
-    background-color: var(--dt-mod-subtle);
-    border-color: rgba(153, 153, 153, 0.04);
-    color: var(--dt-text-strong) !important;
-  }
-  .discord-button-secondary:hover,
-  .discord-button-link:hover {
-    background-color: var(--dt-mod-normal);
-  }
-
-  .discord-button-success {
-    background-color: #008545;
-  }
-  .discord-button-success:hover {
-    background-color: #006b37;
-  }
-
-  .discord-button-destructive {
-    background-color: #d22d39;
-  }
-  .discord-button-destructive:hover {
-    background-color: #a9232e;
-  }
-
-  .discord-button-disabled,
-  .discord-button-disabled:hover {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  /* Select Menu */
-  .discord-select-menu {
-    position: relative;
-    box-sizing: border-box;
-    flex: 1 1 auto;
-    /* a fixed width, as the row shrinks to its content and would otherwise leave the menu as wide as its label */
-    width: 400px;
-    max-width: 100%;
-    min-width: 0;
-    color: var(--dt-text);
-    font-family: var(--dt-font);
-  }
-
-  .discord-select-menu-control {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: 40px;
-    padding: 8px 8px 8px 12px;
-    background-color: rgba(0, 0, 0, 0.12);
-    border: 1px solid var(--dt-border);
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 500;
-    cursor: default;
-    /* the summary's own marker, which the chevron replaces */
-    list-style: none;
-  }
-
-  .discord-select-menu-control::-webkit-details-marker {
-    display: none;
-  }
-
-  details.discord-select-menu > .discord-select-menu-control {
-    cursor: pointer;
-    user-select: none;
-  }
-
-  details.discord-select-menu[open] > .discord-select-menu-control {
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-
-  details.discord-select-menu[open] .discord-select-menu-chevron {
-    transform: rotate(180deg);
-  }
-
-  .discord-select-menu-control:focus-visible {
-    outline: 2px solid #5865f2;
-    outline-offset: 2px;
-  }
-
-  .discord-select-menu-disabled {
-    opacity: 0.5;
-  }
-
-  .discord-select-menu-disabled .discord-select-menu-control {
-    cursor: not-allowed;
-  }
-
-  .discord-select-menu-label {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--dt-text-interactive);
-  }
-
-  .discord-select-menu-label.has-value {
-    color: var(--dt-text-strong);
-  }
-
-  .discord-select-menu-value-emoji {
-    width: 22px;
-    height: 22px;
-    margin-right: 8px;
-    vertical-align: -5px;
-  }
-
-  /* a user, role or channel value reads like a typed one, after its 24px icon */
-  .discord-select-menu-label.has-value:has(.discord-select-menu-value-picture) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--dt-text);
-    font-weight: 400;
-  }
-
-  .discord-select-menu-value-picture {
-    display: inline-flex;
-    flex-shrink: 0;
-  }
-
-  .discord-select-menu-avatar {
-    flex-shrink: 0;
-    border-radius: 50%;
-  }
-
-  .discord-select-menu-icons {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 4px;
-    color: var(--dt-text);
-  }
-
-  .discord-select-menu-control.has-pills {
-    height: auto;
-    min-height: 40px;
-    /* with the 18px chevron this leaves the client's 42px on the right, so the chips wrap at the same width */
-    padding: 0 24px 6px 6px;
-  }
-
-  .discord-select-menu-pills {
-    display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  /* the room the client keeps for its search box, which pushes it onto a line of its own as here */
-  .discord-select-menu-pills::after {
-    content: '';
-    width: 93px;
-    height: 36px;
-  }
-
-  .discord-select-menu-pill {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    height: 30px;
-    margin: 4px 6px 0 0;
-    padding: 4px 8px;
-    border: 1px solid rgba(153, 153, 153, 0.04);
-    border-radius: 4px;
-    background: var(--dt-bg-low);
-    color: var(--dt-text-strong);
-    font-size: 14px;
-    line-height: 20px;
-  }
-
-  .discord-select-menu-pill > :first-child:not(.discord-select-menu-pill-label) {
-    margin-right: 8px;
-  }
-
-  .discord-select-menu-pill-remove {
-    margin-left: 8px;
-    color: var(--dt-text-interactive);
-  }
-
-  /* laid over what follows, as the client's list is, so opening a menu does not move the page */
-  .discord-select-menu-options {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    z-index: 20;
-    box-sizing: border-box;
-    max-height: 322px;
-    overflow-y: auto;
-    border: 1px solid var(--dt-border);
-    border-top: 0;
-    border-radius: 0 0 8px 8px;
-    background: var(--dt-surface);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.24);
-    color-scheme: dark;
-  }
-
-  .discord-select-menu-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px 12px;
-    box-sizing: border-box;
-  }
-
-  .discord-select-menu-option:hover,
-  .discord-select-menu-option.is-selected {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .discord-select-menu-option-copy {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .discord-select-menu-option-label {
-    overflow: hidden;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .discord-select-menu-option-description {
-    overflow: hidden;
-    color: var(--dt-text-muted);
-    font-size: 12px;
-    line-height: 16px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .discord-select-menu-option-emoji {
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
   }
 
   /* File attachment card */
@@ -1748,8 +1295,9 @@ export const globalStyles = `
     background-color: var(--dt-mod-normal);
   }
 
-  /* Embeds. A slot of the message, which the client separates by four pixels */
-  .discord-embed-slot {
+  /* Embeds and components. Slots of the message, which the client separates by four pixels */
+  .discord-embed-slot,
+  .discord-components-slot {
     margin: 2px 0;
   }
 
@@ -4488,15 +4036,6 @@ export const globalStyles = `
   }
 
   @media (max-width: 480px) {
-    .discord-select-menu {
-      max-width: 100%;
-      flex-basis: 100%;
-    }
-
-    .discord-button {
-      max-width: 100%;
-    }
-
     .discord-transcript-header-bar {
       padding: 8px 10px;
     }

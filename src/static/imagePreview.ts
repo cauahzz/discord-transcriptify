@@ -18,8 +18,8 @@ export const enableImagePreview = String.raw`
   const SELECTOR = [
     'discord-attachment img',
     '.discord-attachment-gallery img',
-    '.discord-media-gallery img',
-    '.discord-thumbnail',
+    '.dmsg-gallery img',
+    '.dmsg-thumbnail',
     '.dmsg-embed img',
     '.dmsg-embed-bare img',
   ].join(',');
@@ -97,7 +97,7 @@ export const enableImagePreview = String.raw`
 
   // the attachments of a message go together, and so do the images of one gallery or of one embed, without its thumbnail
   const placeOf = (image) =>
-    image.closest('.discord-thumbnail, .dmsg-embed-thumbnail, .discord-media-gallery, .dmsg-embed') || image.closest('discord-message');
+    image.closest('.dmsg-thumbnail, .dmsg-embed-thumbnail, .dmsg-gallery, .dmsg-embed') || image.closest('discord-message');
   const groupOf = (image) => {
     const place = placeOf(image);
     if (!place || place === image) return [image];

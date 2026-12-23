@@ -1,18 +1,5 @@
-import { ComponentType } from 'discord.js';
 import type { CSSProperties } from 'react';
 import { baseImageStyle, containerStyle } from './styles';
-
-const SELECT_LABEL_MAP = {
-  [ComponentType.UserSelect]: 'Select User',
-  [ComponentType.RoleSelect]: 'Select Role',
-  [ComponentType.MentionableSelect]: 'Select Mentionable',
-  [ComponentType.ChannelSelect]: 'Select Channel',
-  [ComponentType.StringSelect]: 'Make a Selection',
-} as const;
-
-export function getSelectTypeLabel(type: ComponentType): string {
-  return SELECT_LABEL_MAP[type as keyof typeof SELECT_LABEL_MAP] ?? 'Select Option';
-}
 
 /*
  * The client's mosaic, as measured in the client. One item keeps its own shape, up to 350px tall.
@@ -71,11 +58,10 @@ export function getImageStyle(idx: number, count: number): CSSProperties {
   return { ...baseImageStyle, gridColumn: 'span 2', aspectRatio: '1' };
 }
 
-/** The style of the image or video inside a cell. */
-export function getGalleryMediaStyle(count: number, video = false): CSSProperties {
+/** The style of the image inside a cell. */
+export function getGalleryMediaStyle(count: number): CSSProperties {
   if (count === 1) {
     return { display: 'block', width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: `${BLOCK_HEIGHT}px` };
   }
-  // the client crops an image to its cell but letterboxes a video
-  return { display: 'block', width: '100%', height: '100%', objectFit: video ? 'contain' : 'cover' };
+  return { display: 'block', width: '100%', height: '100%', objectFit: 'cover' };
 }

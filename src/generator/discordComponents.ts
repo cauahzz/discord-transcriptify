@@ -29,7 +29,6 @@ function createDiscordComponent(tagName: string): FunctionComponent<DiscordCompo
   return DiscordComponent;
 }
 
-export const DiscordActionRow = createDiscordComponent('discord-action-row');
 export const DiscordAttachment = createDiscordComponent('discord-attachment');
 export const DiscordAttachments = createDiscordComponent('discord-attachments');
 export const DiscordCommand = createDiscordComponent('discord-command');

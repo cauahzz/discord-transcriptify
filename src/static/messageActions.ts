@@ -12,7 +12,7 @@ export const enableMessageActions = String.raw`
   const NOT_TEXT = [
     'script, style, svg, button, details, audio, video',
     '.dmsg-embed, .dmsg-embed-bare, discord-attachment, discord-attachments, discord-reactions, discord-invite',
-    '.discord-attachment-gallery, .discord-media-gallery, .discord-invite, .discord-poll',
+    '.discord-attachment-gallery, .dmsg-components, .discord-invite, .discord-poll',
     '.discord-message-edited, .discord-forwarded-label, .discord-forwarded-meta',
   ].join(',');
   const BLOCK = /^(div|p|ul|ol|li|pre|blockquote|small|h[1-3])$/;

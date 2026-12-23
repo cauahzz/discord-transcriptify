@@ -1,213 +1,45 @@
-import { DiscordActionRow, DiscordSpoiler } from '../discordComponents';
-import {
-  ComponentType,
-  type APIMessage,
-  type Attachment as AttachmentType,
-  type Message,
-  type ThumbnailComponent,
-  type MessageActionRowComponent,
-  type TopLevelComponent,
-} from 'discord.js';
-import { emojiUrl } from 'discord-message-react';
+import type { APIMessage, APIMessageTopLevelComponent, Attachment, Message, TopLevelComponent } from 'discord.js';
+import { Components, DiscordProvider, type MessageAttachment } from 'discord-message-react';
+import { highlight } from 'discord-message-react/highlight';
 import React from 'react';
-import { formatBytes } from '../../utils/utils';
-import { FileCard } from './attachment';
-import DiscordSelectMenu from './components/Select Menu';
-import DiscordContainer from './components/Container';
-import DiscordSection from './components/section/Section';
-import DiscordMediaGallery from './components/Media Gallery';
-import DiscordSeparator from './components/Spacing';
-import DiscordButton from './components/Button';
-import DiscordThumbnail from './components/Thumbnail';
-import MessageContent from './content';
-import { resolveAttachmentReference } from '../../utils/attachmentReference';
-import { resolveImageUrl } from '../../utils/resolveImage';
 import type { RenderMessageContext } from '..';
-import { ButtonStyleMapping } from './components/styles';
+import { resolveData } from '../resolveData';
 
-// the last path segment, for a file whose attachment was not part of the message
-function fileNameOf(url: string): string | null {
-  try {
-    return decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '') || null;
-  } catch {
-    return null;
-  }
-}
+// Attachment#toJSON of discord.js has its own names for these
+const toMessageAttachment = ({ name, url, proxyURL, size, contentType }: Attachment): MessageAttachment => ({
+  filename: name,
+  url,
+  proxy_url: proxyURL,
+  size,
+  content_type: contentType ?? undefined,
+});
 
-export default function ComponentRow({
-  component,
-  id,
-  context,
-  attachments,
-  message,
-}: {
-  component: TopLevelComponent;
-  id: number;
-  context: RenderMessageContext;
-  attachments?: Map<string, AttachmentType>;
-  message?: Message;
-}) {
-  switch (component.type) {
-    case ComponentType.ActionRow:
-      return (
-        <div key={id} className="discord-component-row">
-          <DiscordActionRow>
-            <>
-              {(component.components ?? []).map((nestedComponent, id) => (
-                <Component
-                  component={nestedComponent}
-                  id={id}
-                  key={id}
-                  attachments={attachments}
-                  context={context}
-                  message={message}
-                />
-              ))}
-            </>
-          </DiscordActionRow>
-        </div>
-      );
-
-    case ComponentType.Container:
-      return (
-        <DiscordContainer key={id} accentColor={component.accentColor} spoiler={component.spoiler}>
-          <>
-            {(component.components ?? []).map((nestedComponent, id) => (
-              <ComponentRow
-                component={nestedComponent as TopLevelComponent}
-                id={id}
-                key={id}
-                context={context}
-                attachments={attachments}
-                message={message}
-              />
-            ))}
-          </>
-        </DiscordContainer>
-      );
-
-    case ComponentType.File: {
-      const { url: fileUrl, attachment: source } = resolveAttachmentReference(component.file.url, attachments);
-      // the API echoes the name and size on the component, which covers a file that is not among the attachments
-      const fileSize = source?.size ?? component.data.size;
-      const card = (
-        <FileCard
-          url={fileUrl}
-          name={source?.name ?? component.data.name ?? fileNameOf(fileUrl)}
-          size={fileSize === undefined ? undefined : formatBytes(fileSize)}
-          slotted={false}
-        />
-      );
-      return component.spoiler ? (
-        <DiscordSpoiler key={id}>{card}</DiscordSpoiler>
-      ) : (
-        <React.Fragment key={id}>{card}</React.Fragment>
-      );
-    }
-
-    case ComponentType.MediaGallery:
-      return (
-        <DiscordMediaGallery
-          component={component}
-          key={id}
-          attachments={attachments ?? new Map()}
-          resolveImageSrc={context.callbacks.resolveImageSrc}
-          message={message?.toJSON() as APIMessage}
-        />
-      );
-
-    case ComponentType.Section:
-      return (
-        <DiscordSection
-          key={id}
-          accessory={component.accessory}
-          id={id}
-          attachments={attachments}
-          context={context}
-          message={message}
-        >
-          {(component.components ?? []).map((nestedComponent, id) => (
-            <ComponentRow
-              component={nestedComponent as TopLevelComponent}
-              id={id}
-              key={id}
-              context={context}
-              attachments={attachments}
-              message={message}
-            />
-          ))}
-        </DiscordSection>
-      );
-
-    case ComponentType.Separator:
-      return <DiscordSeparator key={id} spacing={component.spacing} divider={component.divider} />;
-
-    case ComponentType.TextDisplay:
-      return (
-        <div key={id} className="discord-text-display">
-          <MessageContent content={component.content} context={context} />
-        </div>
-      );
-
-    default:
-      return null;
-  }
-}
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export async function Component({
-  component,
-  id,
-  attachments,
+export async function MessageComponents({
+  components: source,
+  attachments: files,
+  isV2,
   context,
   message,
+  inline = false,
 }: {
-  component: MessageActionRowComponent | ThumbnailComponent | { type: number; [key: string]: any };
-  id: number;
-  attachments?: Map<string, AttachmentType>;
+  components: TopLevelComponent[];
+  /** the files the components may point at; a forward has its own */
+  attachments: ReadonlyMap<string, Attachment>;
+  isV2: boolean;
   context: RenderMessageContext;
-  message?: Message;
+  message: Message;
+  /** set when they are not a direct child of the message element, where a slot would hide them */
+  inline?: boolean;
 }) {
-  switch (component.type) {
-    case ComponentType.Button:
-      return (
-        <DiscordButton
-          key={id}
-          // a style Discord adds later still draws as a neutral button
-          type={ButtonStyleMapping[(component as any).style as keyof typeof ButtonStyleMapping] ?? 'secondary'}
-          url={(component as any).url ?? undefined}
-          disabled={!!(component as any).disabled}
-          emoji={(component as any).emoji ? emojiUrl((component as any).emoji) : undefined}
-        >
-          {(component as any).label}
-        </DiscordButton>
-      );
+  const components = source.map((component) => component.toJSON() as APIMessageTopLevelComponent);
+  const attachments = [...files.values()].map(toMessageAttachment);
+  const data = await resolveData({ components, attachments }, context, message.toJSON() as APIMessage);
 
-    case ComponentType.StringSelect:
-    case ComponentType.UserSelect:
-    case ComponentType.RoleSelect:
-    case ComponentType.MentionableSelect:
-    case ComponentType.ChannelSelect:
-      return <DiscordSelectMenu key={id} component={component as any} context={context} />;
-
-    case ComponentType.Thumbnail: {
-      const mediaUrl = resolveAttachmentReference((component as any).media.url, attachments).url;
-      const thumbUrl = message
-        ? await resolveImageUrl(mediaUrl, context.callbacks.resolveImageSrc, message.toJSON() as APIMessage)
-        : mediaUrl;
-      if (thumbUrl === null) return undefined;
-      return (
-        <DiscordThumbnail
-          key={id}
-          url={thumbUrl}
-          description={(component as any).description ?? undefined}
-          spoiler={(component as any).spoiler}
-        />
-      );
-    }
-
-    default:
-      return undefined;
-  }
+  return (
+    <div slot={inline ? undefined : 'components'} className="discord-components-slot">
+      <DiscordProvider data={data} highlight={highlight}>
+        <Components components={components} attachments={attachments} isV2={isV2} />
+      </DiscordProvider>
+    </div>
+  );
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */

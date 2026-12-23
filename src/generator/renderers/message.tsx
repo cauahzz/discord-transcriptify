@@ -1,5 +1,4 @@
 import {
-  DiscordAttachments,
   DiscordCommand,
   DiscordMessage as DiscordMessageComponent,
   DiscordReaction,
@@ -17,7 +16,7 @@ import { commandInvocation } from '../../utils/commandInvocation';
 import { continuesGroup } from '../../utils/messageGroups';
 import { emptyMessageLabel, formatDate, threadNotice, hasFlag } from '../../utils/utils';
 import { Attachments } from './attachment';
-import ComponentRow from './components';
+import { MessageComponents } from './components';
 import DiscordPoll from './poll';
 import MessageContent from './content';
 import { DiscordEmbed } from './embed';
@@ -50,22 +49,10 @@ async function MessageBody({
   inline?: boolean;
 }) {
   const isComponentsV2 = hasFlag(source.flags, MessageFlags.IsComponentsV2);
-  const column = isComponentsV2 ? 'discord-components-v2' : undefined;
   // the client shows the image in the place of its link; the stylesheet does it, so an image that was left out keeps the link
   const isOnlyMedia =
     source.embeds.length === 1 && isBareEmbed(source.embeds[0].data) && ONLY_LINK.test(source.content.trim());
   const content = <MessageContent content={source.content} context={context} />;
-
-  const components = source.components.map((component, id) => (
-    <ComponentRow
-      key={id}
-      id={id}
-      component={component}
-      context={context}
-      attachments={source.attachments}
-      message={message}
-    />
-  ));
 
   return (
     <>
@@ -93,14 +80,16 @@ async function MessageBody({
           <DiscordEmbed embed={embed} context={context} message={message} inline={inline} key={id} />
         ))}
 
-      {components.length > 0 &&
-        (inline ? (
-          <div className={column}>{components}</div>
-        ) : (
-          <DiscordAttachments slot="components" className={column}>
-            {components}
-          </DiscordAttachments>
-        ))}
+      {source.components.length > 0 && (
+        <MessageComponents
+          components={source.components}
+          attachments={source.attachments}
+          isV2={isComponentsV2}
+          message={message}
+          context={context}
+          inline={inline}
+        />
+      )}
     </>
   );
 }

@@ -735,29 +735,6 @@ export const enableThreadModal = `
   closeButton.addEventListener('click', close);
 })();
 `;
-export const closeSelectMenus = `
-(() => {
-  const OPEN = 'details.discord-select-menu[open]';
-  const closeAll = (except) => {
-    document.querySelectorAll(OPEN).forEach((menu) => {
-      if (menu !== except) menu.removeAttribute('open');
-    });
-  };
-
-  // the menu opens and closes by itself; this adds what the client does around it:
-  // a click anywhere else, or on another menu, closes the one that is open
-  document.addEventListener('click', (event) => {
-    const inside = event.target instanceof Element ? event.target.closest('details.discord-select-menu') : null;
-    closeAll(inside);
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !document.querySelector(OPEN)) return;
-    event.preventDefault();
-    closeAll(null);
-  });
-})();
-`;
 export const applyServerTags = `
 (() => {
   const t = window.__transcript;

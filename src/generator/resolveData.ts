@@ -1,4 +1,5 @@
 import type { APIMessage } from 'discord.js';
+import type { MarkdownMode } from 'discord-message-markdown';
 import { findReferences, type DiscordData, type ReferencedMessage } from 'discord-message-react';
 import type { RenderMessageContext } from '.';
 import { resolveImageUrl } from '../utils/resolveImage';
@@ -23,17 +24,21 @@ export async function resolveData(
   part: ReferencedMessage,
   { callbacks, channel }: RenderMessageContext,
   /** whose images are in the part */
-  message?: APIMessage
+  message?: APIMessage,
+  mode?: MarkdownMode
 ): Promise<DiscordData> {
-  const references = findReferences(part);
+  const references = findReferences(part, mode);
 
   const [users, roles, channels, media] = await Promise.all([
     resolveEach(references.users, async (id) => {
       const user = await callbacks.resolveUser(id);
+      const member = 'guild' in channel ? channel.guild.members.cache.get(id) : undefined;
       // in a server the client shows the member's nickname
-      const nickname = 'guild' in channel ? channel.guild.members.cache.get(id)?.nickname : undefined;
-      const name = nickname ?? user?.displayName ?? user?.username;
-      return name ? { name } : null;
+      const name = member?.nickname ?? user?.displayName ?? user?.username;
+      // only the value of a menu shows the picture
+      const avatarUrl =
+        part.components && user ? (member ?? user).displayAvatarURL({ size: 32, extension: 'png' }) : undefined;
+      return name ? { name, avatarUrl } : null;
     }),
     resolveEach(references.roles, async (id) => {
       const role = await callbacks.resolveRole(id);
@@ -42,7 +47,9 @@ export async function resolveData(
     resolveEach(references.channels, async (id) => {
       const mentioned = await callbacks.resolveChannel(id);
       if (!mentioned) return null;
-      return mentioned.isDMBased() ? { name: 'DM Channel' } : { name: mentioned.name, type: mentioned.type };
+      return 'name' in mentioned && mentioned.name
+        ? { name: mentioned.name, type: mentioned.type }
+        : { name: 'DM Channel' };
     }),
     // null here is an answer: the callback asked for the image to be left out
     message

@@ -8,7 +8,7 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
-- Text and embeds are drawn by React components of our own, in the package
+- Text, embeds, buttons, menus and Components V2 are drawn by React components of our own, in the package
   [discord-message-react](https://github.com/cauahzz/discord-transcriptify/tree/main/packages/react), instead of
   the web components of discord-components. They no longer wait for a script to have their final shape.
 - They were compared with the client again. Headings have its sizes and the space around them, quotes and small
@@ -16,8 +16,13 @@ All notable changes to this project are listed here. The format follows
 - The date in the footer of an embed is written in the language and the time zone of whoever reads the page, with
   today and yesterday by their name.
 
+- In a container, small text and the lines of a paragraph have the smaller size the client gives them. A container
+  is as wide as the widest component of its message, and a menu with a person, a role or a channel in it is two
+  pixels taller.
+- A hidden image, file or container is blurred under its label, as in the client, and not a plain block.
+
 If you style or read the page from outside, the elements inside a message have new names: `.dmsg-embed` and not
-`discord-embed`, `.dmsg-mention` and not `discord-mention`, and so on.
+`discord-embed`, `.dmsg-mention` and not `discord-mention`, `.dmsg-button` and not `discord-button`, and so on.
 
 ## [1.5.1] - 2026-12-22
 

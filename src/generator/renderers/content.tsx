@@ -19,7 +19,7 @@ export default async function MessageContent({
   if (mode === 'reply' && content.length > REPLY_LENGTH) content = content.slice(0, REPLY_LENGTH) + '...';
 
   return (
-    <DiscordProvider data={await resolveData({ content }, context)} highlight={highlight}>
+    <DiscordProvider data={await resolveData({ content }, context, undefined, mode)} highlight={highlight}>
       <Markdown content={content} mode={mode} />
     </DiscordProvider>
   );

@@ -1,4 +1,5 @@
 import { DiscordAttachment, DiscordAttachments, DiscordSpoiler } from '../discordComponents';
+import { FileIcon } from 'discord-message-react';
 import React from 'react';
 import {
   type APIAttachment,
@@ -12,7 +13,6 @@ import type { AttachmentTypes } from '../../types';
 import { formatBytes } from '../../utils/utils';
 import { AttachmentGallery } from './components/AttachmentGallery';
 import { VoiceMessage } from './voice';
-import { FileIcon } from './fileIcons';
 import { TextFileCard } from './textFile';
 import { isTextFile } from '../../utils/textFiles';
 
@@ -179,24 +179,18 @@ export function FileCard({
   url,
   name,
   size,
-  slotted = true,
   audio = false,
 }: {
   url: string;
   name: string | null;
   size?: string;
-  /** off when the card sits inside another element, where a slot would hide it */
-  slotted?: boolean;
   /** adds a player under the name */
   audio?: boolean;
 }) {
   return (
-    <div
-      className={`discord-custom-file-base${audio ? ' discord-audio-card' : ''}`}
-      slot={slotted ? 'attachment' : undefined}
-    >
+    <div className={`discord-custom-file-base${audio ? ' discord-audio-card' : ''}`} slot="attachment">
       <div className="discord-custom-file-icon">
-        <FileIcon name={name} audio={audio} />
+        <FileIcon name={name} isAudio={audio} />
       </div>
       <div className="discord-custom-file-inner">
         <FileName url={url} name={name} />
