@@ -1,79 +1,171 @@
 'use client';
-import type { APIMessage, APIUser } from 'discord-api-types/v10';
-import React from 'react';
-import { hexColor } from './color.js';
+import type { APIMessage, APIMessageSnapshotFields } from 'discord-api-types/v10';
+import React, { type ReactNode } from 'react';
+import { authorOf, type JsonAuthor } from './author.js';
+import { Attachments } from './AttachmentList.js';
+import { placeFiles } from './attachments.js';
 import { Components } from './Components.js';
-import { entryOf, mediaSource, useDiscord } from './context.js';
+import { entryOf, useDiscord } from './context.js';
 import { Embed } from './Embed.js';
 import { isBareEmbed } from './embedLayout.js';
-import { Icon, VERIFIED_ICON } from './icons.js';
+import { COMPONENTS_V2, VOICE_MESSAGE } from './flags.js';
+import { Forwarded } from './Forwarded.js';
+import { InvalidInvite, InviteCard } from './InviteCard.js';
+import { findInviteCodes } from './invites.js';
 import { Markdown } from './Markdown.js';
-import { DateText } from './Timestamp.js';
+import { MessageFrame } from './MessageFrame.js';
+import { Poll } from './Poll.js';
+import { Reactions } from './Reactions.js';
+import { CommandLine, Reply } from './Reply.js';
+import { Sticker } from './Sticker.js';
+import { ThreadCard } from './ThreadCard.js';
+import { VoiceMessage } from './VoiceMessage.js';
 
 /** What is drawn of a message. A preview that is still being written has no more than this either. */
 export type DrawnMessage = {
-  author: Pick<APIUser, 'id' | 'username'> & Partial<APIUser>;
+  author: JsonAuthor;
 } & Partial<Omit<APIMessage, 'author'>>;
 
-export type MessageProps = { message: DrawnMessage };
-
-const COMPONENTS_V2 = 1 << 15;
-const VERIFIED_BOT = 1 << 16;
-const CDN = 'https://cdn.discordapp.com';
+export type MessageProps = {
+  message: DrawnMessage;
+  /** of the same author as the message right before it, whose name and picture are not repeated */
+  isContinuation?: boolean;
+};
 
 // an address, or a masked link
 const ONLY_LINK = /^(?:https?:\/\/\S+|\[[^\]\n]+\]\(<?https?:\/\/[^\s)]+\))$/;
 
-/** The avatar of a person, or the one Discord gives to who has none. */
-export function avatarUrl({ id, avatar, discriminator }: DrawnMessage['author']): string {
-  if (avatar) return `${CDN}/avatars/${id}/${avatar}.png?size=80`;
-  if (discriminator && Number(discriminator)) return `${CDN}/embed/avatars/${Number(discriminator) % 5}.png`;
-  // in the preview of a site the id may be anything
-  const index = /^\d{1,20}$/.test(id) ? Number((BigInt(id) >> BigInt(22)) % BigInt(6)) : 0;
-  return `${CDN}/embed/avatars/${index}.png`;
+/** Whether the text is only the link to the image under it, which the client shows in the place of the link. */
+export function isOnlyMedia({ content, embeds }: Pick<DrawnMessage, 'content' | 'embeds'>): boolean {
+  return embeds?.length === 1 && isBareEmbed(embeds[0]) && ONLY_LINK.test(content?.trim() ?? '');
 }
 
-/** A message: who sent it and when, its text, its embeds and its components. */
-export function Message({ message }: MessageProps) {
+/** The cards of the invites in a text, for the ones the data has. */
+export function Invites({ content }: { content: string }) {
+  const { data } = useDiscord();
+  return (
+    <>
+      {findInviteCodes(content).map((code) => {
+        const invite = entryOf(data.invites, code);
+        if (invite === undefined) return null;
+        return invite ? <InviteCard key={code} code={code} invite={invite} /> : <InvalidInvite key={code} />;
+      })}
+    </>
+  );
+}
+
+type Body = DrawnMessage | APIMessageSnapshotFields;
+
+/** The text and what is under it, which a message has of its own or of the one it forwards. */
+function partsOf(body: Body): { text: ReactNode; accessories: ReactNode[] } {
+  const { content, flags = 0 } = body;
+  const attachments = body.attachments ?? [];
+  const { embeds, rest } = placeFiles(body.embeds ?? [], attachments);
+  const components = body.components ?? [];
+  const accessories: ReactNode[] = [];
+
+  // a message made of components has no other content
+  if ((flags & COMPONENTS_V2) !== 0) {
+    accessories.push(<Components key="components" components={components} attachments={attachments} isV2 />);
+    return { text: undefined, accessories };
+  }
+
+  if (content && findInviteCodes(content).length > 0) accessories.push(<Invites key="invites" content={content} />);
+  if ((flags & VOICE_MESSAGE) !== 0) {
+    attachments.forEach(({ url, waveform, duration_secs: duration }, i) =>
+      accessories.push(<VoiceMessage key={`voice-${i}`} url={url} waveform={waveform} duration={duration} />)
+    );
+  } else if (rest.length > 0) {
+    accessories.push(<Attachments key="attachments" attachments={rest} />);
+  }
+  embeds.forEach((embed, i) => accessories.push(<Embed key={`embed-${i}`} embed={embed} />));
+  body.sticker_items?.forEach((sticker) =>
+    accessories.push(<Sticker key={`sticker-${sticker.id}`} sticker={sticker} />)
+  );
+  if (components.length > 0) {
+    accessories.push(<Components key="components" components={components} attachments={attachments} />);
+  }
+  return { text: content && !isOnlyMedia(body) ? <Markdown content={content} /> : undefined, accessories };
+}
+
+const isWebhook = ({ webhook_id, interaction_metadata, interaction }: DrawnMessage) =>
+  // the answer to a command comes through a webhook too, but from the app itself
+  Boolean(webhook_id && !interaction_metadata && !interaction);
+
+/** What the message is about: the command it answers, or the message it replies to. */
+function Above({ message }: { message: DrawnMessage }) {
   const { data, labels } = useDiscord();
-  const { author, content, embeds = [], components = [], attachments = [], flags = 0 } = message;
-  const known = message.webhook_id ? undefined : entryOf(data.users, author.id);
-  const avatar = mediaSource(data, known?.avatarUrl ?? avatarUrl(author));
-  const color = known?.color ? hexColor(known.color) : undefined;
-  const isV2 = (flags & COMPONENTS_V2) !== 0;
-  const isApp = Boolean(author.bot || message.webhook_id);
-  const isVerified = ((author.public_flags ?? 0) & VERIFIED_BOT) !== 0;
-  const seconds = message.timestamp ? Date.parse(message.timestamp) / 1000 : NaN;
-  // the client shows an image in the place of the link to it
-  const isOnlyMedia = embeds.length === 1 && isBareEmbed(embeds[0]) && ONLY_LINK.test(content?.trim() ?? '');
+  // the newer of the two does not say which command it was
+  const user = message.interaction?.user ?? message.interaction_metadata?.user;
+  const isCommand = message.interaction || Number(message.interaction_metadata?.type) === 2;
+  if (user && isCommand) {
+    return <CommandLine user={authorOf(user, data, false)} command={message.interaction?.name} />;
+  }
+
+  // a forward has a reference as well
+  if (!message.message_reference || message.message_snapshots?.length) return null;
+  const replied: DrawnMessage | null | undefined = message.referenced_message;
+  // a pin or a followed channel refers to a message without showing it
+  if (replied === undefined) return null;
+  if (replied === null)
+    return (
+      <Reply>
+        <em>{labels.notLoaded}</em>
+      </Reply>
+    );
+  return (
+    <Reply
+      author={authorOf(replied.author, data, isWebhook(replied))}
+      isPinged={message.mentions?.some(({ id }) => id === replied.author.id)}
+      isEdited={Boolean(replied.edited_timestamp)}
+      hasAttachment={Boolean(replied.attachments?.length)}
+    >
+      {replied.content ? (
+        <Markdown content={replied.content} mode="reply" />
+      ) : (
+        <em>{replied.sticker_items?.length ? labels.seeSticker : labels.seeAttachment}</em>
+      )}
+    </Reply>
+  );
+}
+
+/**
+ * A message, from the JSON of the API. The lines about the channel, such as a pin or someone who joined, only have a
+ * number in the JSON, and are for `SystemMessage`.
+ */
+export function Message({ message, isContinuation }: MessageProps) {
+  const { data } = useDiscord();
+  const { poll, thread, reactions } = message;
+  const snapshots = message.message_snapshots ?? [];
+  const { text, accessories } = snapshots.length > 0 ? { text: undefined, accessories: [] } : partsOf(message);
+
+  snapshots.forEach(({ message: snapshot }, i) => {
+    const forwarded = partsOf(snapshot);
+    accessories.push(
+      <Forwarded key={`forwarded-${i}`} timestamp={snapshot.timestamp}>
+        {forwarded.text}
+        {forwarded.accessories}
+      </Forwarded>
+    );
+  });
+  if (poll) accessories.push(<Poll key="poll" poll={poll} />);
+  if (reactions?.length) accessories.push(<Reactions key="reactions" reactions={reactions} />);
+  if (thread && 'name' in thread && thread.name) {
+    const count = 'message_count' in thread ? thread.message_count : undefined;
+    accessories.push(<ThreadCard key="thread" name={thread.name} messageCount={count} />);
+  }
 
   return (
-    <article className="dmsg-message">
-      {avatar && <img className="dmsg-message-avatar" src={avatar} alt="" />}
-      <div className="dmsg-message-header">
-        <span className="dmsg-message-author" style={color ? { color } : undefined}>
-          {known?.name ?? author.global_name ?? author.username}
-        </span>
-        {isApp && (
-          <span className="dmsg-app-tag">
-            {isVerified && <Icon className="dmsg-app-tag-icon" paths={VERIFIED_ICON} viewBox="0 0 16 15.2" />}
-            {labels.app}
-          </span>
-        )}
-        {!Number.isNaN(seconds) && <DateText className="dmsg-message-time" timestamp={seconds} format="message" />}
-      </div>
-      {!isV2 && content && !isOnlyMedia && (
-        <div className="dmsg-message-content">
-          <Markdown content={content} />
-          {message.edited_timestamp && <span className="dmsg-message-edited">{labels.edited}</span>}
-        </div>
-      )}
-      {(embeds.length > 0 || components.length > 0) && (
-        <div className="dmsg-message-accessories">
-          {!isV2 && embeds.map((embed, i) => <Embed key={i} embed={embed} />)}
-          <Components components={components} attachments={attachments} isV2={isV2 || undefined} />
-        </div>
-      )}
-    </article>
+    <MessageFrame
+      author={authorOf(message.author, data, isWebhook(message))}
+      timestamp={message.timestamp}
+      above={<Above message={message} />}
+      accessories={accessories.length > 0 ? accessories : undefined}
+      isEdited={Boolean(message.edited_timestamp)}
+      isContinuation={isContinuation}
+      isHighlighted={message.mention_everyone}
+    >
+      {text}
+    </MessageFrame>
   );
 }

@@ -93,8 +93,12 @@ export function SelectMenu({ component }: { component: APISelectMenuComponent })
   const chosen = options.filter((option) => option.isSelected);
   const isString = component.type === STRING_SELECT;
   // what can be more than one is a chip each
-  const hasPills = !isString && chosen.length > 0 && (component.max_values ?? 1) > 1;
-  const controlClass = hasPills ? 'dmsg-select-control dmsg-select-control--pills' : 'dmsg-select-control';
+  const isMultiple = (component.max_values ?? 1) > 1;
+  const hasPills = isMultiple && chosen.length > 0;
+  const controlClasses = ['dmsg-select-control'];
+  if (hasPills) controlClasses.push(isString ? 'dmsg-select-control--tags' : 'dmsg-select-control--pills');
+  else if (isMultiple && !isString) controlClasses.push('dmsg-select-control--multiple');
+  const controlClass = controlClasses.join(' ');
 
   const control = (
     <>
@@ -102,9 +106,10 @@ export function SelectMenu({ component }: { component: APISelectMenuComponent })
         <ul className="dmsg-select-pills">
           {chosen.map((option, i) => (
             <li key={i} className="dmsg-select-pill">
+              {option.emoji && <ComponentEmoji className="dmsg-select-emoji" emoji={option.emoji} />}
               {option.picture}
               <span>{option.label}</span>
-              <Icon className="dmsg-select-remove" paths={CLOSE_ICON} />
+              {!isString && <Icon className="dmsg-select-remove" paths={CLOSE_ICON} />}
             </li>
           ))}
         </ul>

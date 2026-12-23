@@ -168,7 +168,7 @@ export function Embed({ embed }: EmbedProps) {
             <span className="dmsg-embed-footer-text">
               {footer?.text}
               {footer?.text && hasDate && <span className="dmsg-embed-footer-separator">•</span>}
-              {hasDate && <DateText timestamp={seconds} format="message" />}
+              {hasDate && <DateText timestamp={seconds} format="calendar" />}
             </span>
           </div>
         )}

@@ -10,17 +10,20 @@ export function Mention({ children }: { children: ReactNode }) {
 }
 
 export function UserMention({ id }: { id: string }) {
-  const user = entryOf(useDiscord().data.users, id);
+  const { data, labels } = useDiscord();
   return (
     <span className="dmsg-mention" data-user-id={id}>
-      @{user ? user.name : `<@${id}>`}
+      @{entryOf(data.users, id)?.name ?? labels.unknownUser}
     </span>
   );
 }
 
 export function RoleMention({ id, isPlain = false }: { id: string; isPlain?: boolean }) {
-  const role = entryOf(useDiscord().data.roles, id);
-  const color = role?.color && !isPlain ? hexColor(role.color) : undefined;
+  const { data, labels } = useDiscord();
+  const role = entryOf(data.roles, id);
+  // the client leaves this one as text, unlike a user or a channel
+  if (!role) return <span data-role-id={id}>@{labels.unknownRole}</span>;
+  const color = role.color && !isPlain ? hexColor(role.color) : undefined;
   return (
     <span
       className={color ? 'dmsg-mention dmsg-mention--colored' : 'dmsg-mention'}
@@ -28,17 +31,18 @@ export function RoleMention({ id, isPlain = false }: { id: string; isPlain?: boo
       style={color ? { color, backgroundColor: `${color}1a` } : undefined}
       data-role-id={id}
     >
-      @{role ? role.name : `<@&${id}>`}
+      @{role.name}
     </span>
   );
 }
 
 export function ChannelMention({ id }: { id: string }) {
-  const channel = entryOf(useDiscord().data.channels, id);
+  const { data, labels } = useDiscord();
+  const channel = entryOf(data.channels, id);
   return (
     <span className="dmsg-mention" data-channel-id={id}>
       <Icon className="dmsg-mention-icon" paths={channelIcon(channel?.type)} />
-      {channel ? channel.name : `<#${id}>`}
+      {channel ? channel.name : <em>{labels.unknownChannel}</em>}
     </span>
   );
 }

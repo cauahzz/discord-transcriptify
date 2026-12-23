@@ -11,7 +11,7 @@ import type {
 } from 'discord-api-types/v10';
 import React, { type CSSProperties } from 'react';
 import { hexColor } from './color.js';
-import { resolveMedia, type MessageAttachment } from './attachments.js';
+import { ATTACHMENT_SCHEME, resolveMedia, type MessageAttachment } from './attachments.js';
 import { Button } from './Button.js';
 import {
   ACTION_ROW,
@@ -133,7 +133,7 @@ function Section({ component, attachments }: Drawn<APISectionComponent>) {
   const { accessory } = component;
   return (
     <div className="dmsg-section">
-      <div className="dmsg-section-text">
+      <div className={accessory?.type === BUTTON ? 'dmsg-section-text dmsg-section-text--button' : 'dmsg-section-text'}>
         {component.components?.map((nested, i) => (
           <Component key={i} component={nested} attachments={attachments} />
         ))}
@@ -154,6 +154,8 @@ function Thumbnail({ component, attachments }: Drawn<APIThumbnailComponent>) {
 
 // for a file that is not among those of the message
 function fileNameOf(url: string | undefined): string | undefined {
+  // one that is still to be sent with the message
+  if (url?.startsWith(ATTACHMENT_SCHEME)) return url.slice(ATTACHMENT_SCHEME.length) || undefined;
   try {
     return decodeURIComponent(new URL(url ?? '').pathname.split('/').pop() ?? '') || undefined;
   } catch {

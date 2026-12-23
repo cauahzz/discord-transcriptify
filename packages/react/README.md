@@ -45,19 +45,31 @@ A whole message, with its author, takes the JSON you would send:
 Both kinds of components work, the rows of buttons and menus and Components V2. A button that is not a link does
 nothing, and a menu opens to show its options.
 
-| Component      | Props                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `Message`      | `message`: `author`, `content`, `embeds`, `components`, `attachments`, `flags` and the dates |
-| `Components`   | `components`, the `attachments` they point at, and `isV2`                                    |
-| `Markdown`     | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads      |
-| `Embed`        | `embed`                                                                                      |
-| `Button`       | `component`                                                                                  |
-| `SelectMenu`   | `component`                                                                                  |
-| `MediaGallery` | `items`, `attachments`                                                                       |
-| `FileCard`     | `name`, `url`, `size` in bytes                                                               |
-| `CodeBlock`    | `code`, `language`                                                                           |
-| `Timestamp`    | `timestamp` in seconds, `format`                                                             |
-| `Spoiler`      | `children`, and `isBlock` for anything that is not text                                      |
+| Component      | Props                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------- |
+| `Message`      | `message` as the API gives it, or only the parts you have; `isContinuation` groups it   |
+| `Attachments`  | `attachments`                                                                           |
+| `Poll`         | `poll`                                                                                  |
+| `Sticker`      | `sticker`                                                                               |
+| `Reactions`    | `reactions`: the `emoji` and the `count` of each                                        |
+| `InviteCard`   | `code`, and `invite` as `GET /invites/{code}` gives it                                  |
+| `Components`   | `components`, the `attachments` they point at, and `isV2`                               |
+| `Markdown`     | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads |
+| `Embed`        | `embed`                                                                                 |
+| `Button`       | `component`                                                                             |
+| `SelectMenu`   | `component`                                                                             |
+| `MediaGallery` | `items`, `attachments`                                                                  |
+| `FileCard`     | `name`, `url`, `size` in bytes                                                          |
+| `CodeBlock`    | `code`, `language`                                                                      |
+| `Timestamp`    | `timestamp` in seconds, `format`                                                        |
+| `Spoiler`      | `children`, and `isBlock` for anything that is not text                                 |
+
+A message shows the one it answers, what it forwards, its poll, stickers, reactions and thread when the JSON has them.
+The parts are there too, for a message that comes from somewhere else: `MessageFrame` is the author, the time and the
+place of the rest, and `Reply`, `CommandLine`, `Forwarded`, `ThreadCard`, `VoiceMessage` and `TextFileCard` go in it.
+
+A system message, such as someone joining, comes without its sentence in the API. `SystemMessage` draws the line, with
+an `icon` and the sentence you write.
 
 ## Names and images
 
@@ -77,11 +89,14 @@ make and hand to the browser:
 </DiscordProvider>
 ```
 
-What is missing is drawn as its code, `<@123456789012345678>`. An address in `media` takes the place of the one in the
+What is missing is drawn as the client draws who it does not know, `@unknown-user`. An address in `media` takes the place of the one in the
 JSON, and `null` leaves the image out.
 
-`findReferences({ content, embeds, components, attachments })` says what there is to look up: the `users`, `roles` and `channels` by id, the
-`media` with their sizes, and the `emojis`. It can be called on a server.
+The data also takes `invites`, by code, for the cards of invite links, and `textFiles`, by address, with the start of
+each text file. Without them, the link stays alone and the file has the card of any other.
+
+`findReferences(message)` says what there is to look up: the `users`, `roles` and `channels` by id, the `media` with
+their sizes, the `emojis` and the `invites`. It can be called on a server.
 
 The provider also takes:
 

@@ -5,10 +5,19 @@ import type {
   APIThumbnailComponent,
 } from 'discord-api-types/v10';
 import { parseMarkdown, type MarkdownMode, type MarkdownNode } from 'discord-message-markdown';
+import { COMPONENTS_V2 } from './flags.js';
 import { ACTION_ROW, CONTAINER, MEDIA_GALLERY, SECTION, TEXT_DISPLAY, THUMBNAIL } from './componentTypes.js';
-import { GALLERY_LIMIT, isVideo, resolveMedia, type MessageAttachment } from './attachments.js';
+import {
+  attachmentKind,
+  GALLERY_LIMIT,
+  isVideo,
+  placeFiles,
+  resolveMedia,
+  type MessageAttachment,
+} from './attachments.js';
 import { embedImages, embedParts } from './embedLayout.js';
 import { emojiUrl } from './emoji.js';
+import { findInviteCodes } from './invites.js';
 
 const sizeOf = (media: { width?: number | null; height?: number | null } | undefined) => ({
   width: media?.width ?? undefined,
@@ -24,16 +33,32 @@ export type References = {
   media: MediaReference[];
   /** the addresses of the emoji in the text */
   emojis: string[];
+  /** the codes of the invites that have a card */
+  invites: string[];
 };
 
 export type MediaReference = { url: string; width?: number; height?: number };
 
 export type ReferencedMessage = {
+  author?: { id: string };
+  webhook_id?: string;
+  /** the message it replies to */
+  referenced_message?: ReferencedMessage | null;
+  /** the messages it forwards */
+  message_snapshots?: { message: ReferencedMessage }[] | null;
+  flags?: number;
   content?: string | null;
   embeds?: APIEmbed[] | null;
   components?: APIMessageTopLevelComponent[] | null;
   attachments?: MessageAttachment[] | null;
 };
+
+/** What the line over a reply shows of the message it answers. */
+const lineOf = ({ author, webhook_id, content }: ReferencedMessage): ReferencedMessage => ({
+  author,
+  webhook_id,
+  content,
+});
 
 /**
  * What has to be known to draw a message, so that it can be looked up before: the ids become the `users`, `roles` and
@@ -43,13 +68,14 @@ export type ReferencedMessage = {
 export function findReferences(message: ReferencedMessage, mode?: MarkdownMode): References {
   // null while they are being written
   const { content } = message;
-  const embeds = message.embeds ?? [];
   const components = message.components ?? [];
   const attachments = message.attachments ?? [];
+  const { embeds } = placeFiles(message.embeds ?? [], attachments);
   const users = new Set<string>();
   const roles = new Set<string>();
   const channels = new Set<string>();
   const emojis = new Set<string>();
+  const invites = new Set<string>();
   const media = new Map<string, MediaReference>();
 
   const visit = (node: MarkdownNode) => {
@@ -72,7 +98,10 @@ export function findReferences(message: ReferencedMessage, mode?: MarkdownMode):
     if (!known || (width ?? 0) > (known.width ?? 0)) media.set(url, { url, width, height });
   };
 
+  if (message.author && !message.webhook_id) users.add(message.author.id);
   read(content, mode);
+  const isV2 = ((message.flags ?? 0) & COMPONENTS_V2) !== 0;
+  if (content && mode !== 'reply' && !isV2) findInviteCodes(content).forEach((code) => invites.add(code));
   for (const embed of embeds) {
     read(embed.title, 'title');
     // the client leaves out what a video says of itself
@@ -117,11 +146,32 @@ export function findReferences(message: ReferencedMessage, mode?: MarkdownMode):
   };
   components.forEach(explore);
 
+  // with components they are drawn only where one of them asks for a file
+  if (!isV2) {
+    attachments.forEach((attachment) => {
+      if (attachmentKind(attachment, attachment.url) === 'image') show(attachment.url, sizeOf(attachment));
+    });
+  }
+
+  const inside = [
+    ...(message.message_snapshots ?? []).map((snapshot) => findReferences(snapshot.message)),
+    ...(message.referenced_message ? [findReferences(lineOf(message.referenced_message), 'reply')] : []),
+  ];
+  for (const found of inside) {
+    found.users.forEach((id) => users.add(id));
+    found.roles.forEach((id) => roles.add(id));
+    found.channels.forEach((id) => channels.add(id));
+    found.emojis.forEach((url) => emojis.add(url));
+    found.invites.forEach((code) => invites.add(code));
+    found.media.forEach((entry) => show(entry.url, entry));
+  }
+
   return {
     users: [...users],
     roles: [...roles],
     channels: [...channels],
     media: [...media.values()],
     emojis: [...emojis],
+    invites: [...invites],
   };
 }

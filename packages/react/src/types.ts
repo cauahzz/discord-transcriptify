@@ -1,10 +1,14 @@
 import type { ChannelType } from 'discord-api-types/v10';
+import type { InviteData } from './invites.js';
+import type { TextFileData } from './textFile.js';
 
 export type DiscordUserData = {
   name: string;
   avatarUrl?: string;
   /** of the name above a message, which is the color of the highest role that has one */
   color?: number;
+  /** of the highest role that has one */
+  roleIcon?: { url: string; name?: string };
 };
 
 export type DiscordRoleData = {
@@ -25,6 +29,10 @@ export type DiscordData = {
   channels?: Record<string, DiscordChannelData>;
   /** the address to use for each one in the JSON; null leaves the image out */
   media?: Record<string, string | null>;
+  /** by the code of the invite; null is one that is invalid or has expired, and without an entry only the link is shown */
+  invites?: Record<string, InviteData | null>;
+  /** the start of a text file, by its address, which its card shows */
+  textFiles?: Record<string, TextFileData>;
 };
 
 /** The words of the client that are not in the message. */
@@ -34,6 +42,9 @@ export type DiscordLabels = {
   browseChannels: string;
   serverGuide: string;
   linkedRoles: string;
+  unknownUser: string;
+  unknownRole: string;
+  unknownChannel: string;
   watchVideo: string;
   app: string;
   edited: string;
@@ -45,6 +56,23 @@ export type DiscordLabels = {
   selectRole: string;
   selectMentionable: string;
   selectChannel: string;
+  used: string;
+  aCommand: string;
+  notLoaded: string;
+  seeAttachment: string;
+  seeSticker: string;
+  animatedSticker: string;
+  selectAnswer: string;
+  selectAnswers: string;
+  vote: string;
+  votes: string;
+  pollCloses: string;
+  pollOpen: string;
+  finalResults: string;
+  forwarded: string;
+  message: string;
+  messages: string;
+  seeThread: string;
 };
 
 /** The HTML of a colored code, or null to leave it plain. It goes into the page as it is, so it has to be escaped. */

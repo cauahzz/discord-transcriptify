@@ -38,7 +38,8 @@ const NARROWING_WIDTH = 300;
 const FRAME = 32;
 
 // it goes into a style, and the JSON may be what someone wrote
-const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+export const isSize = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 /**
  * How large the media of an embed is, for the stylesheet: it cannot tell before the image loads, and the embed itself

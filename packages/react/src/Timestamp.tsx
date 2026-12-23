@@ -7,7 +7,7 @@ import { formatTimestamp, type DateStyle } from './formatTimestamp.js';
 const UPDATE_EVERY = 30_000;
 
 // what a server writes for the styles that depend on when they are read
-const ABSOLUTE: Partial<Record<DateStyle, DateStyle>> = { R: 'f', message: 's' };
+const ABSOLUTE: Partial<Record<DateStyle, DateStyle>> = { R: 'f', message: 's', calendar: 's' };
 
 /** A date that is written again in the browser, which knows the language and the time zone of the reader. */
 export function DateText({

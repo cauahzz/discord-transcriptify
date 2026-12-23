@@ -6,10 +6,11 @@ import { formatTimestamp } from './formatTimestamp.js';
  */
 export const browserScript = `(() => {
   const format = ${formatTimestamp.toString()};
+  // one without a role is a copy that something else answers for
   const HIDDEN = 'dmsg-spoiler--hidden';
 
   const reveal = (event) => {
-    const spoiler = event.target instanceof Element ? event.target.closest('.' + HIDDEN) : null;
+    const spoiler = event.target instanceof Element ? event.target.closest('.' + HIDDEN + '[role]') : null;
     if (!spoiler) return;
     event.preventDefault();
     event.stopPropagation();

@@ -6,4 +6,5 @@ All notable changes to this package are listed here. The format follows
 
 ## [Unreleased]
 
-First version: the markdown, the embeds and the components of a message, and the message around them.
+First version: a whole message, with its markdown, embeds, components, files, voice, poll, stickers, reactions, reply,
+forward, thread and invites, each of them also on its own, and the lines the client writes about the channel.

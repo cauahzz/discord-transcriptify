@@ -1,7 +1,10 @@
 import type { TimestampStyle } from 'discord-message-markdown';
 
-/** The styles of the markdown, and the one the client has for when a message was sent. */
-export type DateStyle = TimestampStyle | 'message';
+/**
+ * The styles of the markdown, and two of the client. `message` is beside a name, where today is only the hour, and
+ * `calendar`, as under an embed, says that it is today.
+ */
+export type DateStyle = TimestampStyle | 'message' | 'calendar';
 
 /**
  * A date as the client writes it. `browserScript` puts the source of this function in a page, so it can only use what
@@ -85,6 +88,7 @@ export function formatTimestamp(
     const dayOf = (day: Date) => absolute(styles.d, day, language, zone);
     const daysAgo = [0, 1].find((days) => dayOf(new Date(Date.now() - days * 86400000)) === dayOf(date));
     if (daysAgo === undefined) return absolute(styles.s, date, language, zone);
+    if (daysAgo === 0 && format === 'message') return absolute(styles.t, date, language, zone);
     const formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
     const day = formatter.format(-daysAgo, 'day');
     const between: Record<string, string> = { en: ' at ', pt: ' às ' };
@@ -98,7 +102,7 @@ export function formatTimestamp(
 
   const write = (language?: string, zone?: string) => {
     if (format === 'R') return relative(language);
-    if (format === 'message') return sent(language, zone);
+    if (format === 'message' || format === 'calendar') return sent(language, zone);
     return absolute(styles[format] ?? styles.f, date, language, zone);
   };
 

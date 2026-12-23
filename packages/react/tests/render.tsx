@@ -11,6 +11,7 @@ import {
   Components,
   DiscordProvider,
   Embed,
+  FileCard,
   emojiUrl,
   findReferences,
   formatTimestamp,
@@ -18,6 +19,7 @@ import {
   Markdown,
   Message,
   styles,
+  SystemMessage,
   type DiscordProviderProps,
   type DrawnMessage,
   type MessageAttachment,
@@ -131,9 +133,21 @@ check('no color above a reply', text('<@&100000000000000002>', { data }, 'reply'
 check('a channel has its mark', /<svg.*<\/svg>general<\/span>$/.test(text('<#100000000000000004>', { data })), true);
 check('and one of voice another', text('<#100000000000000005>', { data }).includes('M12 3a1'), true);
 check(
-  'someone unknown is a code',
+  'who is unknown has the words of the client',
   text('<@100000000000000009> <@&100000000000000009> <#100000000000000009>').replace(/<[^>]*>/g, ''),
-  '@&lt;@100000000000000009&gt; @&lt;@&amp;100000000000000009&gt; &lt;#100000000000000009&gt;'
+  '@unknown-user @unknown role unknown'
+);
+check(
+  'an unknown role is only text',
+  text('<@&100000000000000009>', { data }),
+  '<span data-role-id="100000000000000009">@unknown role</span>'
+);
+check(
+  'and an unknown channel is slanted',
+  /<\/svg><em>desconhecido<\/em><\/span>$/.test(
+    text('<#100000000000000009>', { data, labels: { unknownChannel: 'desconhecido' } })
+  ),
+  true
 );
 check('everyone', text('@everyone'), '<span class="dmsg-mention">@everyone</span>');
 check('a command', text('</ping:100000000000000001>'), '<span class="dmsg-mention">/ping</span>');
@@ -217,9 +231,10 @@ check(
 );
 check('nor does a date that does not', formatTimestamp(1e20), '100000000000000000000');
 
-const sent = (seconds: number, locale: string) =>
-  formatTimestamp(seconds, 'message', locale, 'UTC').replace(/\d+:\d+.*/, '');
-check('a message of today', sent(now, 'en-US'), 'Today at ');
+const sent = (seconds: number, locale: string, style: 'message' | 'calendar' = 'message') =>
+  formatTimestamp(seconds, style, locale, 'UTC').replace(/\d+:\d+.*/, '');
+check('a message of today only has the hour', sent(now, 'en-US'), '');
+check('and an embed says that it is today', sent(now, 'en-US', 'calendar'), 'Today at ');
 check('and of yesterday, in Portuguese', sent(now - 86400, 'pt-BR'), 'Ontem às ');
 check('and an old one', formatTimestamp(when, 'message', 'pt-BR', 'UTC'), '20/04/2021, 21:20');
 
@@ -238,7 +253,7 @@ const found = findReferences({
 check(
   'each one once, at any depth, and none in a code',
   JSON.stringify(found),
-  '{"users":["100000000000000001"],"roles":["100000000000000002","100000000000000004"],"channels":["100000000000000003"],"media":[],"emojis":["https://cdn.discordapp.com/emojis/5.png"]}'
+  '{"users":["100000000000000001"],"roles":["100000000000000002","100000000000000004"],"channels":["100000000000000003"],"media":[],"emojis":["https://cdn.discordapp.com/emojis/5.png"],"invites":[]}'
 );
 check('a message without a text', findReferences({}).users.length, 0);
 check(
@@ -473,6 +488,26 @@ check('many values are a pill each', chosen.match(/class="dmsg-select-pill"/g)?.
 check('with a picture', chosen.includes('src="https://a.test/mia.png"') && chosen.includes('fill="#2ecc71"'), true);
 check('and the code of who is not known', chosen.includes('&lt;@constructor&gt;'), true);
 
+const several = (isChosen: boolean) =>
+  menus({
+    type: 3,
+    max_values: 2,
+    options: [
+      { label: 'A', value: 'a', default: isChosen, emoji: { name: '✅' } },
+      { label: 'B', value: 'b', default: isChosen },
+    ],
+  });
+const tags = /<ul class="dmsg-select-pills">.*?<\/ul>/.exec(several(true))?.[0] ?? '';
+check('and so are the options of a menu of its own', tags.match(/<span>[^<]*/g)?.join(), '<span>A,<span>B');
+check('with their emoji', tags.includes('dmsg-select-emoji'), true);
+check('that nobody can take out', tags.includes('dmsg-select-remove'), false);
+check('none chosen, the line of any other', several(false).includes('class="dmsg-select-control"'), true);
+check(
+  'a menu of many people is taller while it is empty',
+  menus({ type: 5, max_values: 2 }).includes('dmsg-select-control--multiple'),
+  true
+);
+
 const image = (n: number) => ({ media: { url: `https://a.test/${n}.png`, width: 10, height: 20 } });
 const gallery = (count: number, settings?: DiscordProviderProps) =>
   parts([{ type: 12, items: Array.from({ length: count }, (_, n) => image(n)) }], settings);
@@ -505,6 +540,7 @@ check(
   true
 );
 check('one that did not come with it', file('attachment://gone.txt', { name: 'gone.txt' }).includes('href'), false);
+check('has the name it will come with', file('attachment://my notes (1).txt').includes('>my notes (1).txt<'), true);
 check('one that is a script', file('javascript:alert(1)').includes('href'), false);
 check(
   'a video of a gallery has a player',
@@ -512,6 +548,35 @@ check(
     parts([{ type: 12, items: [{ media: { url: 'attachment://clip.mp4' } }] }], undefined, files)
   ),
   true
+);
+
+const named = {
+  author: { id: '1', username: 'a' },
+  attachments: [
+    { filename: 'cover.png', url: 'https://cdn.test/cover.png', content_type: 'image/png', width: 800, height: 400 },
+    { filename: 'other.png', url: 'https://cdn.test/other.png', content_type: 'image/png' },
+  ],
+  embeds: [
+    { title: 't', image: { url: 'attachment://cover.png' }, footer: { text: 'f', icon_url: 'attachment://gone.png' } },
+  ],
+} as unknown as DrawnMessage;
+const withFile = draw(<Message message={named} />);
+check(
+  'an embed with a file of the message',
+  /dmsg-embed-image" src="https:\/\/cdn.test\/cover.png/.test(withFile),
+  true
+);
+check('which is not shown again on its own', withFile.match(/<img [^>]*cover.png/g)?.length, 1);
+check('unlike the others', withFile.includes('https://cdn.test/other.png'), true);
+check('and one that did not come', withFile.includes('attachment://'), false);
+check('part of a name is another name', file('attachment://a', { name: 'a' }).includes('href'), false);
+check('no name is no file', file('attachment://').includes('href'), false);
+check(
+  'what has to be there to draw it',
+  findReferences(named)
+    .media.map(({ url }) => url)
+    .join(),
+  'https://cdn.test/cover.png,https://cdn.test/other.png'
 );
 
 const container = parts([
@@ -609,6 +674,243 @@ check(
     'old'
   ),
   false
+);
+
+const other = { id: '100000000000000002', username: 'leo' };
+const copied = { data: { media: { 'https://a.test/f': 'data:text/plain;base64,aGk=' } } };
+const upload = (name: string, type: string, more = {}) => ({
+  id: name,
+  filename: name,
+  size: 2048,
+  url: `https://a.test/${name}`,
+  proxy_url: '',
+  content_type: type,
+  ...more,
+});
+const count = (html: string, part: string) => html.split(part).length - 1;
+
+const replied = {
+  message_reference: { type: 0, channel_id: '1' },
+  referenced_message: { author: other, content: '**hey**\nthere' },
+  mentions: [other],
+} as unknown as DrawnMessage;
+check('a reply says to whom, and that it notified them', said(replied).includes('dmsg-reply-author">@leo<'), true);
+check(
+  'in one line',
+  said(replied).includes('dmsg-reply-text"><span class="dmsg-markdown dmsg-markdown--inline"><strong'),
+  true
+);
+check(
+  'a reply to a message that is gone',
+  said({ message_reference: { type: 0 }, referenced_message: null } as unknown as DrawnMessage).includes(
+    'could not be loaded'
+  ),
+  true
+);
+check(
+  'a pin refers to a message without answering it',
+  said({ message_reference: { type: 0 } } as unknown as DrawnMessage).includes('dmsg-reply'),
+  false
+);
+check(
+  'the answer to a command says who used it',
+  /dmsg-reply-author">leo<.* used .*dmsg-command.*play</.test(
+    said({ interaction: { id: '1', type: 2, name: 'play', user: other } } as unknown as DrawnMessage)
+  ),
+  true
+);
+check(
+  'images and videos go together, and the rest under them',
+  [
+    said({
+      attachments: [upload('a.pdf', 'application/pdf'), upload('b.png', 'image/png'), upload('c.mp4', 'video/mp4')],
+    }),
+  ].map((html) =>
+    [
+      count(html, 'dmsg-gallery-item '),
+      html.indexOf('dmsg-gallery ') < html.indexOf('dmsg-attachment-files'),
+      count(html, 'dmsg-file"'),
+    ].join()
+  )[0],
+  '2,true,1'
+);
+check(
+  'an image that no browser shows gets a card, unless it was converted',
+  [
+    said({ attachments: [upload('a.psd', 'image/vnd.adobe.photoshop')] }),
+    said(
+      { attachments: [upload('a.psd', 'image/vnd.adobe.photoshop')] },
+      { data: { media: { 'https://a.test/a.psd': 'data:image/webp;base64,AA' } } }
+    ),
+  ]
+    .map((html) => html.includes('dmsg-gallery'))
+    .join(),
+  'false,true'
+);
+check(
+  'a file that hides itself',
+  said({ attachments: [upload('SPOILER_a.png', 'image/png')] }).includes('dmsg-spoiler--hidden'),
+  true
+);
+check(
+  'a file left out leaves nothing',
+  said({ attachments: [upload('a.png', 'image/png')] }, { data: { media: { 'https://a.test/a.png': null } } }).includes(
+    'dmsg-gallery'
+  ),
+  false
+);
+check(
+  'audio has a player',
+  said({ attachments: [upload('a.mp3', 'audio/mpeg')] }).includes('<audio class="dmsg-file-player"'),
+  true
+);
+const listing = said(
+  { attachments: [upload('a.txt', 'text/plain')] },
+  { data: { textFiles: { 'https://a.test/a.txt': { text: Array(120).fill('x').join('\n'), bytesLeft: 0 } } } }
+);
+check(
+  'a text file shows its start',
+  [listing.includes('(20 lines left)'), listing.includes('Expand (120 lines)')].join(),
+  'true,true'
+);
+const voice = said({
+  flags: 1 << 13,
+  attachments: [upload('v.ogg', 'audio/ogg', { waveform: '/wA=', duration_secs: 65 })],
+});
+check(
+  'a recording',
+  [voice.includes('1:05'), count(voice, 'dmsg-voice-waveform-bar') > 30, voice.includes('height:24px')].join(),
+  'true,true,true'
+);
+check(
+  'with a waveform that is not one',
+  said({
+    flags: 1 << 13,
+    attachments: [upload('v.ogg', 'audio/ogg', { waveform: '%', duration_secs: null })],
+  }).includes('dmsg-voice-waveform-bar'),
+  true
+);
+const poll = {
+  question: { text: 'Tea?' },
+  answers: [
+    { answer_id: 1, poll_media: { text: 'Yes', emoji: { name: '🍵' } } },
+    { answer_id: 2, poll_media: { text: 'No' } },
+  ],
+  expiry: null,
+  allow_multiselect: false,
+  layout_type: 1,
+  results: {
+    is_finalized: true,
+    answer_counts: [
+      { id: 1, count: 3, me_voted: false },
+      { id: 2, count: 1, me_voted: false },
+    ],
+  },
+};
+const voted = said({ poll } as unknown as DrawnMessage);
+check(
+  'a poll that ended',
+  [voted.includes('75% (3)'), count(voted, 'dmsg-poll-answer--winner'), voted.includes('Final results')].join(),
+  'true,1,true'
+);
+check(
+  'a poll nobody answered has no winner',
+  said({ poll: { ...poll, results: { is_finalized: true, answer_counts: [] } } } as unknown as DrawnMessage).includes(
+    '--winner'
+  ),
+  false
+);
+const forwarded = said({
+  message_reference: { type: 1 },
+  message_snapshots: [
+    {
+      message: {
+        content: 'from there',
+        embeds: [],
+        attachments: [upload('b.png', 'image/png')],
+        timestamp: '2024-01-01T00:00:00Z',
+      },
+    },
+  ],
+} as unknown as DrawnMessage);
+check('a forwarded message', /dmsg-forwarded.*Forwarded.*from there.*dmsg-gallery/.test(forwarded), true);
+check('is not a reply', forwarded.includes('dmsg-reply'), false);
+check(
+  'reactions',
+  said({ reactions: [{ emoji: { id: '5', name: 'gg' }, count: 2 }] } as unknown as DrawnMessage).includes(
+    'emojis/5.png'
+  ),
+  true
+);
+check(
+  'a sticker, and one that only a player shows',
+  said({
+    sticker_items: [
+      { id: '7', name: 'wave', format_type: 1 },
+      { id: '8', name: 'lot', format_type: 3 },
+    ],
+  }).replace(/.*stickers\/(\d).*dmsg-sticker-name">(\w+).*/, '$1,$2'),
+  '7,lot'
+);
+check(
+  'a thread',
+  said({ thread: { id: '1', name: 'Help', message_count: 1 } } as unknown as DrawnMessage).includes('1 Message ›'),
+  true
+);
+check(
+  'the tag of a server',
+  said({
+    author: { ...author, primary_guild: { identity_enabled: true, identity_guild_id: '1', tag: 'NYOX', badge: 'b' } },
+  }).includes('guild-tag-badges/1/b.png'),
+  true
+);
+check(
+  'one after another of the same author still says who, for the scripts of a page',
+  /dmsg-message--continuation.*dmsg-message-author/.test(
+    draw(<Message message={{ author, content: 'x' }} isContinuation />)
+  ),
+  true
+);
+const guild = { id: '100000000000000000', name: "Ana's Shop", icon: null, description: null, features: [] };
+const invited = (invites: Record<string, unknown>) =>
+  said({ content: 'discord.gg/abc discord.gg/gone discord.gg/unknown' }, {
+    data: { invites },
+  } as unknown as DiscordProviderProps);
+const cards = invited({ abc: { code: 'abc', guild }, gone: null });
+check(
+  'an invite has a card, and one that ended says so',
+  [count(cards, 'class="dmsg-invite"'), count(cards, 'Invalid Invite'), cards.includes('>AS<')].join(),
+  '1,1,true'
+);
+check(
+  'an invite whose server has an id that is not one',
+  invited({ abc: { code: 'abc', guild: { ...guild, id: 'x' } } }).includes('Est.'),
+  false
+);
+const whole = findReferences({
+  ...replied,
+  author,
+  content: 'discord.gg/abc',
+  attachments: [upload('a.png', 'image/png'), upload('b.pdf', 'application/pdf')],
+});
+check(
+  'all that a message needs',
+  [whole.users.join('+'), whole.invites.join(), whole.media.map(({ url }) => url).join()].join(' '),
+  '100000000000000001+100000000000000002 abc https://a.test/a.png'
+);
+check(
+  'a card of a saved file links to the copy',
+  draw(<FileCard url="https://a.test/f" name="f" />, copied).includes('href="data:text/plain'),
+  true
+);
+check(
+  'a line about the channel',
+  draw(
+    <SystemMessage icon="join" timestamp="2024-01-01T00:00:00Z">
+      <strong>Leo</strong> joined
+    </SystemMessage>
+  ).includes('Leo</strong> joined<time'),
+  true
 );
 
 console.log('a name that every object has');
