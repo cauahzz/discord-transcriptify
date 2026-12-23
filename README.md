@@ -37,7 +37,7 @@ and v15.
 - **Safe with untrusted content.** Everything is escaped, and the image downloader blocks private
   addresses, redirects and oversized files. See [Security](#security).
 - **Easy on small bots.** Memory limits are on by default, and `sharp` is optional.
-- **Typed and tested.** Written in TypeScript, tested on Node 18, 20, 22 and 24, and published from
+- **Typed and tested.** Written in TypeScript, tested on Node 20, 22 and 24, and published from
   GitHub Actions with [npm provenance](https://docs.npmjs.com/generating-provenance-statements).
 
 ## Quick start
@@ -141,7 +141,7 @@ The file also carries a small interface for whoever reads it. All of it can be
 
 ## Requirements
 
-- Node.js 18.17 or newer
+- Node.js 20 or newer
 - discord.js 14.19.2 or newer, or v15. Components V2 arrived in 14.19.0, which fails on messages with
   media in them.
 - [`sharp`](https://sharp.pixelplumbing.com/) is optional. Install it only if you want embedded

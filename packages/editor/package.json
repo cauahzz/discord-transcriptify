@@ -61,7 +61,7 @@
   },
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=18.17"
+    "node": ">=20"
   },
   "files": [
     "dist/**/*.js",

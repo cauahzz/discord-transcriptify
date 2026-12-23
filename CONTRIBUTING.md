@@ -28,7 +28,7 @@ that do need a bot.
 - Keep one change per pull request, and explain what it fixes or adds.
 - Add a check to `tests/render.ts` for anything that changes the output.
 - Before pushing, run `npm run build`, `npm run typecheck`, `npm run lint:check` and `npm test`. CI runs
-  the same on Node 18, 20, 22 and 24.
+  the same on Node 20, 22 and 24.
 - Update the README when an option or a rendered feature changes.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), as in the
   existing history: `fix: ...`, `feat: ...`, `docs: ...`.

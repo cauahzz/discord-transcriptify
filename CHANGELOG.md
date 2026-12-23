@@ -33,6 +33,7 @@ All notable changes to this project are listed here. The format follows
   the text and not in grey.
 - The server tag is drawn with the message instead of by a script, and replies have it too.
 - `hydrate` changes nothing any more, and is deprecated.
+- Node 20 or newer is required. Node 18 has had no security fixes since April 2025; 1.5.1 still runs on it.
 
 If you style or read the page from outside, the elements inside a message have new names: `.dmsg-embed` and not
 `discord-embed`, `.dmsg-mention` and not `discord-mention`, `.dmsg-message` and not `discord-message`, and so on.
