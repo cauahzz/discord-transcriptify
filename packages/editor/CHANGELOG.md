@@ -4,6 +4,13 @@ All notable changes to this package are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A file of `attachments` that a message with embeds does not name is no longer drawn on its own under the text, where it
+  could not be chosen or taken out: after a change from Components V2, or once the image of an embed was removed.
+
 ## [0.1.1] - 2026-12-23
 
 The code is the one of 0.1.0. This version is published by GitHub Actions, so npm shows the commit it was built

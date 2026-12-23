@@ -41,7 +41,7 @@ import {
   type ProblemCode,
 } from 'discord-message-editor/core';
 import { MessageEditor } from 'discord-message-editor';
-import { Message, type DrawnMessage } from 'discord-message-react';
+import { Message, type DrawnMessage, type MessageAttachment } from 'discord-message-react';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 
@@ -945,6 +945,47 @@ console.log('on a server');
   }
   check('any part may have any value', broken, []);
   check('and all of them were drawn', drawings > 1000, true);
+}
+
+{
+  const png = (name: string, stored = name) => ({
+    filename: name,
+    url: `https://cdn.test/1/${stored}`,
+    content_type: 'image/png',
+  });
+  /** The addresses drawn, in and out of the embeds. */
+  const drawn = (defaultValue: object, attachments: unknown) => {
+    const html = renderToString(
+      React.createElement(MessageEditor, { defaultValue, attachments: attachments as MessageAttachment[] })
+    );
+    return [...html.matchAll(/<img[^>]* src="https:\/\/cdn\.test\/1\/([^"?]+)/g)].map(([, name]) => name);
+  };
+  const embed = { title: 'a', image: { url: 'attachment://a.png' } };
+  check('a file nothing names is not drawn', drawn({ embeds: [embed] }, [png('a.png'), png('b.png')]), ['a.png']);
+  check('one named by the way Discord stores it is', drawn({ embeds: [embed] }, [png('z.png', 'a.png')]), ['a.png']);
+  check(
+    'an icon counts as a name',
+    drawn({ embeds: [{ footer: { text: 'a', icon_url: 'attachment://a.png' } }] }, [png('a.png'), png('b.png')]),
+    ['a.png']
+  );
+  check(
+    'only the first of two files with the same name is meant',
+    drawn({ embeds: [embed] }, [png('a.png', 'first.png'), png('a.png', 'second.png'), png('z.png', 'a.png')]),
+    ['first.png']
+  );
+  for (const [what, files] of [
+    ['a file with no address yet', [{ filename: 'a.png' }]],
+    ['one whose address is null', [{ filename: 'a.png', url: null }]],
+    ['no list of files', null],
+  ] as const) {
+    let error = '';
+    try {
+      drawn({ content: 'x' }, files);
+    } catch (thrown) {
+      error = String(thrown);
+    }
+    check(`${what} does not stop the editor`, error, '');
+  }
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

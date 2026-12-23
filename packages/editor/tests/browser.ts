@@ -152,6 +152,10 @@ test('a message that cannot be drawn', '?example=empty', async (page) => {
   same('with the editor around it', await page.locator('.dmed-palette-item').count().then(Boolean), true);
   await page.evaluate(() => window.editor.undo());
   same('and the next one is drawn', [await failed.count(), await page.locator('.dmsg-button').count()], [0, 1]);
+  // the half of an emoji, which no address can have
+  await page.evaluate(() => void window.editor.open({ embeds: [{ image: { url: 'attachment://\ud83d' } }] }));
+  await page.waitForTimeout(100);
+  same('nor does a file with a broken name', await page.locator('.dmed-stage').count(), 1);
 });
 
 test('editing takes no room in the message', '?example=embeds', async (page) => {
@@ -736,6 +740,24 @@ test('the parts of an embed', '?example=embeds', async (page) => {
   check('a date', !Number.isNaN(Date.parse(String((await embed(page)).timestamp))));
   await page.locator('.dmed-chip', { hasText: 'Field' }).click();
   same('a field is written at once', await selection(page), { kind: 'field', part: 'name', isWriting: true });
+});
+
+test('only the files the message names', '?example=components', async (page) => {
+  const loose = () => page.locator('.dmed-stage .dmsg-message-accessories img:not(.dmsg-embed img)').count();
+  await page.getByText('Text and embeds').click();
+  await page.waitForSelector('.dmed-stage:not(:has(.dmsg-container))');
+  same('none in the other format', await loose(), 0);
+  const open = (message: object) => page.evaluate((json) => void window.editor.open(json), message);
+  await open({ embeds: [{ title: 'a', image: { url: 'attachment://picture-2.png' } }] });
+  await page.waitForSelector('.dmsg-embed img');
+  same('one that is in an embed is only there', await loose(), 0);
+  await page.locator('.dmed-outline-item', { hasText: 'Embed' }).click();
+  await page.getByRole('button', { name: 'Remove Image' }).click();
+  await page.waitForSelector('.dmed-stage:not(:has(.dmsg-embed img))');
+  same('nor is it left behind', await loose(), 0);
+  await open({ content: 'sent', attachments: [{ id: '2' }, { id: 'x', filename: 'picture-3.png' }] });
+  await page.waitForSelector('.dmed-stage:not(:has(.dmsg-embed))');
+  same('the ones of a message that was sent', await loose(), 2);
 });
 
 test('dragging a field beside another', '?example=embeds', async (page) => {

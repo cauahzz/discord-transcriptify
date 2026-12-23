@@ -48,6 +48,8 @@ discord.js, and what Discord would refuse in it. The editor sends nothing.
 | `inspectors`    | the panel of a kind of piece, below                                                        |
 | `editor`        | an editor made with `useMessageEditor()`, in place of `defaultValue`, `modes` and `allow`  |
 
+Of `attachments`, a message with embeds draws only the files an embed points at and the ones in its own `attachments`.
+
 An image is loaded from the address someone writes, so whoever hosts it sees who opened the page.
 
 ## Only some pieces

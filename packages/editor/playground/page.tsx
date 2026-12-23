@@ -4,7 +4,7 @@ import React from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { Arrangement } from './Arrangement.js';
-import { attachments as files, examples } from './examples.js';
+import { attachments, examples } from './examples.js';
 
 const params = new URLSearchParams(window.location.search);
 const example = params.get('example') ?? 'components';
@@ -19,14 +19,13 @@ const sheet = document.createElement('style');
 sheet.textContent = messageStyles + styles;
 document.head.append(sheet);
 
-// any other file would be shown on its own, as Discord does
-const attachments = files.filter(({ filename }) => JSON.stringify(examples[example]).includes(filename));
 const author = { name: 'Harbor' };
 const message = {
   ...(examples[example] as object),
   author: { id: '0', username: author.name, bot: true },
   timestamp: new Date().toISOString(),
-  attachments,
+  // any other file would be shown on its own, as Discord does
+  attachments: attachments.filter(({ filename }) => JSON.stringify(examples[example]).includes(filename)),
 } as unknown as DrawnMessage;
 
 const root = document.getElementById('root')!;

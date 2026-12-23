@@ -25,6 +25,7 @@ import { isWritten, mainPart } from '../parts.js';
 import { EditableText } from './InlineText.js';
 import { DrawingBoundary } from './DrawingBoundary.js';
 import { elementAt, elementOf, textBefore } from './measure.js';
+import { namedFiles } from './namedFiles.js';
 import { Overlay } from './Overlay.js';
 import { useDrag } from './useDrag.js';
 
@@ -101,13 +102,14 @@ export function EditorCanvas() {
   const hasBlankContent = root.kind === 'message' && !hasContent(root);
   // apart from the pointer, which moves much more often than the message changes
   const drawn = useMemo(() => {
+    const json = isPreview ? exportMessage(root) : drawnMessage(root);
     const message = {
-      ...onlyDrawn(isPreview ? exportMessage(root) : drawnMessage(root)),
+      ...onlyDrawn(json),
       // a text nobody wrote has a place only while someone is there to write it
       ...(hasBlankContent && { content: isContentChosen && !isPreview ? getText(root, 'content') : undefined }),
       author: { id: AUTHOR_ID, username: name, bot: true },
       timestamp: now,
-      attachments,
+      attachments: root.kind === 'message' ? namedFiles(json, attachments) : attachments,
     } as unknown as DrawnMessage;
     return (
       <DrawingBoundary message={message} fallback={<div className="dmed-empty">{labels.drawingFailed}</div>}>
