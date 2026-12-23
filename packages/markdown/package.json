@@ -1,6 +1,6 @@
 {
   "name": "discord-message-markdown",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Reads the markdown of Discord messages into a typed tree, for Node and the browser.",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
