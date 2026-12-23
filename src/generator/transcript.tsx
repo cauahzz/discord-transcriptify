@@ -1,4 +1,3 @@
-import { DiscordMessages as DiscordMessagesComponent } from './discordComponents';
 import { ChannelType, type Channel } from 'discord.js';
 import { styles } from 'discord-message-react';
 import React from 'react';
@@ -100,7 +99,7 @@ function HeaderTool({
 
 /**
  * The core transcript component.
- * Expects window.$discordMessage.profiles to be set for profile information.
+ * The scripts of its features expect window.$discordMessage.profiles, which the page around it sets.
  */
 export default async function DiscordMessages({ messages, channel, callbacks, ...options }: RenderMessageContext) {
   const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal, uiMessageActions, uiProfileCards } =
@@ -111,7 +110,7 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
   const name = channelName(channel);
 
   return (
-    <DiscordMessagesComponent style={{ minHeight: '100vh' }}>
+    <main className="discord-transcript">
       <style dangerouslySetInnerHTML={{ __html: styles + globalStyles }} />
       {/* the search script reads the channel name from here for its placeholder */}
       <div
@@ -224,6 +223,6 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
           ) : null}
         </span>
       </footer>
-    </DiscordMessagesComponent>
+    </main>
   );
 }

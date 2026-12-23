@@ -1,11 +1,7 @@
 import type { Attachment, Awaitable, Message } from 'discord.js';
+import type { TextFileData } from 'discord-message-react';
 
-/** The start of a text file, as much of it as the client loads for its card. */
-export type TextFileData = {
-  text: string;
-  /** Bytes of the file that `text` leaves out. */
-  bytesLeft?: number;
-};
+export type { TextFileData };
 
 /**
  * Loads the start of a text file, which its card shows.
@@ -16,10 +12,6 @@ export type ResolveTextFileCallback = (
   attachment: Attachment,
   message: Message
 ) => Awaitable<TextFileData | null | undefined>;
-
-/** Lines a card shows before it is expanded, and at most. */
-const COLLAPSED_LINES = 6;
-const MAX_LINES = 100;
 
 const TEXT_TYPE = /^text\/|^application\/(?:.+\+)?(?:json|xml|javascript|x-javascript|x-sh|x-yaml|yaml|toml|sql)$/;
 
@@ -32,28 +24,9 @@ const TEXT_EXTENSIONS = new Set(
   ).split(' ')
 );
 
-export const extensionOf = (name: string | null | undefined) => /\.([^.]+)$/.exec(name ?? '')?.[1].toLowerCase() ?? '';
+const extensionOf = (name: string | null | undefined) => /\.([^.]+)$/.exec(name ?? '')?.[1].toLowerCase() ?? '';
 
 export function isTextFile({ name, contentType }: { name: string | null; contentType: string | null }) {
   const type = contentType?.split(';')[0].trim().toLowerCase() ?? '';
   return TEXT_TYPE.test(type) || TEXT_EXTENSIONS.has(extensionOf(name));
-}
-
-/** What the card shows of a file, with the notes the client puts on what is left out. */
-export function previewOf({ text, bytesLeft = 0 }: TextFileData, formatSize: (bytes: number) => string) {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const count = lines.length.toLocaleString('en-US');
-  let rest: string | undefined;
-  if (bytesLeft > 0) rest = `... (${formatSize(bytesLeft)} left)`;
-  else if (lines.length > MAX_LINES) rest = `... (${lines.length - MAX_LINES} lines left)`;
-
-  return {
-    text: lines.slice(0, MAX_LINES).join('\n'),
-    rest,
-    /** Names the button that expands the card, which a file that fits does not have. */
-    expand:
-      lines.length > COLLAPSED_LINES || bytesLeft > 0
-        ? `Expand (${bytesLeft > 0 ? `more than ${count}` : count} lines)`
-        : undefined,
-  };
 }

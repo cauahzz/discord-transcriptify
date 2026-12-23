@@ -1,7 +1,6 @@
 import type { GuildMember, Message, User } from 'discord.js';
 import React from 'react';
 import type { RenderMessageContext } from '..';
-import { DiscordMessages } from '../discordComponents';
 import { displayName, roleColor } from '../../utils/buildProfiles';
 import DiscordMessage from './message';
 
@@ -54,12 +53,11 @@ export function ThreadMessages({
       data-last-timestamp={last.createdAt.toISOString()}
     >
       <summary>{threadSummary(messages.length, total, context.filtered)}</summary>
-      {/* a message only draws itself as a direct child of a message list */}
-      <DiscordMessages className="discord-thread-message-list">
+      <div className="discord-thread-message-list">
         {messages.map((message, index) => (
           <DiscordMessage key={message.id} message={message} context={context} previous={messages[index - 1]} />
         ))}
-      </DiscordMessages>
+      </div>
     </details>
   );
 }

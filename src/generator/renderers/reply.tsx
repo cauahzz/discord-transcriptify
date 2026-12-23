@@ -1,26 +1,18 @@
-import { DiscordReply } from '../discordComponents';
-import { type GuildMember, type Message, MessageReferenceType, type User, UserFlags } from 'discord.js';
-import type { RenderMessageContext } from '..';
+import { type Message, MessageReferenceType } from 'discord.js';
+import { Reply } from 'discord-message-react';
 import React from 'react';
-import { displayName, roleColor } from '../../utils/buildProfiles';
+import type { RenderMessageContext } from '..';
+import { authorOf } from '../../utils/buildProfiles';
 import { commandInvocation } from '../../utils/commandInvocation';
 import MessageContent from './content';
 
-function authorProps(member: GuildMember | null, user: User) {
-  return {
-    author: displayName(member, user),
-    avatar: user.avatarURL({ size: 32 }) ?? undefined,
-    roleColor: roleColor(member),
-    verified: user.flags?.has(UserFlags.VerifiedBot),
-  };
-}
-
-export default async function MessageReply({ message, context }: { message: Message; context: RenderMessageContext }) {
+export default function MessageReply({ message, context }: { message: Message; context: RenderMessageContext }) {
   if (!message.reference) return null;
   // a forward also carries a reference, but it is rendered from its snapshot
   if (message.reference.type === MessageReferenceType.Forward) return null;
   if (message.reference.guildId !== message.guild?.id) return null;
 
+  const options = { serverTags: context.features.uiServerTags.enabled };
   // a reply that pings its author lists them among the mentions, and the client marks the name with an @
   const pinged = (userId: string) => message.mentions.users.has(userId);
 
@@ -32,18 +24,12 @@ export default async function MessageReply({ message, context }: { message: Mess
   const referencedMessage = exported ?? (cached?.partial ? undefined : cached);
 
   if (!referencedMessage) {
-    const repliedUser = message.mentions.repliedUser;
-    const author = repliedUser
-      ? {
-          ...authorProps(message.guild?.members.cache.get(repliedUser.id) ?? null, repliedUser),
-          bot: repliedUser.bot,
-          mentions: pinged(repliedUser.id),
-        }
-      : {};
+    const user = message.mentions.repliedUser;
+    const member = (user && message.guild?.members.cache.get(user.id)) ?? null;
     return (
-      <DiscordReply slot="reply" {...author}>
+      <Reply author={user ? authorOf(member, user, options) : undefined} isPinged={Boolean(user && pinged(user.id))}>
         <em>Message could not be loaded.</em>
-      </DiscordReply>
+      </Reply>
     );
   }
 
@@ -57,16 +43,14 @@ export default async function MessageReply({ message, context }: { message: Mess
   );
 
   return (
-    <DiscordReply
-      slot="reply"
-      {...authorProps(referencedMessage.member, referencedMessage.author)}
-      edited={!isCommand && referencedMessage.editedAt !== null}
-      attachment={referencedMessage.attachments.size > 0}
-      bot={!isCrossPost && referencedMessage.author.bot}
-      op={isOp}
-      server={isCrossPost ?? undefined}
-      command={isCommand}
-      mentions={pinged(referencedMessage.author.id)}
+    <Reply
+      author={{
+        ...authorOf(referencedMessage.member, referencedMessage.author, options),
+        appLabel: isCrossPost ? 'SERVER' : isOp && !referencedMessage.author.bot ? 'OP' : undefined,
+      }}
+      isPinged={pinged(referencedMessage.author.id)}
+      isEdited={!isCommand && referencedMessage.editedAt !== null}
+      hasAttachment={referencedMessage.attachments.size > 0}
     >
       {referencedMessage.content ? (
         <span data-goto={goto}>
@@ -79,6 +63,6 @@ export default async function MessageReply({ message, context }: { message: Mess
       ) : (
         placeholder('attachment')
       )}
-    </DiscordReply>
+    </Reply>
   );
 }

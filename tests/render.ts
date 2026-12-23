@@ -29,23 +29,21 @@ import { uiMemberListFeature } from '../src/features/ui/memberList';
 import { buildMemberGroups } from '../src/utils/memberGroups';
 import { uiPinnedMessagesFeature } from '../src/features/ui/pinnedMessages';
 import { uiSearchFeature } from '../src/features/ui/search';
-import { uiServerTagsFeature } from '../src/features/ui/serverTags';
 import { uiMessageActionsFeature } from '../src/features/ui/messageActions';
 import { uiJumpToPresentFeature } from '../src/features/ui/jumpToPresent';
 import { uiProfileCardsFeature } from '../src/features/ui/profileCards';
 import { uiThreadModalFeature } from '../src/features/ui/threadModal';
 import { uiVoicePlayerFeature } from '../src/features/ui/voicePlayer';
-import { applyServerTags, enableAudioPlayback } from '../src/static/client';
+import { enableAudioPlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
-import { finishInvites, showTimes } from '../src/static/client';
-import { findInviteCodes, type InviteData } from '../src/utils/invites';
+import { finishInvites, showThreadAges } from '../src/static/client';
 import { emojiByName } from '../src/utils/emojiNames';
 import { isTextFile } from '../src/utils/textFiles';
 import { buildProfileCards } from '../src/utils/profileCards';
 import { hasFlag } from '../src/utils/utils';
-import { emojiUrl } from 'discord-message-react';
+import { emojiUrl, findInviteCodes, type InviteData } from 'discord-message-react';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -170,7 +168,7 @@ async function main() {
   console.log('\n== plain message ==');
   const plain = await render([message({ content: 'hello **world**' })]);
   check('content rendered', plain.includes('world'), true);
-  check('not marked as forwarded', plain.includes('class="discord-forwarded"'), false);
+  check('not marked as forwarded', plain.includes('class="dmsg-forwarded"'), false);
 
   check('the message carries its date as ISO', /data-timestamp="\d{4}-\d\d-\d\dT[\d:.]+Z"/.test(plain), true);
   check(
@@ -202,7 +200,7 @@ async function main() {
   console.log('\n== join message ==');
   const joinText = async (timestamp: number) => {
     const html = await render([message({ id: SnowflakeUtil.generate({ timestamp }).toString(), type: 7 })]);
-    return (html.match(/type="join"[^>]*>([\s\S]*?)<\/discord-system-message>/)?.[1] ?? '').replace(/<[^>]+>/g, '');
+    return (/<div class="dmsg-system-message-text">([^]*?)<time/.exec(html)?.[1] ?? '').replace(/<[^>]+>/g, '');
   };
   const joinedAt = Date.parse('2026-01-01T00:00:00Z');
   check('the same join message always gets the same text', await joinText(joinedAt), await joinText(joinedAt));
@@ -243,7 +241,7 @@ async function main() {
       ],
     }),
   ]);
-  check('forward wrapper rendered', forwarded.includes('class="discord-forwarded"'), true);
+  check('forward wrapper rendered', forwarded.includes('class="dmsg-forwarded"'), true);
   check('snapshot content rendered', forwarded.includes('snapshot text'), true);
   check('snapshot attachment rendered', forwarded.includes('report.pdf'), true);
   check('snapshot embed rendered', forwarded.includes('Snapshot embed'), true);
@@ -286,23 +284,24 @@ async function main() {
     });
   const replyMessage = replyTo(olderMessage);
   const cachedReply = await render([replyMessage]);
+  const replyAuthor = (html: string) =>
+    /class="dmsg-reply-author"[^>]*>([^]*?)<\/span>/.exec(html)?.[1].replace(/<!-- -->/g, '');
   check(
     'a reply to a message older than the export previews it from the cache',
-    cachedReply.includes('author="Bob"') && cachedReply.includes('is it still on sale'),
+    replyAuthor(cachedReply) === 'Bob' && cachedReply.includes('is it still on sale'),
     true
   );
   check('without a jump to a message that is not on the page', cachedReply.includes('data-goto="998"'), false);
-  const replyTag = (html: string) => /<discord-reply\b[^>]*>/.exec(html)?.[0] ?? '';
-  check('a reply that does not ping leaves the name bare', /\smentions\b/.test(replyTag(cachedReply)), false);
+  check('a reply that does not ping leaves the name bare', replyAuthor(cachedReply), 'Bob');
   const pingingReply = await render([replyTo({ ...olderMessage, id: '996' }, { mentions: [olderMessage.author] })]);
-  check('one that pings marks it with an @', /\smentions\b/.test(replyTag(pingingReply)), true);
+  check('one that pings marks it with an @', replyAuthor(pingingReply), '@Bob');
 
   const evictedReply = replyTo({ ...olderMessage, id: '997' });
   channel.messages.cache.delete('997');
   const unloadedReply = await render([evictedReply]);
   check(
     'once evicted, it still names who was replied to',
-    unloadedReply.includes('author="Bob"') && unloadedReply.includes('Message could not be loaded.'),
+    replyAuthor(unloadedReply) === 'Bob' && unloadedReply.includes('Message could not be loaded.'),
     true
   );
 
@@ -311,7 +310,7 @@ async function main() {
   check('thread created rendered', thread.includes('started a thread'), true);
   check(
     'a system message carries the time it was sent, not the time of the export',
-    /<discord-system-message\b[^>]*\stimestamp="\d{4}-\d\d-\d\dT/.test(thread),
+    /<article [^>]*data-timestamp="\d{4}-\d\d-\d\dT[^>]*class="dmsg-system-message"/.test(thread),
     true
   );
   check('thread name rendered', thread.includes('Billing question'), true);
@@ -756,9 +755,9 @@ async function main() {
   check('poll question rendered', poll.includes('Lunch?'), true);
   check('poll answers rendered', poll.includes('Pizza') && poll.includes('Sushi'), true);
   check('poll shares computed from the counts', poll.includes('75%') && poll.includes('25%'), true);
-  check('poll total rendered', />4<!-- --> vote<!-- -->s|>4 votes/.test(poll), true);
+  check('poll total rendered', />4 +votes</.test(poll.replace(/<!-- -->/g, '')), true);
   check('finalized poll says so', poll.includes('Final results'), true);
-  check('message without a poll has no poll markup', plain.includes('class="discord-poll"'), false);
+  check('message without a poll has no poll markup', plain.includes('class="dmsg-poll"'), false);
   const openPoll = await render([
     message({
       poll: {
@@ -775,7 +774,7 @@ async function main() {
   check('an open poll shows the absolute closing time', openPoll.includes('Closes'), true);
   check(
     'and no time computed at render',
-    / left|ended/i.test(/class="discord-poll-footer"[\s\S]*?<\/div><\/div>/.exec(openPoll)?.[0] ?? ' left'),
+    / left|ended/i.test(/class="dmsg-poll-footer"[\s\S]*?<\/div><\/div>/.exec(openPoll)?.[0] ?? ' left'),
     false
   );
   check('multiselect says so', openPoll.includes('Select one or more answers'), true);
@@ -804,17 +803,21 @@ async function main() {
       },
     });
   const voice = await renderVoice();
-  check('voice container rendered', voice.includes('discord-voice-message"'), true);
+  check('voice container rendered', voice.includes('dmsg-voice"'), true);
   check(
     'native audio element',
-    /<audio controls="" preload="none" src="https:\/\/cdn\.discordapp\.com/.test(voice),
+    /<audio class="dmsg-voice-player" controls="" preload="none" src="https:\/\/cdn\.discordapp\.com/.test(voice),
     true
   );
   check('duration as m:ss', voice.includes('>1:05<'), true);
-  check('a bar for about every second, up to 42', voice.split('discord-voice-waveform-bar"').length - 1, 42);
+  check('a bar for about every second, up to 42', voice.split('dmsg-voice-waveform-bar"').length - 1, 42);
   check('tallest bar is capped at 24px', voice.includes('height:24px'), true);
 
-  check('the play button is in the markup', voice.includes('class="discord-voice-play-button"'), true);
+  check(
+    'the buttons that need the script are left to it',
+    /<div class="dmsg-voice">.*?<audio/.exec(voice)?.[0].includes('<button'),
+    false
+  );
   const voiceWithoutScript = await generateFromMessages(
     [message({ flags: 8192, attachments: [voiceFile()] })],
     channel,
@@ -826,7 +829,9 @@ async function main() {
   );
   check(
     'without the script the audio keeps its native controls',
-    /<audio controls="" preload="none" src="https:\/\/cdn\.discordapp\.com/.test(voiceWithoutScript),
+    /<audio class="dmsg-voice-player" controls="" preload="none" src="https:\/\/cdn\.discordapp\.com/.test(
+      voiceWithoutScript
+    ),
     true
   );
   check('and the voice player script is absent', voiceWithoutScript.includes(enableAudioPlayback), false);
@@ -835,7 +840,7 @@ async function main() {
   const flat = await render([message({ flags: 8192, attachments: [voiceFile({ waveform: undefined })] })]);
   check('missing waveform gives as many minimum bars', flat.split('height:4px').length - 1, 42);
   const shortVoice = await render([message({ flags: 8192, attachments: [voiceFile({ duration_secs: 12 })] })]);
-  check('a short message has a short waveform', shortVoice.split('discord-voice-waveform-bar"').length - 1, 18);
+  check('a short message has a short waveform', shortVoice.split('dmsg-voice-waveform-bar"').length - 1, 18);
 
   const embedded = await renderVoice(() => 'data:audio/ogg;base64,VOICE');
   check('resolveVoiceSrc result becomes the audio src', embedded.includes('src="data:audio/ogg;base64,VOICE"'), true);
@@ -849,7 +854,7 @@ async function main() {
   );
 
   const song = await render([message({ attachments: [voiceFile({ filename: 'song.ogg' })] })]);
-  check('audio file without the voice flag is a normal attachment', song.includes('discord-voice-message"'), false);
+  check('audio file without the voice flag is a normal attachment', song.includes('dmsg-voice"'), false);
 
   const forwardOf = (snapshot: Record<string, unknown>) =>
     message({
@@ -884,7 +889,7 @@ async function main() {
       },
     },
   });
-  check('forwarded voice message renders as one', forwardedVoice.includes('discord-voice-message"'), true);
+  check('forwarded voice message renders as one', forwardedVoice.includes('dmsg-voice"'), true);
   check('forwarded voice message is offered to resolveVoiceSrc', offeredVoice.join(), '7');
   check('and uses what it returns', forwardedVoice.includes('src="data:audio/ogg;base64,FORWARDED"'), true);
 
@@ -952,33 +957,33 @@ async function main() {
     ...extra,
   });
   const fileCard = await render([message({ attachments: [docFile()] })]);
-  check('file attachment renders as a card', fileCard.includes('class="discord-custom-file-base"'), true);
+  check('file attachment renders as a card', fileCard.includes('class="dmsg-file"'), true);
   check(
     'card name links to the file and opens safely',
     fileCard.includes(
-      '<a class="discord-custom-file-name" href="https://cdn.discordapp.com/attachments/1/60/report.pdf" target="_blank" rel="noopener noreferrer">report &lt;1&gt;.pdf</a>'
+      '<a class="dmsg-file-name dmsg-file-link" href="https://cdn.discordapp.com/attachments/1/60/report.pdf" target="_blank" rel="noopener noreferrer">report &lt;1&gt;.pdf</a>'
     ),
     true
   );
-  check('card shows the size', fileCard.includes('class="discord-custom-file-size">2 KB<'), true);
+  check('card shows the size', fileCard.includes('class="dmsg-file-size">2 KB<'), true);
   check(
     'card has a download link',
-    /class="discord-custom-file-download" href="[^"]*report\.pdf" download=/.test(fileCard),
+    /class="dmsg-file-download" href="[^"]*report\.pdf" download=/.test(fileCard),
     true
   );
   const spoilerCard = await render([message({ attachments: [docFile({ filename: 'SPOILER_report.pdf', flags: 8 })] })]);
   check(
     'a spoiler file keeps its wrapper',
-    /<discord-spoiler[^>]*>(?:(?!<\/discord-spoiler>).)*class="discord-custom-file-base/.test(spoilerCard),
+    /class="dmsg-attachment-file"><(\w+) class="dmsg-spoiler [^>]*>.*?class="dmsg-file"/.test(spoilerCard),
     true
   );
   const imageCard = await render([
     message({ attachments: [docFile({ filename: 'a.png', content_type: 'image/png' })] }),
   ]);
-  check('an image is not a card', imageCard.includes('class="discord-custom-file-base"'), false);
+  check('an image is not a card', imageCard.includes('class="dmsg-file"'), false);
   const iconOf = async (filename: string) => {
     const html = await render([message({ attachments: [docFile({ filename, content_type: 'application/x-any' })] })]);
-    return (/discord-custom-file-icon"><svg[^]*?<\/svg>/.exec(html)?.[0] ?? '').split('<path').length - 1;
+    return (/<svg [^>]*viewBox="0 0 72 96"[^]*?<\/svg>/.exec(html)?.[0] ?? '').split('<path').length - 1;
   };
   check(
     'a file has the icon of its type, and a plain page for any other',
@@ -986,9 +991,7 @@ async function main() {
     '3,3,2,2'
   );
   const cardFor = async (filename: string, content_type: string) =>
-    (await render([message({ attachments: [docFile({ filename, content_type })] })])).includes(
-      'class="discord-custom-file-base"'
-    );
+    (await render([message({ attachments: [docFile({ filename, content_type })] })])).includes('class="dmsg-file"');
   check(
     'an image or a video no browser shows is a file',
     [
@@ -1008,19 +1011,21 @@ async function main() {
   const converted = await scanWith('data:image/webp;base64,AAAA');
   check(
     'an image no browser shows is shown once it was converted',
-    `${converted.includes('data:image/webp;base64,AAAA')} ${converted.includes('class="discord-custom-file-base"')}`,
+    `${converted.includes('data:image/webp;base64,AAAA')} ${converted.includes('class="dmsg-file"')}`,
     'true false'
   );
   const embeddedScan = await scanWith('data:image/tiff;base64,AAAA');
   check(
     'one saved as it was is in its card, to download',
-    /<a class="discord-custom-file-name" href="data:image\/tiff;base64,AAAA" download="scan.tiff">/.test(embeddedScan),
+    /<a class="dmsg-file-name dmsg-file-link" href="data:image\/tiff;base64,AAAA" download="scan.tiff">/.test(
+      embeddedScan
+    ),
     true
   );
   check(
     'one hosted elsewhere is linked there',
     (await scanWith('https://files.example/scan.tiff')).includes(
-      'class="discord-custom-file-name" href="https://files.example/scan.tiff" target="_blank"'
+      'class="dmsg-file-name dmsg-file-link" href="https://files.example/scan.tiff" target="_blank"'
     ),
     true
   );
@@ -1028,6 +1033,22 @@ async function main() {
   check('the callback is asked each time', askedFor.length, 4);
   await scanWith(null, 'application/pdf');
   check('but not for a file that is no image', askedFor.length, 4);
+
+  const fileAt = async (url: string, components?: unknown[]) =>
+    /<a class="dmsg-file-name dmsg-file-link" href="([^"]*)"/.exec(
+      await render([
+        message({
+          attachments: [docFile({ filename: 'own.pdf', url })],
+          ...(components ? { components, flags: 1 << 15 } : {}),
+        }),
+      ])
+    )?.[1];
+  const fileComponent = [{ type: 13, id: 1, file: { url: 'attachment://own.pdf' } }];
+  for (const own of ['data:application/pdf;base64,JVBERg==', './files/own.pdf']) {
+    const place = own.slice(0, 7);
+    check(`an address the caller put in a file is kept (${place})`, await fileAt(own), own);
+    check(`and in a file component (${place})`, await fileAt(own, fileComponent), own);
+  }
 
   const textCard = (text: string, bytesLeft = 0, extra = {}, filename = 'notes.log') =>
     generateFromMessages([message({ attachments: [docFile({ filename, content_type: 'text/plain' })] })], channel, {
@@ -1038,12 +1059,12 @@ async function main() {
   const shortText = await textCard('one <b>\ntwo');
   check(
     'a text file shows its content, as text',
-    /class="discord-text-file"[^]*?<pre class="dmsg-code-block" data-language="log"><code>one &lt;b&gt;\ntwo</.test(
+    /class="dmsg-text-file"[^]*?<pre class="dmsg-code-block" data-language="log"><code>one &lt;b&gt;\ntwo</.test(
       shortText
     ),
     true
   );
-  check('without a button when all of it is there', shortText.includes('class="discord-text-file-expand"'), false);
+  check('without a button when all of it is there', shortText.includes('class="dmsg-text-file-expand"'), false);
   const numbered = (count: number) => Array.from({ length: count }, (_, n) => `line ${n + 1}`).join('\r\n');
   const notesOf = (html: string) =>
     [/aria-label="(Expand[^"]*)"/, /-rest">([^<]*)</].map((part) => part.exec(html)?.[1] ?? '-').join(' / ');
@@ -1056,7 +1077,30 @@ async function main() {
     notesOf(await textCard(numbered(2), 2048)),
     'Expand (more than 2 lines) / ... (2 KB left)'
   );
-  const isPlainCard = async (html: Promise<string>) => (await html).includes('class="discord-custom-file-base"');
+  const askedTexts: string[] = [];
+  await generateFromMessages(
+    [
+      message({
+        attachments: [
+          docFile({ id: '71', filename: 'clip.ts', content_type: 'video/mp4', url: 'https://cdn.test/clip.ts' }),
+          docFile({ id: '72', filename: 'shot.log', content_type: 'image/png', url: 'https://cdn.test/shot.log' }),
+          docFile({ id: '73', filename: 'code.ts', content_type: 'video/mp2t', url: 'https://cdn.test/code.ts' }),
+        ],
+      }),
+    ],
+    channel,
+    {
+      returnType: ExportReturnType.String,
+      callbacks: {
+        resolveTextFile: ({ name }) => {
+          askedTexts.push(name);
+          return undefined;
+        },
+      },
+    }
+  );
+  check('only what is drawn as a file is asked for its text', askedTexts.join(), 'code.ts');
+  const isPlainCard = async (html: Promise<string>) => (await html).includes('class="dmsg-file"');
   check(
     'any other file, a failed download and a callback that throws give the usual card',
     [
@@ -1095,7 +1139,7 @@ async function main() {
   ]);
   check(
     'audio is a card with a player',
-    /class="discord-custom-file-base discord-audio-card"(?:(?!<audio).)*<audio controls="" preload="metadata" src="https:/.test(
+    /class="dmsg-file dmsg-file--audio"(?:(?!<audio).)*<audio class="dmsg-file-player" controls="" preload="metadata" src="https:/.test(
       audioCard
     ),
     true
@@ -1114,7 +1158,7 @@ async function main() {
     ...extra,
   });
   const images = (n: number) => Array.from({ length: n }, (_, i) => imageFile(i + 1));
-  const galleryMarkup = 'class="discord-attachment-gallery"';
+  const galleryMarkup = /class="dmsg-gallery dmsg-gallery--(?!one)/;
   const imgCount = (html: string) => (html.match(/<img[^>]*pic\d+\.png/g) ?? []).length;
 
   const two = await render([message({ attachments: images(2) })]);
@@ -1122,20 +1166,17 @@ async function main() {
   check('gallery holds both images', imgCount(two), 2);
 
   const one = await render([message({ attachments: images(1) })]);
-  check('one image renders no gallery', one.includes(galleryMarkup), false);
+  check('one image renders no gallery', one.search(galleryMarkup) >= 0, false);
 
   const mixed = await render([
     message({
       attachments: [imageFile(1), imageFile(2, { filename: 'doc.pdf', content_type: 'application/pdf' })],
     }),
   ]);
-  check('image plus pdf renders no gallery', mixed.includes(galleryMarkup), false);
+  check('image plus pdf renders no gallery', mixed.search(galleryMarkup) >= 0, false);
 
   const twelve = await render([message({ attachments: images(12) })]);
-  check('twelve images show ten', imgCount(twelve), 10);
-  check('overflow overlay counts the rest', twelve.includes('+<!-- -->2'), true);
-  const ten = await render([message({ attachments: images(10) })]);
-  check('ten images show no overlay', ten.includes('+<!-- -->'), false);
+  check('a gallery hides none of its images', imgCount(twelve), 12);
 
   const galleryOffered: string[] = [];
   const galleryInlined = await render([message({ attachments: images(2) })], (attachment) => {
@@ -1146,29 +1187,19 @@ async function main() {
   check('gallery uses the resolved source', galleryInlined.split(`src="${INLINED}"`).length - 1, 2);
 
   const voiceGallery = await render([message({ flags: 8192, attachments: images(2) })]);
-  check('voice message is never a gallery', voiceGallery.includes(galleryMarkup), false);
+  check('voice message is never a gallery', voiceGallery.search(galleryMarkup) >= 0, false);
 
   const dropSecond = (attachment: APIAttachment) => (attachment.id === '902' ? null : undefined);
   const dropped = await render([message({ attachments: images(3) })], dropSecond);
   check('a dropped image is left out of the gallery', imgCount(dropped), 2);
-  check('and the grid is laid out for two', (dropped.match(/grid-column:span 3/g) ?? []).length === 2, true);
+  check('and the grid is laid out for two', dropped.split('dmsg-gallery-item--half"').length === 3, true);
   const allDropped = await render([message({ attachments: images(3) })], () => null);
-  check('a gallery whose images are all dropped renders nothing', allDropped.includes(galleryMarkup), false);
+  check('a gallery whose images are all dropped renders nothing', allDropped.search(galleryMarkup) >= 0, false);
   check('and leaves no image behind', imgCount(allDropped), 0);
-  const droppedOverflow = await render([message({ attachments: images(12) })], (attachment) =>
-    attachment.id === '901' ? null : undefined
-  );
-  check('twelve images with one dropped show nine', imgCount(droppedOverflow), 9);
-  check('the overflow overlay counts only what was cut off', droppedOverflow.includes('+<!-- -->2'), true);
 
   const forwardedGallery = await render([forwardOf({ attachments: images(2) })]);
   check('a forwarded message with two images renders a gallery', forwardedGallery.split(galleryMarkup).length - 1, 1);
   check('and holds both images', imgCount(forwardedGallery), 2);
-  check(
-    'the forwarded gallery is inline, so no slot hides it',
-    /<div class="discord-attachment-gallery"[^>]*slot=/.test(forwardedGallery),
-    false
-  );
 
   console.log('\n== poll result ==');
   const pollResult = (fields: { name: string; value: string }[]) =>
@@ -1207,7 +1238,7 @@ async function main() {
   check('gif sticker uses the gif url', gif.includes('https://media.discordapp.net/stickers/302.gif'), true);
 
   const lottie = await render([message({ sticker_items: [sticker('303', 'spin', 3)] })]);
-  check('lottie placeholder rendered', lottie.includes('discord-sticker discord-sticker--lottie'), true);
+  check('lottie placeholder rendered', lottie.includes('dmsg-sticker dmsg-sticker--unshown'), true);
   check('lottie placeholder names the sticker', lottie.includes('spin') && lottie.includes('Animated sticker'), true);
   check('lottie sticker has no img', lottie.includes('stickers/303'), false);
 
@@ -1283,13 +1314,9 @@ async function main() {
     ((await returned(ExportReturnType.Attachment)).attachment as Buffer).toString('utf8') === asString,
     true
   );
-  // the hydrated page carries a random build id, so it is checked for its text and not compared
-  check('a hydrated string reads back', readsBack(await returned(ExportReturnType.String, true)), true);
-  check(
-    'a hydrated buffer reads back',
-    readsBack((await returned(ExportReturnType.Buffer, true)).toString('utf8')),
-    true
-  );
+  // the option is still accepted
+  check('a string with hydrate reads back', readsBack(await returned(ExportReturnType.String, true)), true);
+  check('and so does a buffer', readsBack((await returned(ExportReturnType.Buffer, true)).toString('utf8')), true);
 
   console.log('\n== embedded files ==');
   const fileOf = (n: number, mod = 251) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 7 + (i >> 8)) % mod));
@@ -1388,49 +1415,42 @@ async function main() {
     resolveImageSrc: (attachment: APIAttachment) => toDataUrl('image/png', bytesFor(attachment.url)),
     resolveVoiceSrc: (attachment: APIAttachment) => toDataUrl('audio/ogg', bytesFor(attachment.url)),
   };
-  // the hydrated page carries a random build id, the only part that may differ between two renders
-  const withoutBuildId = (page: string) => page.replace(/data-stencil-build="[^"]*"/g, '');
-  for (const hydrate of [false, true]) {
-    const spliceLines: string[] = [];
-    const previousSpliceLog = debug.log;
-    debug.log = (...args: unknown[]) => spliceLines.push(args.join(' '));
-    debug.enable('discord-transcriptify:embedded');
-    const exported = await generateFromMessages(everywhere, channel, {
-      returnType: ExportReturnType.String,
-      hydrate,
-      fetchMembers: false,
-      callbacks: everywhereCallbacks,
-    });
-    debug.disable();
-    debug.log = previousSpliceLog;
-    // without it the comparison below would also pass, with the base64 held through the whole render
-    check(
-      `${hydrate ? 'hydrated' : 'plain'}: the caller's data urls reached the renderer as tokens`,
-      spliceLines.some((line) => /Spliced \d+ file\(s\)/.test(line)),
-      true
-    );
-    const rendered = await renderPage({
-      messages: everywhere,
-      channel,
-      features: resolveFeatures({ fetchMembers: false }),
-      threads: new Map(),
-      filtered: false,
-      // any lookup will do: the messages have no invite, but the page has the script of the cards
-      callbacks: { ...everywhereCallbacks, resolveInvite: () => undefined },
-      poweredBy: true,
-      footerText: 'Exported {number} message{s}.',
-      favicon: 'guild',
-      hydrate,
-    });
-    const label = hydrate ? 'hydrated' : 'plain';
-    check(`${label}: every file was embedded`, exported.split(';base64,').length - 1 >= everywhere.length, true);
-    check(
-      `${label}: the exported page is what the renderer makes with the data urls, byte for byte`,
-      withoutBuildId(exported) === withoutBuildId(rendered.toString()),
-      true
-    );
-    check(`${label}: no image preload is added for a token`, exported.includes('rel="preload"'), false);
-  }
+  const spliceLines: string[] = [];
+  const previousSpliceLog = debug.log;
+  debug.log = (...args: unknown[]) => spliceLines.push(args.join(' '));
+  debug.enable('discord-transcriptify:embedded');
+  const exported = await generateFromMessages(everywhere, channel, {
+    returnType: ExportReturnType.String,
+    fetchMembers: false,
+    callbacks: everywhereCallbacks,
+  });
+  debug.disable();
+  debug.log = previousSpliceLog;
+  // without it the comparison below would also pass, with the base64 held through the whole render
+  check(
+    "the caller's data urls reached the renderer as tokens",
+    spliceLines.some((line) => /Spliced \d+ file\(s\)/.test(line)),
+    true
+  );
+  const rendered = await renderPage({
+    messages: everywhere,
+    channel,
+    features: resolveFeatures({ fetchMembers: false }),
+    threads: new Map(),
+    filtered: false,
+    // any lookup will do: the messages have no invite, but the page has the script of the cards
+    callbacks: { ...everywhereCallbacks, resolveInvite: () => undefined },
+    poweredBy: true,
+    footerText: 'Exported {number} message{s}.',
+    favicon: 'guild',
+  });
+  check('every file was embedded', exported.split(';base64,').length - 1 >= everywhere.length, true);
+  check(
+    'the exported page is what the renderer makes with the data urls, byte for byte',
+    exported === rendered.toString(),
+    true
+  );
+  check('no image preload is added for a token', /<link rel="preload"[^>]*href="data:/.test(exported), false);
 
   console.log('\n== features ==');
   const off = resolveFeatures({});
@@ -1590,18 +1610,15 @@ async function main() {
   );
   check('and never reaches the page as markup', attributed.includes('<script>alert(1)'), false);
 
-  const hydrated = await generateFromMessages([message({ content: 'pinned body', pinned: true })], channel, {
-    returnType: ExportReturnType.String,
-    hydrate: true,
-    callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
-  });
-  // the search reads the message body from this class when the component renders its own DOM
   check(
-    'a hydrated message renders its body in .discord-message-body',
-    /class="discord-message-body"[^>]*><span class="discord-message-markup"[^>]*>(<!--[^>]*-->)*<span class="dmsg-markdown"[^>]*>(<!--[^>]*-->)*pinned body/.test(
-      hydrated
-    ),
-    true
+    'without scripts the page has no data for them',
+    (
+      await generateFromMessages([message({ content: 'x' })], channel, {
+        returnType: ExportReturnType.String,
+        ui: false,
+      })
+    ).includes('window.$discordMessage={'),
+    false
   );
 
   console.log('\n== server tags ==');
@@ -1625,7 +1642,6 @@ async function main() {
     tagged['41']?.serverTagBadge,
     'https://cdn.discordapp.com/guild-tag-badges/777/abcdef0123.png?size=32'
   );
-  check('and its guild', tagged['41']?.serverTagGuildId, '777');
   const notWorn = profilesOf(
     await render([
       message({ author: taggedAuthor('42', { identity_enabled: false }) }),
@@ -1659,8 +1675,23 @@ async function main() {
     ui: { serverTags: false },
     callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
   });
-  check('with the script off the profile carries no tag', tagsOffHtml.includes('"serverTagText":'), false);
-  check('and the script is absent', tagsOffHtml.includes(applyServerTags), false);
+  check('with the option off the profile carries no tag', tagsOffHtml.includes('"serverTagText":'), false);
+  check('nor does the message', /<\/span><span class="dmsg-server-tag"/.test(tagsOffHtml), false);
+  const wornHtml = await render([message({ author: taggedAuthor('49') })]);
+  check(
+    'with it on, the tag is next to the name',
+    /dmsg-message-author[^>]*>Tagged 49<\/span><span class="dmsg-server-tag"><img class="dmsg-server-tag-badge"[^>]*>ABC</.test(
+      wornHtml
+    ),
+    true
+  );
+  check(
+    'a hostile tag is text there too',
+    (await render([message({ author: taggedAuthor('47', { tag: '</script><b>' }) })])).includes(
+      '&lt;/script&gt;&lt;b&gt;</span>'
+    ),
+    true
+  );
 
   console.log('\n== interactive ui ==');
   const withUi = await render([message({ content: 'hi' })]);
@@ -1672,7 +1703,6 @@ async function main() {
     ['pinned messages', uiPinnedMessagesFeature],
     ['voice player', uiVoicePlayerFeature],
     ['thread modal', uiThreadModalFeature],
-    ['server tags', uiServerTagsFeature],
     ['message actions', uiMessageActionsFeature],
     ['jump to present', uiJumpToPresentFeature],
     ['profile cards', uiProfileCardsFeature],
@@ -1681,7 +1711,7 @@ async function main() {
   const hasScripts = (html: string) => scriptsOf.map(([, feature]) => html.includes(source(feature))).join('/');
 
   check('default output has the prelude', withUi.includes('window.__transcript'), true);
-  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true/true/true/true');
+  check('default output has every script', hasScripts(withUi), 'true/true/true/true/true/true/true/true/true');
   check(
     'prelude comes before the feature script',
     withUi.indexOf('window.__transcript =') < withUi.indexOf(source(uiImagePreviewFeature)),
@@ -1724,7 +1754,7 @@ async function main() {
   ];
   for (const [name, html] of withoutUi) {
     check(`${name} has no prelude`, html.includes('__transcript'), false);
-    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false/false/false/false');
+    check(`${name} has no script`, hasScripts(html), 'false/false/false/false/false/false/false/false/false');
     check(`${name} has no header tool`, controls(html), 'false/false/false');
     check(`${name} has no tools container`, html.includes('class="discord-transcript-header-tools"'), false);
     check(`${name} still has the header`, html.includes('class="discord-transcript-header-bar"'), true);
@@ -1734,12 +1764,12 @@ async function main() {
   check(
     'ui: { search: false } keeps the rest',
     hasScripts(await renderUi({ search: false })),
-    'true/false/true/true/true/true/true/true/true/true'
+    'true/false/true/true/true/true/true/true/true'
   );
   check(
     'ui: { imagePreview: false } keeps the rest',
     hasScripts(await renderUi({ imagePreview: false })),
-    'false/true/true/true/true/true/true/true/true/true'
+    'false/true/true/true/true/true/true/true/true'
   );
   check(
     'ui: { search: false } removes only the search slot',
@@ -1907,8 +1937,8 @@ async function main() {
   const previewed = await renderWith([enabledCase.parent, createdMessage(enabledCase.thread.id, 'Billing <b>q</b>')], {
     saveThreadMessages: true,
   });
-  const previewBox =
-    /<div class="discord-thread-preview-container"[\s\S]*?<\/time><\/div><\/div><\/div>/.exec(previewed)?.[0] ?? '';
+  const cardIn = /<div (?:data-thread-[^>]*)?class="dmsg-thread"[^]*?<\/time>/;
+  const previewBox = cardIn.exec(previewed.slice(previewed.indexOf('started a thread')))?.[0] ?? '';
   check('the thread-created message carries a preview box', previewBox.length > 0, true);
   check('which points at the thread', previewBox.includes(`data-thread-id="${enabledCase.thread.id}"`), true);
   check(
@@ -1916,10 +1946,10 @@ async function main() {
     previewBox.includes('Billing &lt;b&gt;q&lt;/b&gt;') && !previewBox.includes('<b>q'),
     true
   );
-  check('counts the messages of the thread', previewBox.includes('3 Messages ›'), true);
+  check('counts the messages of the thread', previewBox.replace(/<!-- -->/g, '').includes('3 Messages ›'), true);
   check(
     'shows the last message with its author',
-    /<strong[^>]*>Bob<\/strong>[\s\S]*thread message 2/.test(previewBox),
+    /dmsg-reply-author[^>]*>Bob<\/span>[\s\S]*thread message 2/.test(previewBox),
     true
   );
   check(
@@ -1927,7 +1957,13 @@ async function main() {
     /<time dateTime="([^"]+)" data-relative-time="\1">[A-Z][a-z]{2} \d{1,2}, \d{4}<\/time>/.test(previewBox),
     true
   );
-  check('the card goes into the thread slot, after the sentence', previewBox.includes('slot="thread"'), true);
+  check(
+    'the card goes under the sentence and its time',
+    /dmsg-message-time[^>]*>[^]*?dmsg-message-accessories"><div (?:data-thread-[^>]*)?class="dmsg-thread"/.test(
+      previewed.slice(previewed.indexOf('started a thread'))
+    ),
+    true
+  );
   check(
     'the sentence ends with the link to all threads',
     previewed
@@ -1945,18 +1981,17 @@ async function main() {
   const filesCard = await render([filesOnly.parent]);
   check(
     'a thread card whose last message is only files says to click for them',
-    /<discord-thread-message\b[^]*?<em>Click to see attachment<\/em>/.test(filesCard),
+    /class="dmsg-thread"[^]*?<em>Click to see attachment<\/em>/.test(filesCard),
     true
   );
   check(
     'and calls an app an app there too',
-    /\.discord-thread-message > \.discord-application-tag:not\(\.discord-application-tag-op\)::after/.test(filesCard),
+    /class="dmsg-thread-last">.*?class="dmsg-app-tag">APP</.test(filesCard),
     true
   );
   check(
     'and carries the time of that message',
-    filesCard.includes(`data-relative-time="${lastFile.createdAt.toISOString()}"`) &&
-      filesCard.includes('relative-timestamp="'),
+    filesCard.includes(`data-relative-time="${lastFile.createdAt.toISOString()}"`),
     true
   );
   const quietThread = async (count: number, archived: boolean) => {
@@ -1985,9 +2020,7 @@ async function main() {
   const savedCards = await renderWith(uncachedPair, { saveThreadMessages: true });
   check(
     'and a saved one is shown in its place, on both cards',
-    [/<discord-thread-message\b[^]*?<\/discord-thread-message>/, /class="discord-thread-preview-message[^]*?<\/time>/]
-      .map((card) => card.exec(savedCards)?.[0].includes('thread message 2'))
-      .join(),
+    [...savedCards.matchAll(new RegExp(cardIn, 'g'))].map(([card]) => card.includes('thread message 2')).join(),
     'true,true'
   );
   const byApp = messageWithThread(1);
@@ -1999,12 +2032,12 @@ async function main() {
   const appCard = await render([createdMessage(byApp.thread.id, 'By an app')]);
   check(
     'the card under the sentence marks an app',
-    appCard.includes('<b class="discord-thread-preview-app">APP</b>'),
+    /class="dmsg-thread-last">.*?class="dmsg-app-tag">APP</.test(appCard),
     true
   );
   check(
     'a system message carries its time for the page to write',
-    /<discord-system-message[^>]*\bdata-timestamp="[^"]+T[^"]+Z"/.test(appCard),
+    /<article [^>]*data-timestamp="[^"]+T[^"]+Z"[^>]*class="dmsg-system-message"/.test(appCard),
     true
   );
   const stickerOnly = messageWithThread(1);
@@ -2038,8 +2071,8 @@ async function main() {
     true
   );
   check(
-    'inside a message list of their own, where a message can draw itself',
-    /<details class="discord-thread-messages"[^>]*><summary>[^<]*<\/summary><discord-messages class="discord-thread-message-list">/.test(
+    'inside a message list of their own, which the panel shows',
+    /<details class="discord-thread-messages"[^>]*><summary>[^<]*<\/summary><div class="discord-thread-message-list">/.test(
       standaloneHtml
     ),
     true
@@ -2065,7 +2098,7 @@ async function main() {
   const previewWithoutThreads = await render([createdMessage(enabledCase.thread.id, 'Billing')]);
   check(
     'without saved thread messages the count still comes from the thread itself',
-    previewWithoutThreads.includes('3 Messages ›'),
+    previewWithoutThreads.replace(/<!-- -->/g, '').includes('3 Messages ›'),
     true
   );
   check(
@@ -2075,7 +2108,6 @@ async function main() {
     true
   );
   check('thread authors are in the profiles', enabledHtml.includes('"2":{"author":"Bob"'), true);
-  check('no script or modal added for it', enabledHtml.includes('<dialog'), false);
 
   for (const [label, extra] of [
     ['false', { saveThreadMessages: false }],
@@ -2341,32 +2373,28 @@ async function main() {
   const capped = await render([galleryOf(2)]);
   check(
     'a message of Components V2 is in the column the client caps at 600px',
-    /slot="components" class="discord-components-slot">(<link[^>]*>)*<div class="dmsg-components dmsg-components--v2"><div class="dmsg-gallery /.test(
+    /class="dmsg-message-accessories"><div class="dmsg-components dmsg-components--v2"><div class="dmsg-gallery /.test(
       capped
     ) && /\.dmsg-components--v2 \{[^}]*max-width: min\(600px, 100%\)/.test(capped),
     true
   );
   check(
     'an attachment gallery is at most 550px wide',
-    /> \.discord-attachment-gallery \{\s*max-width: min\(100%, 550px\)/.test(capped),
+    /\.dmsg-attachment-media \{[^}]*max-width: 550px/.test(capped),
     true
   );
-  // cell spans out of six columns, in order, as the client lays them out
-  const spans = async (count: number) =>
-    [...(await render([message({ attachments: images(count) })])).matchAll(/grid-column:span (\d)/g)]
+  // the wide cells that lead, as the client lays them out; the rest are three to a row
+  const leading = async (count: number) =>
+    [...(await render([message({ attachments: images(count) })])).matchAll(/dmsg-gallery-item--(\w+)"/g)]
       .map((match) => match[1])
       .join();
-  check('two attachments are two half-width cells', await spans(2), '3,3');
-  check('five lead with a pair over a row of three', await spans(5), '3,3,2,2,2');
-  check('seven lead with one full-width cell', await spans(7), '6,2,2,2,2,2,2');
-  check('nine are three rows of three', await spans(9), '2,2,2,2,2,2,2,2,2');
-  const leadCells = async (count: number) =>
-    (await render([message({ attachments: images(count) })])).split('max-height:280px').length - 1;
-  check('a leading cell is never taller than 280px', await leadCells(8), 2);
-  check('and the squares below it are not capped', await leadCells(9), 0);
+  check('two attachments are two half-width cells', await leading(2), 'half,half');
+  check('five lead with a pair over a row of three', await leading(5), 'half,half');
+  check('seven lead with one full-width cell', await leading(7), 'full');
+  check('nine are three rows of three', await leading(9), '');
   check(
-    'three fill a block as tall as a single image may be',
-    (await render([message({ attachments: images(3) })])).includes('aspect-ratio:550 / 350'),
+    'three fill a block of their own',
+    (await render([message({ attachments: images(3) })])).includes('dmsg-gallery--three'),
     true
   );
 
@@ -2424,17 +2452,17 @@ async function main() {
   console.log('\n== edited label ==');
   const editedAt = new Date(5000).toISOString();
   const editedText = await render([message({ content: 'with text', edited_timestamp: editedAt })]);
+  const editedLabels = (html: string) => html.split('class="dmsg-message-edited"').length - 1;
   check(
-    'a message with text leaves the label to the component',
-    /<discord-message\b[^>]*\sedited/.test(editedText),
+    'a message with text ends with the label',
+    /with text<\/span> ?<span class="dmsg-message-edited"/.test(editedText),
     true
   );
-  check('and adds none of its own', editedText.includes('class="discord-message-edited"'), false);
+  check('once', editedLabels(editedText), 1);
   const editedEmbed = await render([
     message({ embeds: [{ type: 'rich', title: 'Only an embed' }], edited_timestamp: editedAt }),
   ]);
-  check('a message without text prints it after its content instead', editedEmbed.includes('slot="thread"'), true);
-  check('and not twice', /<discord-message\b[^>]*\sedited/.test(editedEmbed), false);
+  check('a message without text has it too', editedLabels(editedEmbed), 1);
 
   console.log('\n== thread store is per run ==');
   const sharedThread = messageWithThread(3);
@@ -2471,14 +2499,18 @@ async function main() {
       url: `https://cdn.discordapp.com/attachments/1/${900 + n}/SPOILER_pic${n}.png`,
     });
   const spoilerSingle = await render([message({ attachments: [spoilerImage(1)] })]);
-  check('a spoilered attachment is wrapped', /<discord-spoiler[^>]*>\s*<discord-attachment/.test(spoilerSingle), true);
+  check(
+    'a spoilered attachment is wrapped',
+    /class="dmsg-spoiler [^>]*>.*?<img[^>]*SPOILER_pic1/.test(spoilerSingle),
+    true
+  );
   const plainSingle = await render([message({ attachments: images(1) })]);
-  check('a plain attachment is not', plainSingle.includes('<discord-spoiler'), false);
+  check('a plain attachment is not', plainSingle.includes('class="dmsg-spoiler '), false);
   const spoilerGallery = await render([message({ attachments: [spoilerImage(1), imageFile(2)] })]);
-  check('only the spoilered gallery cell is wrapped', spoilerGallery.split('<discord-spoiler').length - 1, 1);
+  check('only the spoilered gallery cell is wrapped', spoilerGallery.split('class="dmsg-spoiler ').length - 1, 1);
   check(
     'and the wrapper sits inside the cell, around the image',
-    /<div[^>]*position:relative[^>]*><discord-spoiler[^>]*><img[^>]*SPOILER_pic1/.test(spoilerGallery),
+    /class="dmsg-gallery-item[^>]*><\w+ class="dmsg-spoiler [^>]*>.*?<img[^>]*SPOILER_pic1/.test(spoilerGallery),
     true
   );
   check('both images are still in the gallery', imgCount(spoilerGallery), 2);
@@ -2520,16 +2552,14 @@ async function main() {
     { saveThreadMessages: true }
   );
 
-  // @stencil/core is a transitive dependency of the component library; its mock-doc entry is used here only as a DOM
-  // for these tests, and nothing in src/ depends on it
+  // only the stand-in DOM of @stencil/core is used, and only here
   const loadMockDoc = () => {
     try {
       return createRequire(__filename)('@stencil/core/mock-doc') as typeof MockDoc;
     } catch (error) {
-      throw new Error(
-        `The DOM tests need the module "@stencil/core/mock-doc" (installed with @derockdev/discord-components-core), which could not be loaded: ${error}`,
-        { cause: error }
-      );
+      throw new Error(`The DOM tests need the module "@stencil/core/mock-doc" which could not be loaded: ${error}`, {
+        cause: error,
+      });
     }
   };
   const { MockElement, MockHTMLElement, MockWindow } = loadMockDoc();
@@ -2661,14 +2691,14 @@ async function main() {
   );
   check('a known avatar is used', membersPanel.innerHTML.includes('src="https://cdn.discordapp.com/b.png"'), true);
   check(
-    'an author without one gets an initial',
-    membersPanel.querySelectorAll('.discord-transcript-members-avatar--fallback').length,
+    'an author without one has that of Discord',
+    membersPanel.querySelectorAll('img[src*="/embed/avatars/"]').length,
     3
   );
   check('a hostile name is text, not markup', membersPanel.querySelector('img[onerror]'), null);
   check('and is escaped in the markup', membersPanel.innerHTML.includes('&lt;img src=x onerror=alert(1)&gt;'), true);
   memberDom.fire(memberDom.doc, 'keydown', keyInit('Escape'));
-  memberDom.fire(memberDom.one('discord-message'), 'click', clickInit);
+  memberDom.fire(memberDom.one('.dmsg-message'), 'click', clickInit);
   check('neither Escape nor a click elsewhere closes it', membersPanel.classList.contains('is-open'), true);
   memberDom.fire(membersButton, 'click', clickInit);
   check('its tool does', membersPanel.classList.contains('is-open'), false);
@@ -2709,23 +2739,6 @@ async function main() {
   memberDom.fire(membersButton, 'click', clickInit);
   memberDom.fire(memberDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
   check('and so does opening the pins, which lead to the messages', whoIsBeside(), 'false/false');
-
-  const hydratedPanels = dom(
-    await generateFromMessages([message({ content: 'kept on a hydrated page', pinned: true })], channel, {
-      returnType: ExportReturnType.String,
-      hydrate: true,
-      callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
-    })
-  );
-  hydratedPanels.run(source(uiMemberListFeature));
-  hydratedPanels.run(source(uiPinnedMessagesFeature));
-  hydratedPanels.fire(hydratedPanels.one('[data-transcript-action="members"]'), 'click', clickInit);
-  hydratedPanels.fire(hydratedPanels.one('[data-transcript-action="pins"]'), 'click', clickInit);
-  check(
-    'a hydrated page has both',
-    `${rowsOf(hydratedPanels.one('.discord-transcript-members-panel')).join()}/${hydratedPanels.one('.discord-transcript-pins-list').textContent?.includes('kept on a hydrated page')}`,
-    'Alice:1 message/true'
-  );
 
   console.log('\n== member groups ==');
   const roleData = (id: string, name: string, position: number, extra: Record<string, unknown> = {}) => ({
@@ -2838,6 +2851,22 @@ async function main() {
   check('a hostile colour is dropped', hostilePanel.innerHTML.includes('background:url'), false);
   check('a hostile avatar url cannot leave its attribute', hostilePanel.querySelector('[onerror]'), null);
 
+  // what a copy in a card still answers to
+  const copyDom = dom(await render([message({ content: 'hi <@123456789012345678> and ||hidden||', pinned: true })]));
+  copyDom.run(source(uiPinnedMessagesFeature));
+  copyDom.fire(copyDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
+  const cardCopy = copyDom.one('.discord-transcript-pins-panel .dmsg-message');
+  check(
+    'in a card a mention names no one to open, and a spoiler is hidden but no button',
+    [
+      cardCopy.querySelector('.dmsg-mention') !== null,
+      cardCopy.querySelector('[data-user-id]'),
+      cardCopy.querySelector('.dmsg-spoiler--hidden') !== null,
+      cardCopy.querySelector('.dmsg-spoiler--hidden[role]'),
+    ].join(),
+    'true,,true,'
+  );
+
   // the pinned messages
   const pinsDom = dom(domPage);
   pinsDom.run(source(uiPinnedMessagesFeature));
@@ -2849,13 +2878,16 @@ async function main() {
     Array.from(panel.querySelectorAll('.discord-transcript-result')) as unknown as DomElement[];
   const pinRows = cardsOf(pinsPanel);
   const listedPins = Array.from(pinsPanel.querySelector('.discord-transcript-pins-list')?.children ?? []);
-  const pinText = (row: { textContent: string | null }) => row.textContent?.replace(/Jump$/, '').trim();
+  const pinText = (row: {
+    querySelector(selector: string): { textContent: string | null } | null;
+    textContent: string | null;
+  }) => (row.querySelector('.dmsg-message-content') ?? row).textContent?.trim();
   check(
     'only the messages marked data-pinned are listed, the ones of a thread under its name',
     listedPins.map(pinText).join('|'),
     `long ${'x'.repeat(150)}|parent|hostile body|${threadCase.thread.name}|thread message 1`
   );
-  check('in copies the components do not know', pinsPanel.querySelector('discord-message'), null);
+  check('in copies that do not count as messages', pinsPanel.querySelector('.dmsg-message[data-author-id]'), null);
   check('that repeat no id', pinsPanel.querySelector('[id]'), null);
   check('a hostile name is text, not markup', pinsPanel.querySelector('img[onerror]'), null);
   check(
@@ -2872,7 +2904,7 @@ async function main() {
   pinsDom.fire(pinJumps[0], 'keydown', keyInit('ArrowDown'));
   check('the arrows go from one to the next', pinJumps[1].focused, true);
 
-  const pinnedThreadMessage = pinsDom.all('.discord-thread-messages discord-message[data-pinned]')[0];
+  const pinnedThreadMessage = pinsDom.all('.discord-thread-messages .dmsg-message[data-pinned]')[0];
   const threadDetails = pinsDom.one('.discord-thread-messages') as unknown as { open?: boolean };
   const threadIsOpen = () => threadDetails.open === true;
   check('the thread is closed to begin with', threadIsOpen(), false);
@@ -2894,7 +2926,9 @@ async function main() {
   );
   check(
     'a pin line offers to see all pinned messages',
-    pinLinePage.replace(/<!-- -->/g, '').includes('to this channel. See all <i data-open-pins="">pinned messages</i>.'),
+    pinLinePage
+      .replace(/<!-- -->/g, '')
+      .includes('to this channel. See all <strong data-open-pins="">pinned messages</strong>.'),
     true
   );
   const pinLineDom = dom(pinLinePage);
@@ -2922,7 +2956,7 @@ async function main() {
     )
   );
   pinOrderDom
-    .one('discord-message[data-pinned]')
+    .one('.dmsg-message[data-pinned]')
     .insertAdjacentHTML(
       'beforeend',
       '<span id="inside" data-goto="1"></span><div class="discord-message-actions"></div>'
@@ -3035,11 +3069,10 @@ async function main() {
   check('the results open beside the messages', finder.isOpen('results'), true);
   check('newest first', finder.results().join(), 'álpha,alpha');
   check('with the hits marked', finder.texts('.discord-transcript-results-mark').join(), 'álpha,alpha');
-  check('in copies the components do not know', finder.all('.discord-transcript-results discord-message').length, 0);
   check('that repeat no id', finder.all('.discord-transcript-results [id]').length, 0);
   check(
     'and the page itself is left as it was',
-    finder.all('discord-message .discord-transcript-results-mark').length,
+    finder.all('.dmsg-message[id] .discord-transcript-results-mark').length,
     0
   );
   finder.fire(finder.one('[data-sort="oldest"]'), 'click', clickInit);
@@ -3094,7 +3127,7 @@ async function main() {
   check(
     'a click goes to the message',
     finder.scrolled.at(-1),
-    finder.all('.discord-thread-messages discord-message')[1].id
+    finder.all('.discord-thread-messages .dmsg-message')[1].id
   );
   check('opening its thread', (finder.one('.discord-thread-messages') as unknown as { open?: boolean }).open, true);
   check('lighting it', finder.all('.is-jumped').length, 1);
@@ -3138,9 +3171,9 @@ async function main() {
   check('Ctrl+F is left to the browser', findEvent.defaultPrevented, false);
 
   const manyDom = searchOn(
-    '<body><discord-messages><div class="discord-transcript-header-bar" data-channel-name="c"><div class="discord-transcript-header-search-slot"></div></div>' +
-      Array.from({ length: 60 }, (_, n) => `<discord-message id="m-${n}">alpha ${n}.</discord-message>`).join('') +
-      '<discord-system-message id="ms-90">alpha sys</discord-system-message></discord-messages></body>'
+    '<body><main class="discord-transcript"><div class="discord-transcript-header-bar" data-channel-name="c"><div class="discord-transcript-header-search-slot"></div></div>' +
+      Array.from({ length: 60 }, (_, n) => `<div class="dmsg-message" id="m-${n}">alpha ${n}.</div>`).join('') +
+      '<div class="dmsg-system-message" id="ms-90">alpha sys</div></main></body>'
   );
   check('without an index the text is still searched', manyDom.search('alpha'), '61 results');
   check('a page holds 25', manyDom.all('.discord-transcript-result').length, 25);
@@ -3216,18 +3249,14 @@ async function main() {
   previewDom.fire(previewDom.one('.discord-image-preview-stage'), 'click', clickInit);
   check('and a click beside the image', overlay.classList.contains('is-open'), false);
 
-  // the component puts this class on its wrapper once it has rendered, which a static page has not
-  const spoilered = previewDom.one('discord-spoiler img');
-  (spoilered.closest('discord-spoiler') as unknown as DomElement).classList.add('discord-spoiler');
+  const spoilered = previewDom.one('.dmsg-spoiler img');
   previewDom.fire(spoilered, 'click', clickInit);
   check('an image in an unrevealed spoiler is refused', overlay.classList.contains('is-open'), false);
-  const spoiler = spoilered.closest('discord-spoiler') as unknown as DomElement;
-  spoiler.classList.remove('discord-spoiler');
-  spoiler.classList.add('discord-spoiler--revealed');
+  (spoilered.closest('.dmsg-spoiler') as unknown as DomElement).classList.remove('dmsg-spoiler--hidden');
   previewDom.fire(spoilered, 'click', clickInit);
   check('and opens once revealed', overlay.classList.contains('is-open'), true);
 
-  const avatarDom = dom(`<body><div class="discord-author-avatar"><img src="a.png"></div></body>`);
+  const avatarDom = dom(`<body><img class="dmsg-message-avatar" src="a.png"></body>`);
   avatarDom.run(source(uiImagePreviewFeature));
   avatarDom.fire(avatarDom.one('img'), 'click', clickInit);
   check(
@@ -3237,7 +3266,7 @@ async function main() {
   );
 
   const thumbnailDom = dom(
-    '<body><img class="dmsg-thumbnail" src="t.png"><discord-spoiler class="discord-spoiler"><img class="dmsg-thumbnail" src="s.png"></discord-spoiler></body>'
+    '<body><img class="dmsg-thumbnail" src="t.png"><div class="dmsg-spoiler dmsg-spoiler--hidden"><img class="dmsg-thumbnail" src="s.png"></div></body>'
   );
   thumbnailDom.run(source(uiImagePreviewFeature));
   const [thumbnail, spoiledThumbnail] = thumbnailDom.all('.dmsg-thumbnail');
@@ -3254,18 +3283,14 @@ async function main() {
   // the images of a message, one after the other
   const viewer = dom(
     `<body>
-    <discord-message id="first" data-author-name="Mia &lt;b&gt;" data-timestamp="2026-01-02T03:04:00.000Z">
-      <div class="discord-author-info"><span class="discord-application-tag">APP</span></div>
-      <discord-attachments>
-        <div class="discord-attachment-gallery"><img src="https://cdn.test/a/one%20cat.png?ex=1" alt="one"><img src="https://cdn.test/two.png" alt="two"></div>
-        <discord-attachment><img src="data:image/png;base64,AAAA" alt="three.png"></discord-attachment>
-        <discord-spoiler class="discord-spoiler"><discord-attachment><img src="hidden.png"></discord-attachment></discord-spoiler>
-      </discord-attachments>
+    <div class="dmsg-message" id="first" data-author-name="Mia &lt;b&gt;" data-timestamp="2026-01-02T03:04:00.000Z">
+      <div class="dmsg-message-header"><span class="dmsg-app-tag">APP</span></div>
+      <div class="dmsg-gallery dmsg-attachment-media"><img src="https://cdn.test/a/one%20cat.png?ex=1" alt="one"><img src="https://cdn.test/two.png" alt="two"><img src="data:image/png;base64,AAAA" alt="three.png"><div class="dmsg-spoiler dmsg-spoiler--hidden"><img src="hidden.png"></div></div>
       <div class="dmsg-gallery"><img src="https://cdn.test/g1.png"><img src="https://cdn.test/g2.png"></div>
       <img class="dmsg-thumbnail" src="https://cdn.test/thumb.png">
       <article class="dmsg-embed"><img class="dmsg-embed-thumbnail" src="https://cdn.test/small.png"><img class="wide" src="https://cdn.test/wide.png"></article>
-    </discord-message>
-    <discord-message id="second" data-author-name="Leo"><discord-attachment><img src="javascript:void 0"></discord-attachment></discord-message>
+    </div>
+    <div class="dmsg-message" id="second" data-author-name="Leo"><div class="dmsg-gallery"><img src="javascript:void 0"></div></div>
     </body>`
   );
   let copied = '';
@@ -3426,12 +3451,13 @@ async function main() {
 
   // what can be copied of a message
   const actionsDom = dom(
-    `<body><div data-channel-url="https://discord.com/channels/1/2"></div><discord-messages>
-    <discord-message id="m-10"><div class="discord-message-body"><span class="discord-message-markup">Hi <span class="dmsg-mention" data-user-id="1">@Mia</span> in <span class="dmsg-mention" data-channel-id="2"><svg></svg>help</span> <img class="dmsg-emoji" alt=":party:"><img class="dmsg-emoji" alt="🎉"><br>see <a href="https://a.test/x">this</a> or <a href="https://b.test/">https://b.test</a><ol start="3"><li>three</li><li>four</li></ol><ul><li>dot</li></ul><pre class="dmsg-code-block"><code>code</code></pre>end<span class="discord-message-edited">(edited)</span><details class="discord-thread-messages" data-thread-id="77"><summary>1 message</summary><discord-messages><discord-message id="m-11"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-messages></details></span></div></discord-message>
-    <discord-message id="m-12"><div class="discord-message-body"><span class="discord-message-markup"></span></div></discord-message>
-    <discord-system-message id="m-13">started a thread<discord-message id="m-14"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-system-message>
-    <discord-message id="other"></discord-message>
-    </discord-messages><p>outside</p></body>`
+    `<body><div data-channel-url="https://discord.com/channels/1/2"></div><main class="discord-transcript">
+    <div class="dmsg-message" id="m-10"><div class="dmsg-message-content"><span class="dmsg-markdown">Hi <span class="dmsg-mention" data-user-id="1">@Mia</span> in <span class="dmsg-mention" data-channel-id="2"><svg></svg>help</span> <img class="dmsg-emoji" alt=":party:"><img class="dmsg-emoji" alt="🎉"><br>see <a href="https://a.test/x">this</a> or <a href="https://b.test/">https://b.test</a><ol start="3"><li>three</li><li>four</li></ol><ul><li>dot</li></ul><pre class="dmsg-code-block"><code>code</code></pre>end<span class="dmsg-message-edited">(edited)</span><details class="discord-thread-messages" data-thread-id="77"><summary>1 message</summary><main class="discord-transcript"><div class="dmsg-message" id="m-11"><div class="dmsg-message-content"><span class="dmsg-markdown">inside</span></div></div></main></details></span></div></div>
+    <div class="dmsg-message" id="m-12"><div class="dmsg-message-content"><span class="dmsg-markdown"></span></div></div>
+    <div class="dmsg-system-message" id="m-13">started a thread<div class="dmsg-message" id="m-14"><div class="dmsg-message-content"><span class="dmsg-markdown">inside</span></div></div></div>
+    <div class="dmsg-message" id="m-15"><div class="dmsg-message-content"><span class="dmsg-message-edited">(edited)</span></div><div class="dmsg-forwarded"><span class="dmsg-markdown">passed on</span></div></div>
+    <div class="dmsg-message" id="other"></div>
+    </main><p>outside</p></body>`
   );
   let copiedText = '';
   (actionsDom.doc as unknown as Record<string, unknown>).execCommand = () => {
@@ -3449,7 +3475,9 @@ async function main() {
     actionsDom.fire(actionsDom.one(`[data-copy-action="${action}"]`), 'click', clickInit);
     return copiedText;
   };
-  over('#m-10 .discord-message-markup');
+  over('#m-15 .dmsg-forwarded');
+  check('an edited forward has the text it passed on', copyWith('text'), 'passed on');
+  over('#m-10 .dmsg-markdown');
   check('a message offers its text, link and id', offered(), 'Copy Text,Copy Message Link,Copy Message ID');
   check(
     'the text is what is written, without the thread',
@@ -3580,15 +3608,15 @@ async function main() {
   );
 
   const cardOf = (person: Record<string, string>, inner: string) =>
-    `<discord-message data-author-id="${person.id}" data-author-name="${person.name}">${inner}</discord-message>`;
+    `<div class="dmsg-message" data-author-id="${person.id}" data-author-name="${person.name}">${inner}</div>`;
   const names = (tag = '') =>
-    `<div class="discord-author-avatar"><img src="https://cdn.test/a.png?size=64"></div><span class="discord-author-info"><span class="discord-author-username">x</span>${tag}</span>`;
+    `<img class="dmsg-message-avatar" src="https://cdn.test/a.png?size=64"><span class="dmsg-message-header"><span class="dmsg-message-author">x</span>${tag}</span>`;
   const personDom = dom(
     `<body><span class="discord-transcript-header-guild">Card &lt;Guild&gt;</span><script type="application/json" class="discord-transcript-profile-cards">${JSON.stringify(cardData)}</script>
     ${cardOf({ id: mia.id, name: 'Mia' }, names())}${cardOf({ id: mia.id, name: 'Mia' }, names())}
-    ${cardOf({ id: '55', name: 'News' }, `${names('<span class="discord-application-tag">Bot</span>')}<span class="dmsg-mention" data-user-id="9">@Leo</span><span class="dmsg-mention" data-user-id="toString">@Odd</span><span class="dmsg-mention" data-role-id="3">@Role</span>`)}
+    ${cardOf({ id: '55', name: 'News' }, `${names('<span class="dmsg-app-tag">Bot</span>')}<span class="dmsg-mention" data-user-id="9">@Leo</span><span class="dmsg-mention" data-user-id="toString">@Odd</span><span class="dmsg-mention" data-role-id="3">@Role</span>`)}
     <ul><li class="discord-transcript-members-row" data-user-id="${mia.id}" tabindex="0">Mia</li></ul>
-    <div class="discord-transcript-result"><span class="discord-author-username">copy</span></div></body>`
+    <div class="discord-transcript-result"><span class="dmsg-message-author">copy</span></div></body>`
   );
   let copiedId = '';
   (personDom.doc as unknown as Record<string, unknown>).execCommand = () => {
@@ -3599,7 +3627,7 @@ async function main() {
   const cardOpen = () => profileCard.classList.contains('is-open');
   const press2 = (selector: string) => personDom.fire(personDom.one(selector), 'click', clickInit);
   const partOf = (name: string) => profileCard.querySelector(`.discord-profile-card-${name}`);
-  press2('.discord-author-username');
+  press2('.dmsg-message-author');
   check('a click on a name opens the card', `${cardOpen()},${partOf('name')?.textContent}`, 'true,Mia');
   check(
     'with the roles',
@@ -3621,9 +3649,9 @@ async function main() {
     `${copiedId},${partOf('id')?.getAttribute('aria-label')},${cardOpen()}`,
     `${mia.id},Copied,true`
   );
-  press2('.discord-author-username');
+  press2('.dmsg-message-author');
   check('the same name closes it', cardOpen(), false);
-  press2('.discord-author-avatar img');
+  press2('.dmsg-message-avatar');
   check('an avatar opens it too', cardOpen(), true);
   press2('ul');
   check('and a click elsewhere closes it', cardOpen(), false);
@@ -3643,7 +3671,7 @@ async function main() {
   );
   press2('.dmsg-mention[data-role-id]');
   check('a role has no card', cardOpen(), false);
-  press2('.discord-transcript-result .discord-author-username');
+  press2('.discord-transcript-result .dmsg-message-author');
   check('nor has a name in a result', cardOpen(), false);
   personDom.fire(personDom.one('.discord-transcript-members-row'), 'keydown', keyInit('Enter'));
   check(
@@ -3651,7 +3679,7 @@ async function main() {
     `${cardOpen()},${partOf('name')?.textContent}`,
     'true,Mia'
   );
-  personDom.fire(personDom.all('discord-message')[2].querySelector('.discord-author-username'), 'click', clickInit);
+  personDom.fire(personDom.all('.dmsg-message')[2].querySelector('.dmsg-message-author'), 'click', clickInit);
   check(
     'a webhook has its name, that it is an app and nothing else',
     `${partOf('name')?.textContent},${partOf('title')?.textContent},${partOf('username')},${partOf('since')}`,
@@ -3659,7 +3687,7 @@ async function main() {
   );
 
   // the way back to the end
-  const presentDom = dom('<body><discord-messages><discord-message></discord-message></discord-messages></body>');
+  const presentDom = dom('<body><main class="discord-transcript"><div class="dmsg-message"></div></main></body>');
   const view = presentDom.doc.defaultView as unknown as Record<string, unknown>;
   const pageOf = { scrollHeight: 10000 };
   Object.defineProperty(presentDom.doc, 'scrollingElement', { value: pageOf, configurable: true });
@@ -3689,16 +3717,16 @@ async function main() {
   presentDom.fire(presentDom.one('.discord-transcript-present button'), 'click', clickInit);
   check('the button goes to the end', wentTo, 10000);
   pageOf.scrollHeight = 12000;
-  presentDom.fire(presentDom.one('discord-message'), 'load', { bubbles: true });
+  presentDom.fire(presentDom.one('.dmsg-message'), 'load', { bubbles: true });
   check('and stays there while images load', wentTo, 12000);
   presentDom.fire(view, 'wheel');
   pageOf.scrollHeight = 13000;
-  presentDom.fire(presentDom.one('discord-message'), 'load', { bubbles: true });
+  presentDom.fire(presentDom.one('.dmsg-message'), 'load', { bubbles: true });
   check('until the reader moves', wentTo, 12000);
 
   // the voice player
   const voiceMarkup = (n: number) =>
-    `<div class="discord-voice-message" id="v${n}"><button type="button" class="discord-voice-play-button"></button><audio controls="" src="a${n}.ogg"></audio></div>`;
+    `<div class="dmsg-voice" id="v${n}"><audio controls="" src="a${n}.ogg"></audio></div>`;
   const voiceDom = dom(`<body>${voiceMarkup(1)}${voiceMarkup(2)}</body>`);
   voiceDom.run(source(uiVoicePlayerFeature));
   const voiceAudio = voiceDom.all('audio');
@@ -3725,7 +3753,7 @@ async function main() {
     voiceAudio.map((audio) => audio.hasAttribute('controls')).join(),
     'false,false'
   );
-  check('and each message is marked as enhanced', voiceDom.all('.discord-voice-message.is-enhanced').length, 2);
+  check('and each message is marked as enhanced', voiceDom.all('.dmsg-voice.is-enhanced').length, 2);
   const voiceButtons = voiceDom.all('.discord-voice-play-button');
   voiceDom.fire(voiceButtons[0], 'click', clickInit);
   check('the play button plays its message', played.join(), 'play1');
@@ -3747,11 +3775,11 @@ async function main() {
 
   // the controls the script adds
   const cardDom = dom(
-    '<body><div class="discord-voice-message"><button type="button" class="discord-voice-play-button"></button>' +
-      '<div class="discord-voice-waveform">' +
-      '<div class="discord-voice-waveform-bar"></div>'.repeat(4) +
-      '</div><div class="discord-voice-duration">0:10</div><audio controls="" src="v.ogg"></audio></div>' +
-      '<div class="discord-custom-file-base discord-audio-card"><audio controls="" src="s.mp3"></audio></div></body>'
+    '<body><div class="dmsg-voice">' +
+      '<div class="dmsg-voice-waveform">' +
+      '<div class="dmsg-voice-waveform-bar"></div>'.repeat(4) +
+      '</div><div class="dmsg-voice-duration">0:10</div><audio controls="" src="v.ogg"></audio></div>' +
+      '<div class="dmsg-file dmsg-file--audio"><audio controls="" src="s.mp3"></audio></div></body>'
   );
   cardDom.run(source(uiVoicePlayerFeature));
   type AudioState = {
@@ -3774,7 +3802,7 @@ async function main() {
   cardDom.fire(cardSound, 'timeupdate', mediaInit);
   check(
     'a voice message fills its waveform and counts down',
-    `${cardDom.all('.is-played').length} ${cardDom.one('.discord-voice-duration').textContent}`,
+    `${cardDom.all('.is-played').length} ${cardDom.one('.dmsg-voice-duration').textContent}`,
     '2 0:05'
   );
   check('an audio file shows where it is', cardDom.one('.discord-audio-time').textContent, '0:05 / 0:10');
@@ -3818,7 +3846,7 @@ async function main() {
     `${whilePlaying} / ${playLabels()}`,
     'Pause voice message,Pause / Play voice message,Play'
   );
-  const wave = cardDom.one('.discord-voice-waveform');
+  const wave = cardDom.one('.dmsg-voice-waveform');
   (wave as unknown as { getBoundingClientRect: () => unknown }).getBoundingClientRect = () => ({
     left: 100,
     width: 200,
@@ -3848,7 +3876,7 @@ async function main() {
   const brokenPlay = cardDom.one('.discord-voice-play-button');
   check(
     'audio that cannot be loaded says so and does not look like it plays',
-    `${cardDom.one('.discord-voice-duration').textContent} ${brokenPlay.getAttribute('aria-label')} ${brokenPlay.classList.contains('is-playing')}`,
+    `${cardDom.one('.dmsg-voice-duration').textContent} ${brokenPlay.getAttribute('aria-label')} ${brokenPlay.classList.contains('is-playing')}`,
     'Unavailable Unavailable, try again false'
   );
   const retried: string[] = [];
@@ -3872,12 +3900,12 @@ async function main() {
   voiceState.onloadedmetadata?.();
   check('a voice message that was never played is loaded to seek in it', `${loads} ${voiceState.currentTime}`, '1 5');
   Object.assign(voiceState, { duration: Infinity, currentTime: 3 });
-  cardDom.one('.discord-voice-duration').textContent = '0:10';
+  cardDom.one('.dmsg-voice-duration').textContent = '0:10';
   cardDom.fire(voiceSound, 'timeupdate', mediaInit);
   clickWave(200);
   check(
     'audio that does not know its length keeps the one it came with, and does not seek',
-    `${cardDom.one('.discord-voice-duration').textContent} ${voiceState.currentTime} ${loads}`,
+    `${cardDom.one('.dmsg-voice-duration').textContent} ${voiceState.currentTime} ${loads}`,
     '0:10 3 1'
   );
   const trackInput = cardDom.one('.discord-audio-track') as unknown as { value: string };
@@ -3906,48 +3934,14 @@ async function main() {
     '🤖,🇧🇷,👋🏽,👍🏿,🏋🏻,🧑🏼‍🤝‍🧑🏼,-,-,-,-,🫆,🧑🏻‍🩰'
   );
 
-  // the time of a message, in the format of whoever reads it
-  const stamp = '2026-01-02T15:04:00.000Z';
-  const timeDom = dom(
-    `<body><discord-message data-timestamp="${stamp}"><span class="discord-message-timestamp">x</span>` +
-      '<discord-message><span class="discord-message-timestamp">inner</span></discord-message></discord-message></body>'
-  );
-  timeDom.run(showTimes);
-  timeDom.fire(timeDom.doc, 'DOMContentLoaded', {});
-  check(
-    'the time of a message is written by the page, and only its own',
-    timeDom
-      .all('.discord-message-timestamp')
-      .map((time) => time.textContent)
-      .join(),
-    `${new Date(stamp).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')},inner`
-  );
-
-  const lazyDom = dom(`<body><discord-message data-timestamp="${stamp}"></discord-message></body>`);
-  const lazyMessage = lazyDom.one('discord-message');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (lazyDom.doc.defaultView as any).customElements = { whenDefined: () => Promise.resolve() };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (lazyMessage as any).componentOnReady = async () => {
-    lazyMessage.innerHTML = '<span class="discord-message-timestamp">x</span>';
-  };
-  lazyDom.run(showTimes);
-  lazyDom.fire(lazyDom.doc, 'DOMContentLoaded', {});
-  await new Promise((resolve) => setImmediate(resolve));
-  check(
-    'and once the component has drawn it, on a page that is not hydrated',
-    lazyMessage.textContent,
-    timeDom.one('.discord-message-timestamp').textContent
-  );
-
   // the thread modal
   const modalDom = dom(domPage);
   modalDom.run(source(uiThreadModalFeature));
   const modalDetails = modalDom.one('.discord-thread-messages') as unknown as DomElement;
-  const threadBar = modalDom.one('discord-thread');
+  const threadBar = modalDom.one('.dmsg-thread');
   const modalOverlay = modalDom.one('.discord-thread-modal-overlay');
-  const modalMessages = () => modalOverlay.querySelectorAll('discord-messages > discord-message').length;
-  const detailsMessages = () => modalDetails.querySelectorAll('discord-message').length;
+  const modalMessages = () => modalOverlay.querySelectorAll('.discord-thread-message-list > .dmsg-message').length;
+  const detailsMessages = () => modalDetails.querySelectorAll('.dmsg-message').length;
   check('the overlay is mounted on the body, closed', modalOverlay.parentElement?.nodeName, 'BODY');
   check('and starts closed', modalOverlay.classList.contains('is-open'), false);
   check('the details block is hidden once a bar can open it', modalDetails.classList.contains('is-modal-backed'), true);
@@ -3958,7 +3952,7 @@ async function main() {
   check(
     'with the thread name',
     modalOverlay.querySelector('.discord-thread-modal-name')?.textContent,
-    threadBar.getAttribute('name')
+    threadBar.getAttribute('data-thread-name')
   );
   check(
     'and the count',
@@ -3998,7 +3992,7 @@ async function main() {
   check(
     'and is scrolled to inside it',
     modalDom.scrolled[modalDom.scrolled.length - 1],
-    modalDom.all('.discord-thread-modal-body discord-message[data-pinned]')[0].id
+    modalDom.all('.discord-thread-modal-body .dmsg-message[data-pinned]')[0].id
   );
   check('the thread block itself stays closed', (modalDetails as unknown as { open?: boolean }).open === true, false);
   modalDom.fire(modalDom.one('[data-transcript-action="pins"]'), 'click', clickInit);
@@ -4009,7 +4003,7 @@ async function main() {
 
   // nothing to open it from: the plain block stays
   const loneDom = dom(
-    '<body><discord-message id="m-1"><details class="discord-thread-messages" data-thread-id="9"><summary>1 message in thread</summary><discord-message id="m-2"></discord-message></details></discord-message></body>'
+    '<body><div class="dmsg-message" id="m-1"><details class="discord-thread-messages" data-thread-id="9"><summary>1 message in thread</summary><div class="dmsg-message" id="m-2"></div></details></div></body>'
   );
   loneDom.run(source(uiThreadModalFeature));
   check(
@@ -4018,12 +4012,12 @@ async function main() {
     false
   );
   const previewDomHtml =
-    '<body><discord-message id="m-1"><details class="discord-thread-messages" data-thread-id="9"><summary>1 message in thread</summary><discord-message id="m-2"></discord-message></details></discord-message>' +
-    '<div class="discord-thread-preview-box" data-thread-id="9" data-thread-name="&lt;b&gt;Hostile&lt;/b&gt;"></div>' +
-    '<div class="discord-thread-preview-box" data-thread-id="10" data-thread-name="Empty"></div></body>';
+    '<body><div class="dmsg-message" id="m-1"><details class="discord-thread-messages" data-thread-id="9"><summary>1 message in thread</summary><div class="dmsg-message" id="m-2"></div></details></div>' +
+    '<div class="dmsg-thread" data-thread-id="9" data-thread-name="&lt;b&gt;Hostile&lt;/b&gt;"></div>' +
+    '<div class="dmsg-thread" data-thread-id="10" data-thread-name="Empty"></div></body>';
   const boxDom = dom(previewDomHtml);
   boxDom.run(source(uiThreadModalFeature));
-  const boxes = boxDom.all('.discord-thread-preview-box');
+  const boxes = boxDom.all('.dmsg-thread');
   check(
     'a preview box with saved messages becomes openable, one without does not',
     boxes.map((box) => box.classList.contains('is-openable')).join(),
@@ -4045,7 +4039,7 @@ async function main() {
   const cutCards = { short: [36, 200], long: [54, 98], fits: [54, 96] };
   const inviteDom = dom(
     Object.keys(cutCards)
-      .map((id) => `<div></div><div id="${id}"><div class="discord-invite-card-description"></div><p></p></div>`)
+      .map((id) => `<div></div><div id="${id}"><div class="dmsg-invite-description"></div><p></p></div>`)
       .join('')
   );
   Object.entries(cutCards).forEach(([id, [, height]]) => {
@@ -4069,15 +4063,13 @@ async function main() {
   check(
     'an invite card is cut only when the description is long and the card too tall',
     inviteDom
-      .all('.is-collapsed')
+      .all('.dmsg-invite-body--collapsed')
       .map((body) => body.id)
       .join(),
     'long'
   );
 
-  const bannerDom = dom(
-    '<body><div id="banner"><img class="discord-invite-card-banner-icon" src="i.png"></div></body>'
-  );
+  const bannerDom = dom('<body><div id="banner"><img class="dmsg-invite-banner-icon" src="i.png"></div></body>');
   const createElement = bannerDom.doc.createElement.bind(bannerDom.doc);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (bannerDom.doc as any).createElement = (tag: string) =>
@@ -4112,80 +4104,22 @@ async function main() {
   // how long ago the last message of a thread was
   const agoOf = (minutes: number) => {
     const iso = new Date(Date.now() - minutes * 60_000 - 1000).toISOString();
-    const agoDom = dom(
-      `<body><time data-relative-time="${iso}">x</time><discord-thread-message data-relative-time="${iso}"><span class="discord-thread-message-timestamp">x</span></discord-thread-message></body>`
-    );
-    agoDom.run(showTimes);
+    const agoDom = dom(`<body><time data-relative-time="${iso}">x</time></body>`);
+    agoDom.run(showThreadAges);
     agoDom.fire(agoDom.doc, 'DOMContentLoaded', {});
-    const bar = agoDom.one('discord-thread-message');
-    const texts = [agoDom.one('time').textContent, bar.getAttribute('relative-timestamp'), bar.textContent];
-    return [...new Set(texts)].join(' / ');
+    return agoDom.one('time').textContent;
   };
   const DAY = 24 * 60;
   check(
-    'the time is as short as the client writes it, in both cards',
+    'the time is as short as the client writes it',
     [-5, 0, 59, 60, 20 * 60, DAY - 1, DAY, 30 * DAY, 31 * DAY].map(agoOf).join(', '),
     '1m ago, 1m ago, 59m ago, 1h ago, 20h ago, 23h ago, 1d ago, 30d ago, >30d ago'
   );
 
-  // the server tags
-  const tagHtml = (profile: string, name: string) =>
-    `<discord-message profile="${profile}"><span class="discord-author-username">${name}</span></discord-message>`;
-  const tagPage = `<body><discord-message profile="41"><span class="discord-author-username">Tagged</span><details class="discord-thread-messages">${tagHtml('2', 'Bob')}</details></discord-message>${tagHtml('2', 'Bob again')}</body>`;
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-  const withRegistry = (page: string, profiles: Record<string, unknown>) => {
-    const tagDom = dom(page, profiles);
-    (tagDom.doc.defaultView as unknown as Record<string, unknown>).customElements = {
-      whenDefined: () => Promise.resolve(),
-    };
-    return tagDom;
-  };
-  const tagDom = withRegistry(tagPage, {
-    '41': { serverTagText: ' ABC ', serverTagBadge: 'https://cdn.discordapp.com/badge.png', serverTagGuildId: '777' },
-    '2': { author: 'Bob' },
-  });
-  tagDom.run(source(uiServerTagsFeature));
-  await settle();
-  const addedTags = tagDom.all('.discord-server-tag');
-  check('only the author with a tag gets one', addedTags.length, 1);
-  check(
-    'it sits right after the name',
-    (tagDom.one('.discord-author-username').nextElementSibling as unknown as DomElement).classList.contains(
-      'discord-server-tag'
-    ),
-    true
-  );
-  check('the text is trimmed', addedTags[0].querySelector('.discord-server-tag-text')?.textContent, 'ABC');
-  check(
-    'the badge is an image',
-    addedTags[0].querySelector('img.discord-server-tag-badge')?.getAttribute('src'),
-    'https://cdn.discordapp.com/badge.png'
-  );
-  check(
-    'a thread message inside is not given its parent tag',
-    tagDom.all('.discord-thread-messages .discord-server-tag').length,
-    0
-  );
-  const hostileTagDom = withRegistry(tagHtml('41', 'Tagged'), {
-    '41': { serverTagText: '<img src=x onerror=alert(1)>', serverTagBadge: 'javascript:alert(1)' },
-  });
-  hostileTagDom.run(source(uiServerTagsFeature));
-  await settle();
-  check(
-    'a hostile tag is text',
-    `${hostileTagDom.one('.discord-server-tag-text').textContent}/${hostileTagDom.one('img')}`,
-    '<img src=x onerror=alert(1)>/null'
-  );
-  const hydratedTagDom = dom(tagHtml('41', 'Tagged'));
-  (hydratedTagDom.doc.defaultView as unknown as Record<string, unknown>).$discordMessage = undefined;
-  hydratedTagDom.run(source(uiServerTagsFeature));
-  await settle();
-  check('without a profiles blob nothing is added', hydratedTagDom.all('.discord-server-tag').length, 0);
-
   // a forwarded message is one element, whose author is whoever forwarded it
   const forwardedDom = dom(
     '<body><button data-transcript-action="members" aria-label="Members"></button>' +
-      '<discord-message id="m-1" data-author-id="1" data-author-name="Alice"><div class="discord-forwarded"><discord-attachment><img src="f.png"></discord-attachment></div></discord-message></body>'
+      '<div class="dmsg-message" id="m-1" data-author-id="1" data-author-name="Alice"><div class="dmsg-forwarded"><div class="dmsg-gallery"><img src="f.png"></div></div></div></body>'
   );
   forwardedDom.run(source(uiImagePreviewFeature));
   forwardedDom.run(source(uiMemberListFeature));
@@ -4229,9 +4163,9 @@ async function main() {
       },
     }),
   ]);
-  check('an emoji-only answer still shows the emoji', emojiPoll.includes('class="discord-poll-emoji"'), true);
-  const emojiPollBlock = /class="discord-poll"[\s\S]*?discord-poll-footer/.exec(emojiPoll)?.[0] ?? '';
-  check('and prints no text', emojiPollBlock.includes('class="discord-poll-text"'), false);
+  check('an emoji-only answer still shows the emoji', emojiPoll.includes('class="dmsg-poll-emoji"'), true);
+  const emojiPollBlock = /class="dmsg-poll"[\s\S]*?dmsg-poll-footer/.exec(emojiPoll)?.[0] ?? '';
+  check('and prints no text', emojiPollBlock.includes('class="dmsg-poll-text"'), false);
   check('and no "null"', emojiPollBlock.includes('null'), false);
   check('the poll block was found', emojiPollBlock.length > 0, true);
 
@@ -4242,7 +4176,9 @@ async function main() {
     message({ id: SnowflakeUtil.generate({ timestamp: GROUP_BASE + minutes * 60_000 }).toString(), ...data });
   // one flag per rendered message, in page order: true when it carries no header of its own
   const continuations = (html: string) =>
-    (html.match(/<discord-message\b[^>]*>/g) ?? []).map((tag) => tag.includes('discord-message-continuation'));
+    (html.match(/<article [^>]*class="dmsg-message[ "][^>]*>/g) ?? []).map((tag) =>
+      tag.includes('dmsg-message--continuation')
+    );
 
   const grouped = await render([
     sentAt(0, { content: 'first' }),
@@ -4259,10 +4195,10 @@ async function main() {
   );
   check(
     'every message keeps the attributes the page scripts read',
-    (grouped.match(/<discord-message\b[^>]*data-author-id="[^"]+"[^>]*data-author-name="[^"]+"/g) ?? []).length,
+    (grouped.match(/<article [^>]*data-author-id="[^"]+"[^>]*data-author-name="[^"]+"/g) ?? []).length,
     6
   );
-  check('and its id', (grouped.match(/<discord-message\b[^>]*\sid="m-\d+"/g) ?? []).length, 6);
+  check('and its id', (grouped.match(/<article id="m-\d+"/g) ?? []).length, 6);
 
   const threadStart = messageWithThread(1);
   const nearThread = (content: string) =>
@@ -4325,16 +4261,10 @@ async function main() {
 
   console.log('\n== author colours and mentions ==');
   /* eslint-disable @typescript-eslint/no-explicit-any */
-  const hydratedMentions = await generateFromMessages(
-    [message({ content: '@everyone and @here', mention_everyone: true })],
-    channel,
-    {
-      returnType: ExportReturnType.String,
-      hydrate: true,
-      callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
-    }
+  const mentionHtml = (await render([message({ content: '@everyone and @here', mention_everyone: true })])).replace(
+    /<!--[^>]*-->/g,
+    ''
   );
-  const mentionHtml = hydratedMentions.replace(/<!--[^>]*-->/g, '');
   check(
     'everyone and here show a single @',
     ['@everyone</span>', '@here</span>'].every((text) => mentionHtml.includes(text)) && !mentionHtml.includes('@@'),
@@ -4426,16 +4356,11 @@ async function main() {
     message({ content: 'a', author: authorOf('63') }),
     message({ content: 'b', author: authorOf('64') }),
   ]);
-  const imageIcon = profileOf(iconHtml, '63') as { roleIcon?: string; roleName?: string };
-  const emojiIcon = profileOf(iconHtml, '64') as { roleIcon?: string; roleName?: string };
-  check(
-    'an uploaded role icon is in the profile',
-    imageIcon.roleIcon?.includes('/role-icons/555000000000000052/'),
-    true
-  );
-  check('with the name of the role it belongs to', imageIcon.roleName, 'icon-555000000000000052');
-  check('a unicode emoji role icon becomes its twemoji', emojiIcon.roleIcon?.endsWith('/2b50.svg'), true);
-  check('no icon, no role name', 'roleName' in (profileOf(colouredHtml, '61') as object), false);
+  const roleIcons = [...iconHtml.matchAll(/<img class="dmsg-message-role-icon"[^>]*>/g)].map(([tag]) => tag);
+  check('an uploaded role icon is next to the name', roleIcons[0]?.includes('/role-icons/555000000000000052/'), true);
+  check('with the name of the role it belongs to', roleIcons[0]?.includes('icon-555000000000000052'), true);
+  check('a unicode emoji role icon becomes its twemoji', roleIcons[1]?.includes('/2b50.svg'), true);
+  check('no icon, nothing in its place', colouredHtml.includes('<img class="dmsg-message-role-icon"'), false);
 
   const memberRequests: string[][] = [];
   const originalFetch = guild.members.fetch.bind(guild.members);
@@ -4499,7 +4424,7 @@ async function main() {
   );
   check(
     'a system message names its author as the header would, with the role colour',
-    pinnedBy.includes('<i style="color:#2ecc71">Nicky</i> pinned'),
+    pinnedBy.includes('<strong style="color:#2ecc71">Nicky</strong> pinned'),
     true
   );
 
@@ -4522,6 +4447,7 @@ async function main() {
     },
     guild
   );
+  const LEAVE_ICON = 'd="M3.8 8l3.6-3.6L6 3 0 9l6 6';
   const groupDm = (client.channels as any)._add({ id: '901', type: 3, recipients: [] });
   const bob = { id: '2', username: 'bob', discriminator: '0', global_name: 'Bob', avatar: null };
   const membership = withoutMarkers(
@@ -4535,14 +4461,22 @@ async function main() {
   );
   check(
     'adding someone to a thread says so',
-    membership.includes('<i>Alice</i> added <i>Bob</i> to the thread.'),
+    membership.includes('<strong>Alice</strong> added <strong>Bob</strong> to the thread.'),
     true
   );
-  check('and removing them', membership.includes('<i>Alice</i> removed <i>Bob</i> from the thread.'), true);
-  check('removals and leaves carry the leave icon', membership.split('type="leave"').length - 1, 3);
-  check('in a group DM the same types speak of the group', membership.includes('added <i>Bob</i> to the group.'), true);
-  check('and of removing from it', membership.includes('removed <i>Bob</i> from the group.'), true);
-  check('someone who removes nobody left', membership.includes('<i>Alice</i> left the group.'), true);
+  check(
+    'and removing them',
+    membership.includes('<strong>Alice</strong> removed <strong>Bob</strong> from the thread.'),
+    true
+  );
+  check('removals and leaves carry the leave icon', membership.split(LEAVE_ICON).length - 1, 3);
+  check(
+    'in a group DM the same types speak of the group',
+    membership.includes('added <strong>Bob</strong> to the group.'),
+    true
+  );
+  check('and of removing from it', membership.includes('removed <strong>Bob</strong> from the group.'), true);
+  check('someone who removes nobody left', membership.includes('<strong>Alice</strong> left the group.'), true);
 
   const starterOf = (content: string | null) =>
     messageIn(membershipThread, {
@@ -4573,7 +4507,7 @@ async function main() {
   const starter = withoutMarkers(await render([starterOf('Where is my order?')]));
   check(
     'a thread starter shows the message the thread came from',
-    starter.includes('started a thread: <i data-goto="1583000000000000001">Where is my order?</i>'),
+    starter.includes('started a thread: <strong data-goto="1583000000000000001">Where is my order?</strong>'),
     true
   );
   membershipThread.messages.cache.delete('1583000000000000001');
@@ -4592,8 +4526,12 @@ async function main() {
     message({ content: 'slash', interaction: { id: '701', type: 2, name: 'ping', user: invoker } }),
     message({ content: 'metadata only', interaction_metadata: metadata(2) }),
   ]);
-  check('a command message names the command', commandHtml.includes('command="/ping"'), true);
-  check('one with only interaction metadata says a command', commandHtml.includes('command="a command"'), true);
+  check('a command message names the command', /dmsg-command-icon[^]*?<\/svg>ping</.test(commandHtml), true);
+  check(
+    'one with only interaction metadata says a command',
+    /dmsg-command-icon[^]*?<\/svg>a command</.test(commandHtml),
+    true
+  );
   check('and its user gets a profile', profileOf(commandHtml, '889') !== undefined, true);
   const memberCommand = await render([
     message({ content: 'x', interaction: { id: '703', type: 2, name: 'ping', user: authorOf('63') } }),
@@ -4611,7 +4549,11 @@ async function main() {
       message_reference: { type: 0, message_id: '1', channel_id: CHANNEL_ID, guild_id: GUILD_ID },
     }),
   ]);
-  check('a component response shows the reply, not a command', componentResponse.includes('<discord-command'), false);
+  check(
+    'a component response shows the reply, not a command',
+    componentResponse.includes('class="dmsg-command"'),
+    false
+  );
 
   const at = (timestamp: number) => SnowflakeUtil.generate({ timestamp }).toString();
   const events = withoutMarkers(
@@ -4654,15 +4596,23 @@ async function main() {
       message({ type: 36, content: '2026-12-18T00:00:00.000Z' }),
     ])
   );
-  check('a call says how long it lasted', events.includes('<i>Alice</i> started a call that lasted 5 minutes.'), true);
-  check('a call nobody picked up is a missed one', events.includes('type="missed-call"'), true);
+  check(
+    'a call says how long it lasted',
+    events.includes('<strong>Alice</strong> started a call that lasted 5 minutes.'),
+    true
+  );
+  check(
+    'a call nobody picked up is a missed one',
+    /fill="currentColor"[^>]*><path [^>]*d="M2 7\.4A/.test(events),
+    true
+  );
   check('and a short one lasted a few seconds', events.includes('that lasted a few seconds.'), true);
   check('a channel rename', events.includes('changed the channel name: <strong>vip-support</strong>.'), true);
-  check('a channel icon change', events.includes('<i>Alice</i> changed the channel icon.'), true);
+  check('a channel icon change', events.includes('<strong>Alice</strong> changed the channel icon.'), true);
   check('a followed channel', events.includes('has added <strong>Acme #announcements</strong> to this channel.'), true);
   check(
     'an AutoMod alert names the author, the channel and the rule',
-    /AutoMod flagged a message from <i>Alice<\/i> in <strong>#tickets<\/strong> for the rule <strong>Block invites<\/strong>\./.test(
+    /AutoMod flagged a message from <strong>Alice<\/strong> in <strong>#tickets<\/strong> for the rule <strong>Block invites<\/strong>\./.test(
       events
     ),
     true
@@ -4672,13 +4622,9 @@ async function main() {
     events.includes('renewed <strong>Gold</strong> and has been a subscriber of Test Guild for 3 months!'),
     true
   );
-  check(
-    'a Stage that starts',
-    events.includes('<i>Alice</i> started <strong>Town Hall</strong></discord-system-message>'),
-    true
-  );
-  check('a new Stage speaker', events.includes('<i>Alice</i> is now a speaker.'), true);
-  check('a cleared group name', events.includes('<i>Alice</i> removed the custom group name.'), true);
+  check('a Stage that starts', events.includes('<strong>Alice</strong> started <strong>Town Hall</strong><time'), true);
+  check('a new Stage speaker', events.includes('<strong>Alice</strong> is now a speaker.'), true);
+  check('a cleared group name', events.includes('<strong>Alice</strong> removed the custom group name.'), true);
   check(
     'a boost that reaches a level',
     events.includes(
@@ -4686,15 +4632,15 @@ async function main() {
     ),
     true
   );
-  check('a single boost', events.includes('<i>Alice</i> just boosted the server!</discord-system-message>'), true);
+  check('a single boost', events.includes('<strong>Alice</strong> just boosted the server!<time'), true);
   check(
     'security actions say until when',
-    /enabled security actions until (<!-- -->)?<span class="discord-system-date"><span class="dmsg-markdown"><time [^>]*datetime="2026-12-18[^>]*>[^<]*<\/time><\/span><\/span>\./i.test(
+    /enabled security actions until <span class="dmsg-markdown"><time [^>]*datetime="2026-12-18[^>]*>[^<]*<\/time><\/span>\./i.test(
       events
     ),
     true
   );
-  check('a raid report', events.includes('<i>Alice</i> reported a raid in Test Guild.'), true);
+  check('a raid report', events.includes('<strong>Alice</strong> reported a raid in Test Guild.'), true);
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   console.log('\n== avatars, emoji and icons embedded once ==');
@@ -4873,9 +4819,9 @@ async function main() {
       asked.push(code);
       return server;
     });
-    check('every message with the link has the card', shown.split('class="discord-invite-card"').length - 1, 2);
+    check('every message with the link has the card', shown.split('class="dmsg-invite"').length - 1, 2);
     check('one lookup for one invite', asked.join(), 'djs');
-    check('the server name is text', shown.includes('class="discord-invite-card-name">Acme &lt;b&gt;</span>'), true);
+    check('the server name is text', shown.includes('class="dmsg-invite-name">Acme &lt;b&gt;</span>'), true);
     check(
       'counts as the client writes them',
       shown.includes('>1 Online</span>') && shown.includes('>55,495 Members</span>'),
@@ -4888,7 +4834,7 @@ async function main() {
       /guild-tag-badges\/222078108977594368\/bad\.png\?size=32" alt=""\/>ACM</.test(shown),
       true
     );
-    check('a verified server has the check', shown.includes('discord-invite-card-badge--verified'), true);
+    check('a verified server has the check', shown.includes('dmsg-invite-badge--verified'), true);
     check(
       'a trait has its emoji, custom or found by its name',
       /trait"><img src="[^"]*\/1f916\.svg" alt=""\/>beep<[^]*?trait"><img src="[^"]*emojis\/77\.png" alt=""\/>boop<[^]*?trait">plain</.test(
@@ -4899,7 +4845,7 @@ async function main() {
     check(
       'the button opens the invite',
       shown.includes(
-        'class="discord-invite-card-join" href="https://discord.gg/djs" target="_blank" rel="noopener noreferrer">Join</a>'
+        'class="dmsg-invite-join" href="https://discord.gg/djs" target="_blank" rel="noopener noreferrer">Join</a>'
       ),
       true
     );
@@ -4915,7 +4861,7 @@ async function main() {
       [],
     ]) {
       const html = await withGuild(features);
-      badges.push(/card-badge--(\w+)" title="([^"]*)"/.exec(html)?.slice(1).join(':') ?? 'none');
+      badges.push(/invite-badge--(\w+)" title="([^"]*)"/.exec(html)?.slice(1).join(':') ?? 'none');
     }
     check(
       'a server shows one badge, the one the client picks',
@@ -4933,7 +4879,7 @@ async function main() {
         games: ids.slice(0, 5).map((id) => ({ id, name: `Game ${id}`, icon: 'ic' })),
         profile: { game_application_ids: ids },
       });
-      const row = /class="discord-invite-card-games">([^]*?)<\/div>/.exec(html)?.[1] ?? '';
+      const row = /class="dmsg-invite-games">([^]*?)<\/div>/.exec(html)?.[1] ?? '';
       return `${row.split('<img').length - 1} ${row.replace(/<!-- -->|<[^>]*>/g, '')}`;
     };
     check('one game is named', await gamesOf(1), '1 Game 1');
@@ -4946,8 +4892,8 @@ async function main() {
     check(
       'a server with nothing but a name',
       bare.includes('<span>BS</span>') &&
-        !bare.includes('class="discord-invite-card-badge') &&
-        !bare.includes('class="discord-invite-card-body'),
+        !bare.includes('class="dmsg-invite-badge') &&
+        !bare.includes('class="dmsg-invite-body'),
       true
     );
     const invalid = await cardsFor(['discord.gg/gone'], () => null);
@@ -4957,17 +4903,17 @@ async function main() {
       true
     );
     const unknown = await cardsFor(['discord.gg/djs'], () => undefined);
-    check('undefined keeps only the link', unknown.includes('class="discord-invite-'), false);
+    check('undefined keeps only the link', unknown.includes('class="dmsg-invite-'), false);
     const failing = await cardsFor(['discord.gg/djs'], () => {
       throw new Error('offline');
     });
     check(
       'a lookup that throws keeps the transcript',
-      failing.includes('discord.gg/djs') && !failing.includes('class="discord-invite-'),
+      failing.includes('discord.gg/djs') && !failing.includes('class="dmsg-invite-'),
       true
     );
     const dm = await cardsFor(['discord.gg/djs'], () => ({ code: 'djs' }));
-    check('an invite without a server has no card', dm.includes('class="discord-invite-'), false);
+    check('an invite without a server has no card', dm.includes('class="dmsg-invite-'), false);
 
     // the built-in lookup, with the request answered here
     const get = client.rest.get;
@@ -4985,14 +4931,14 @@ async function main() {
     const rejectWith = (code: number) => () => {
       throw Object.assign(new Error('failed'), { code });
     };
-    check('Discord is asked by default', (await builtIn(() => server)).includes('class="discord-invite-card"'), true);
+    check('Discord is asked by default', (await builtIn(() => server)).includes('class="dmsg-invite"'), true);
     check('with the counts', requests.join(), '/invites/djs?with_counts=true');
     check(
       'an unknown invite is invalid',
-      (await builtIn(rejectWith(10006))).includes('class="discord-invite-invalid"'),
+      (await builtIn(rejectWith(10006))).includes('class="dmsg-invite-invalid"'),
       true
     );
-    check('any other error is not', (await builtIn(rejectWith(500))).includes('class="discord-invite-invalid"'), false);
+    check('any other error is not', (await builtIn(rejectWith(500))).includes('class="dmsg-invite-invalid"'), false);
     requests.length = 0;
     const ids = ['11', '12', '13', '14', '15', '16'];
     client.rest.get = (async (route: string) => {
@@ -5056,17 +5002,13 @@ async function main() {
     check('no more than 100 games are', requests.filter((route) => route.startsWith('/applications/')).length, 100);
     check(
       'games without an icon are counted instead of leaving an empty row',
-      /discord-invite-card-games"><span>\+(?:<!-- -->)?5<\/span>/.test(manyGames),
+      /dmsg-invite-games"><span>\+(?:<!-- -->)?5<\/span>/.test(manyGames),
       true
     );
 
     requests.length = 0;
     const silent = await builtIn(() => server, { fetchInvites: false });
-    check(
-      'fetchInvites: false sends nothing',
-      requests.length + silent.split('class="discord-invite-card"').length - 1,
-      0
-    );
+    check('fetchInvites: false sends nothing', requests.length + silent.split('class="dmsg-invite"').length - 1, 0);
     client.rest.get = get;
   }
 
@@ -5215,7 +5157,7 @@ async function main() {
   // a limit on the image alone leaves its frame wider, and the round corners outside of the image
   check(
     'the frame of a lone image is as wide as the image may be',
-    /\.discord-attachment \.discord-image-wrapper \{[^}]*max-width: 550px;/.test(gifHtml),
+    /\.dmsg-attachment-media \{[^}]*max-width: 550px;/.test(gifHtml),
     true
   );
 
@@ -5224,8 +5166,8 @@ async function main() {
     const page = async (content: string) =>
       (await render([message({ content })]))
         .replace(/<!-- -->/g, '')
-        .split('</discord-message>')[0]
-        .split('<discord-message ')[1];
+        .split('</article>')[0]
+        .split('<article ')[1];
     check(
       'a number emoji after a text is an image',
       (await page('a 1\uFE0F\u20E3')).includes('/svg/31-20e3.svg'),
@@ -5273,7 +5215,7 @@ async function main() {
       true
     );
     const preview = (await render([replyTo({ ...olderMessage, content: '> a\nb' })])).replace(/<!-- -->/g, '');
-    check('and is apart from the next line in a reply', /<discord-reply\b[^]*?>a b</.test(preview), true);
+    check('and is apart from the next line in a reply', /class="dmsg-reply"[^]*?>a b</.test(preview), true);
     const started = Date.now();
     await page('```' + '\n'.repeat(3990) + 'x');
     check('a block of code that never closes does not stall the export', Date.now() - started < 5000, true);

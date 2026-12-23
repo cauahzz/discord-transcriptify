@@ -10,74 +10,37 @@ export const GLYPH_THREAD =
  * Part of the prelude, which hands `card`, `cards` and `place` to the features.
  */
 export const messageCards = String.raw`
-  // A component draws itself again around what a copy of it already shows. The copy of a message is made of
-  // elements the components do not know, and the rules that name a component are repeated for them once.
-  const STILL = 'still-';
-  let styled = false;
-  const styleCopies = () => {
-    if (styled) return;
-    styled = true;
-    const COMPONENT = /(^|[\s>+~,(])(discord-)/g;
-    const rewrite = (rules) =>
-      Array.from(rules)
-        .map((rule) => {
-          if (rule.selectorText) {
-            const selector = rule.selectorText.replace(COMPONENT, '$1' + STILL + '$2');
-            return selector === rule.selectorText ? '' : selector + '{' + rule.style.cssText + '}';
-          }
-          const nested = rule.media ? rewrite(rule.cssRules) : '';
-          return nested && '@media ' + rule.media.mediaText + '{' + nested + '}';
-        })
-        .join('');
-    const style = document.createElement('style');
-    style.textContent = Array.from(document.styleSheets || [])
-      .map((sheet) => {
-        try {
-          return rewrite(sheet.cssRules);
-        } catch {
-          return '';
-        }
-      })
-      .join('');
-    document.head.appendChild(style);
-  };
-
-  const LEFT_OUT = 'script, style, discord-thread, .discord-message-actions, .discord-thread-messages, .discord-thread-preview-container';
-  const copy = (node) => {
-    const name = node.localName || node.tagName.toLowerCase();
-    const component = name.startsWith('discord-');
-    const drawing = Boolean(node.closest('svg'));
-    const result = drawing
-      ? document.createElementNS(node.namespaceURI, name)
-      : document.createElement(component ? STILL + name : name);
-    Array.from(node.attributes).forEach((attribute) => {
-      // what a component was given, such as an image as text, is already drawn inside it
-      if (component && !/^(class|style|title|role|hidden)$/.test(attribute.name)) return;
-      // clicking a card goes to its message, not to the ones it answers or names
-      if (!drawing && /^(id|slot|autoplay|for|data-goto|data-open-pins)$/.test(attribute.name)) return;
-      result.setAttribute(attribute.name, attribute.value);
+  const LEFT_OUT =
+    'script, style, audio, .dmsg-thread, .discord-message-actions, .discord-thread-messages, .discord-voice-play-button, .discord-audio-player';
+  // clicking a card goes to its message, not to the ones it answers or names
+  const LINKS_ELSEWHERE = ['id', 'autoplay', 'for', 'data-goto', 'data-open-pins'];
+  // a spoiler in it stays hidden, and is not a button
+  const ANSWERS_BY = ['role', 'tabindex', 'aria-label', 'aria-expanded'];
+  // with these, the scripts would count the copy as another message of the page
+  const COUNTED_BY = ['data-author-id', 'data-author-name', 'data-timestamp', 'data-pinned'];
+  const copy = (message) => {
+    const result = message.cloneNode(true);
+    result.querySelectorAll(LEFT_OUT).forEach((node) => node.remove());
+    [result].concat(Array.from(result.querySelectorAll('*'))).forEach((node) => {
+      // what is drawn in an image may be made of parts that name each other by id
+      if (!node.closest('svg')) LINKS_ELSEWHERE.forEach((name) => node.removeAttribute(name));
+      // a link must not take the reader away from the page and the results in it
+      if (node.matches('a[href]')) node.setAttribute('target', '_blank');
+      if (node.matches('button, input, summary, video, select')) node.setAttribute('tabindex', '-1');
     });
-    // a link must not take the reader away from the page and the results in it
-    if (name === 'a' && node.hasAttribute('href')) result.setAttribute('target', '_blank');
-    if (/^(button|input|summary|audio|video|select)$/.test(name)) result.setAttribute('tabindex', '-1');
-    node.childNodes.forEach((child) => {
-      if (child.nodeType === 3) result.appendChild(document.createTextNode(child.data ?? child.textContent));
-      else if (child.nodeType === 1 && !child.matches(LEFT_OUT)) result.appendChild(copy(child));
-    });
+    result.querySelectorAll('.dmsg-spoiler--hidden').forEach((node) => ANSWERS_BY.forEach((name) => node.removeAttribute(name)));
+    result.querySelectorAll('[data-user-id]').forEach((node) => node.removeAttribute('data-user-id'));
+    COUNTED_BY.forEach((name) => result.removeAttribute(name));
     return result;
   };
 
   /** a message in a card; the name is of its author, for who only hears the button */
   const card = (message, name) => {
-    styleCopies();
     const result = document.createElement('div');
     result.className = 'discord-transcript-result';
-    const list = document.createElement(STILL + 'discord-messages');
-    list.className = 'discord-messages hydrated';
     const still = copy(message);
-    ['discord-message-continuation', 'discord-message-has-thread', 'is-jumped'].forEach((state) => still.classList.remove(state));
-    list.appendChild(still);
-    result.appendChild(list);
+    ['dmsg-message--continuation', 'is-jumped'].forEach((state) => still.classList.remove(state));
+    result.appendChild(still);
     const jump = document.createElement('button');
     jump.className = 'discord-transcript-result-jump';
     jump.setAttribute('type', 'button');

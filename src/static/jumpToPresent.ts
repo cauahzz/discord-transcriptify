@@ -18,7 +18,7 @@ export const enableJumpToPresent = `
 
   t.onReady(() => {
     const page = document.scrollingElement || document.documentElement;
-    const messages = document.querySelector('discord-messages');
+    const messages = document.querySelector('.discord-transcript');
     if (!messages) return;
     messages.appendChild(bar);
 

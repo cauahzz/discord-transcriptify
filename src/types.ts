@@ -187,8 +187,8 @@ export type GenerateFromMessagesOptions<T extends ExportReturnType> = Partial<{
   favicon: 'guild' | string;
 
   /**
-   * Whether to hydrate the html server-side. When `false`, the returned html is hydrated client-side.
-   * @default false
+   * Has no effect: the page always comes ready from the server.
+   * @deprecated
    */
   hydrate: boolean;
 }>;

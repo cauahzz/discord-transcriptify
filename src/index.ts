@@ -24,10 +24,6 @@ if (versionPrefix !== '14' && versionPrefix !== '15') {
   );
 }
 
-function toBuffer(page: string | Buffer) {
-  return typeof page === 'string' ? Buffer.from(page) : page;
-}
-
 /**
  * Generates a transcript from messages you already have.
  *
@@ -104,22 +100,19 @@ export async function generateFromMessages<T extends ExportReturnType = ExportRe
     poweredBy: options.poweredBy ?? true,
     footerText: options.footerText ?? 'Exported {number} message{s}.',
     favicon: options.favicon ?? 'guild',
-    hydrate: options.hydrate ?? false,
   });
 
   // the caller's own callback was written for the images of messages, so it is not handed these
   const page =
     features.images.enabled && features.images.assets && !options.callbacks?.resolveImageSrc
-      ? await embedAssets(toBuffer(rendered), callbacks.resolveImageSrc)
+      ? await embedAssets(rendered, callbacks.resolveImageSrc)
       : rendered;
 
-  const html = files.empty ? page : files.splice(toBuffer(page));
+  const file = files.empty ? page : files.splice(page);
 
   if (options.returnType === ExportReturnType.String) {
-    return (typeof html === 'string' ? html : html.toString('utf8')) as unknown as ObjectType<T>;
+    return file.toString('utf8') as unknown as ObjectType<T>;
   }
-
-  const file = toBuffer(html);
 
   if (options.returnType === ExportReturnType.Buffer) {
     return file as unknown as ObjectType<T>;

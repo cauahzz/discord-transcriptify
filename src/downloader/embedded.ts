@@ -23,9 +23,9 @@ function base64Length(bytes: number) {
  * The files a transcript embeds, kept as bytes until the page is rendered.
  *
  * React holds the whole page until it is read, so a data url passed through
- * it sits in memory as base64 for the entire render, and hydrate parses all
- * of it again. Instead, the page gets a data url whose payload is a token, and
- * `splice` writes the real base64 straight into the final buffer.
+ * it sits in memory as base64 for the entire render. Instead, the page gets a
+ * data url whose payload is a token, and `splice` writes the real base64
+ * straight into the final buffer.
  *
  * The token keeps the `data:` scheme because React adds a preload link to the
  * head for every image whose source is not a data url.
@@ -75,7 +75,7 @@ export class EmbeddedFiles {
     const nonce = Buffer.from(this.nonce, 'latin1');
     const tokenLength = nonce.length + INDEX_WIDTH;
 
-    // a file can appear more than once (hydrate copies attributes into the component), so the
+    // a file can appear more than once (the same picture in two embeds), so the
     // uses are counted first; that also gives the exact size of the output, allocated once
     const found: { at: number; file: number }[] = [];
     const uses = new Array<number>(this.files.length).fill(0);

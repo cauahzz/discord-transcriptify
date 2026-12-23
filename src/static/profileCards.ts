@@ -42,13 +42,12 @@ export const enableProfileCards = String.raw`
     const mention = target.closest('.dmsg-mention[data-user-id]');
     if (mention) return { anchor: mention, id: mention.getAttribute('data-user-id'), name: mention.textContent.trim().replace(/^@/, '') };
     const row = target.closest('.discord-transcript-members-row[data-user-id]');
-    const name = row || target.closest('.discord-author-username, .discord-author-avatar img');
+    const name = row || target.closest('.dmsg-message-author, .dmsg-message-avatar');
     if (!name) return null;
     const id = row ? row.getAttribute('data-user-id') : '';
     const message = row
-      ? Array.from(document.querySelectorAll('discord-message[data-author-id]')).find((node) => node.getAttribute('data-author-id') === id)
-      : name.closest('discord-message[data-author-id]');
-    // the component may draw the name of someone the message does not say the id of
+      ? Array.from(document.querySelectorAll('.dmsg-message[data-author-id]')).find((node) => node.getAttribute('data-author-id') === id)
+      : name.closest('.dmsg-message[data-author-id]');
     if (!message) return null;
     return { anchor: name, id: message.getAttribute('data-author-id'), message };
   };
@@ -67,7 +66,7 @@ export const enableProfileCards = String.raw`
     const name = (seen && seen.author) || known.name || person.name || 'Unknown User';
     // the images of the page are small; the card shows one at more than twice their size
     const avatar = String((seen && seen.avatar) || known.avatar || profile.avatar || '').replace(/([?&]size=)64\b/, '$1' + '256');
-    const app = known.app || (person.message && person.message.querySelector('.discord-author-info > .discord-application-tag') ? { verified: false } : null);
+    const app = known.app || (person.message && person.message.querySelector('.dmsg-message-header')?.querySelector('.dmsg-app-tag') ? { verified: false } : null);
     const tag = typeof profile.serverTagText === 'string' ? profile.serverTagText.trim() : '';
     const badge = typeof profile.serverTagBadge === 'string' && /^(https|data):/.test(profile.serverTagBadge) ? profile.serverTagBadge : '';
 
@@ -81,7 +80,7 @@ export const enableProfileCards = String.raw`
       .filter(Boolean)
       .map((role) => '<li><i' + (role.color ? ' style="background:' + t.escapeHtml(role.color) + '"' : '') + '></i>' + t.escapeHtml(role.name) + '</li>')
       .join('');
-    const count = Array.from(document.querySelectorAll('discord-message[data-author-id]')).filter((node) => node.getAttribute('data-author-id') === person.id).length;
+    const count = Array.from(document.querySelectorAll('.dmsg-message[data-author-id]')).filter((node) => node.getAttribute('data-author-id') === person.id).length;
 
     shownId = person.id;
     card.setAttribute('aria-label', 'Profile of ' + name);
@@ -101,9 +100,9 @@ export const enableProfileCards = String.raw`
       (known.username || tag
         ? '<div class="discord-profile-card-username">' + t.escapeHtml(known.username || '') +
           (tag
-            ? '<span class="discord-server-tag">' +
-              (badge ? '<img class="discord-server-tag-badge" src="' + t.escapeHtml(badge) + '" alt="" />' : '') +
-              '<span class="discord-server-tag-text">' + t.escapeHtml(tag) + '</span></span>'
+            ? '<span class="dmsg-server-tag">' +
+              (badge ? '<img class="dmsg-server-tag-badge" src="' + t.escapeHtml(badge) + '" alt="" />' : '') +
+              t.escapeHtml(tag) + '</span>'
             : '') +
           '</div>'
         : '') +

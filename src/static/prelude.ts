@@ -143,19 +143,6 @@ export const prelude = `(function () {
         .replace(/'/g, '&#39;');
     },
 
-    // a message that started a thread contains the thread's messages in its subtree, so their text is left out of the parent,
-    // and so is the last of them in the card above; without the block that card is the only place it is in
-    ownText: function (node) {
-      var text = node.textContent;
-      if (!node.querySelector('.discord-thread-messages')) return text;
-      node
-        .querySelectorAll('.discord-thread-messages, discord-thread-message, .discord-thread-preview-message')
-        .forEach(function (thread) {
-          text = text.replace(thread.textContent, '');
-        });
-      return text;
-    },
-
     // a feature that shows a message some other way than the open details (a thread modal) takes it over by returning true
     onReveal: function (fn) {
       revealers.push(fn);
@@ -181,8 +168,8 @@ export const prelude = `(function () {
       var id = node.getAttribute('data-author-id') || '';
       var profiles = (window.$discordMessage && window.$discordMessage.profiles) || {};
       var known = profiles[id] || {};
-      // a hydrated page carries no profiles, but its components render the avatar
-      var rendered = known.avatar ? null : node.querySelector('.discord-author-avatar img');
+      // the page may show someone it carries no profile of
+      var rendered = known.avatar ? null : node.querySelector('.dmsg-message-avatar');
       var color = known.roleColor;
       return {
         author: node.getAttribute('data-author-name') || known.author || 'Unknown User',

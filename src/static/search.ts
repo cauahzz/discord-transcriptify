@@ -13,7 +13,8 @@ export const enableMessageSearch = String.raw`
   const HISTORY_SIZE = 5;
   const MAX_OPTIONS = 8;
   const MAX_PEOPLE = 3;
-  const MESSAGES = 'discord-message, discord-system-message';
+  // the copies in a card have no id
+  const MESSAGES = '.dmsg-message[id], .dmsg-system-message[id]';
   const OPEN = 'is-open';
 
   const GLYPHS = {
@@ -98,10 +99,8 @@ export const enableMessageSearch = String.raw`
 
   // what is drawn around the text of a message, and the messages of a thread it started
   const AROUND = [
-    '.discord-author-avatar', '.discord-author-info', '.discord-message-timestamp', '.discord-message-edited',
-    'discord-reply', '[slot="reply"]', '.discord-replied-message', 'discord-command', 'discord-reactions',
-    '[slot="reactions"]', '.discord-reactions', 'discord-thread', '[slot="thread"]', '.discord-thread-messages',
-    '.discord-thread-preview-container', 'script', 'style', 'audio', 'video',
+    '.dmsg-message-header', '.dmsg-message-time', '.dmsg-message-edited', '.dmsg-reply', '.dmsg-reactions',
+    '.dmsg-thread', '.discord-thread-messages', '.discord-message-actions', 'script', 'style', 'audio', 'video',
   ].join(',');
 
   const textNodes = (node, list = []) => {

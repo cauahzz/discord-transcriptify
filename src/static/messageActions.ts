@@ -6,14 +6,14 @@
 export const enableMessageActions = String.raw`
 (() => {
   const t = window.__transcript;
-  const MESSAGE = 'discord-message, discord-system-message';
+  const MESSAGE = '.dmsg-message, .dmsg-system-message';
   const COPIED_FOR = 1500;
   // what is inside the text of a message in the page without being part of it
   const NOT_TEXT = [
     'script, style, svg, button, details, audio, video',
-    '.dmsg-embed, .dmsg-embed-bare, discord-attachment, discord-attachments, discord-reactions, discord-invite',
-    '.discord-attachment-gallery, .dmsg-components, .discord-invite, .discord-poll',
-    '.discord-message-edited, .discord-forwarded-label, .discord-forwarded-meta',
+    '.dmsg-embed, .dmsg-embed-bare, .dmsg-gallery, .dmsg-attachment-files, .dmsg-components, .dmsg-voice',
+    '.dmsg-invite, .dmsg-invite-invalid, .dmsg-sticker',
+    '.dmsg-message-edited, .dmsg-forwarded-label, .dmsg-forwarded-footer',
   ].join(',');
   const BLOCK = /^(div|p|ul|ol|li|pre|blockquote|small|h[1-3])$/;
 
@@ -82,10 +82,9 @@ export const enableMessageActions = String.raw`
   };
 
   const contentOf = (message) => {
-    const body = Array.from(message.querySelectorAll('.discord-message-body > .discord-message-markup')).find(
-      (node) => node.closest(MESSAGE) === message
-    );
-    return body ? textOf(body) : '';
+    // the content of an edited forward is only the mark of the edit
+    const bodies = Array.from(message.querySelectorAll('.dmsg-message-content, .dmsg-forwarded'));
+    return bodies.filter((node) => node.closest(MESSAGE) === message).map(textOf).find(Boolean) || '';
   };
 
   const idOf = (message) => message.id.slice(2);

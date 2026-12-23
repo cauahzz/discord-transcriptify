@@ -1,18 +1,17 @@
-import { DiscordReaction, DiscordReactions, DiscordSystemMessage } from '../discordComponents';
 import { MessageType, type GuildMember, type Message, type User } from 'discord.js';
-import { emojiUrl } from 'discord-message-react';
+import { Reactions, SystemMessage as Line, type SystemIcon } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
 import MessageContent from './content';
-import { emptyMessageLabel, formatDate, threadNotice } from '../../utils/utils';
+import { DiscordThreadCard } from './threadCard';
 import { ThreadMessages } from './threadMessages';
-
-type SystemIcon = 'join' | 'leave' | 'call' | 'missed-call' | 'boost' | 'edit' | 'thread' | 'pin' | 'alert';
 
 interface SystemLine {
   icon: SystemIcon;
   body: React.ReactNode;
+  /** what goes under the sentence and its time */
+  below?: React.ReactNode;
   idPrefix?: string;
 }
 
@@ -111,20 +110,8 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
 
   [MessageType.ChannelPinnedMessage]: authorDid('pin', (message) => (
     <>
-      pinned <i data-goto={message.reference?.messageId}>a message</i> to this channel. See all{' '}
-      <i data-open-pins="">pinned messages</i>.
-      {message.reactions.cache.size > 0 && (
-        <DiscordReactions slot="reactions">
-          {message.reactions.cache.map((reaction, id) => (
-            <DiscordReaction
-              key={`${message.id}r${id}`}
-              name={reaction.emoji.name!}
-              emoji={emojiUrl(reaction.emoji)}
-              count={reaction.count}
-            />
-          ))}
-        </DiscordReactions>
-      )}
+      pinned <strong data-goto={message.reference?.messageId}>a message</strong> to this channel. See all{' '}
+      <strong data-open-pins="">pinned messages</strong>.
     </>
   )),
 
@@ -139,12 +126,16 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
     </>
   )),
 
-  [MessageType.ThreadCreated]: authorDid('thread', (message, context) => (
-    <>
-      started a thread: <strong>{message.content}</strong>. See all <strong>threads</strong>.
-      <ThreadPreviewBox message={message} context={context} />
-    </>
-  )),
+  [MessageType.ThreadCreated]: (message, context) => ({
+    icon: 'thread',
+    body: (
+      <>
+        <Author message={message} /> started a thread: <strong>{message.content}</strong>. See all{' '}
+        <strong>threads</strong>.
+      </>
+    ),
+    below: <ThreadPreview message={message} context={context} />,
+  }),
 
   [MessageType.ThreadStarterMessage]: (message) => {
     // this message has no text of its own; discord.js caches the one the thread came from in the thread
@@ -158,9 +149,9 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
       body: (
         <>
           <Author message={message} /> started a thread:{' '}
-          <i data-goto={message.reference?.messageId}>
+          <strong data-goto={message.reference?.messageId}>
             {startedFrom?.content || "Sorry, we couldn't load the first message in this thread"}
-          </i>
+          </strong>
         </>
       ),
     };
@@ -232,10 +223,7 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
     return (
       <>
         enabled security actions until{' '}
-        <span className="discord-system-date">
-          <MessageContent content={`<t:${Math.floor(until / 1000)}:f>`} context={context} />
-        </span>
-        .
+        <MessageContent content={`<t:${Math.floor(until / 1000)}:f>`} context={context} />.
       </>
     );
   }),
@@ -296,25 +284,33 @@ function humanizeDuration(milliseconds: number) {
   return `${hours} hours`;
 }
 
-export default async function SystemMessage({ message, context }: { message: Message; context: RenderMessageContext }) {
+export default function SystemMessage({ message, context }: { message: Message; context: RenderMessageContext }) {
   const line = SYSTEM_LINES[message.type]?.(message, context);
   if (!line) return undefined;
 
   return (
-    <DiscordSystemMessage
+    <Line
       id={`${line.idPrefix ?? 'm'}-${message.id}`}
-      key={message.id}
       timestamp={message.createdAt.toISOString()}
       data-timestamp={message.createdAt.toISOString()}
-      type={line.icon}
+      icon={line.icon}
+      accessories={
+        (line.below || message.reactions.cache.size > 0) && (
+          <>
+            {line.below}
+            <Reactions reactions={[...message.reactions.cache.values()]} />
+          </>
+        )
+      }
     >
       {line.body}
-    </DiscordSystemMessage>
+    </Line>
   );
 }
 
 function Person({ member, user }: { member: GuildMember | null; user: User }) {
-  return <Highlight color={roleColor(member)}>{displayName(member, user)}</Highlight>;
+  const color = roleColor(member);
+  return <strong style={color ? { color } : undefined}>{displayName(member, user)}</strong>;
 }
 
 function Author({ message }: { message: Message }) {
@@ -336,68 +332,40 @@ function membershipPlace(message: Message) {
  * at, which is also what the thread's own message block is labelled with, so
  * the modal script can open it from here.
  */
-export async function ThreadPreviewBox({ message, context }: { message: Message; context: RenderMessageContext }) {
+function ThreadPreview({ message, context }: { message: Message; context: RenderMessageContext }) {
   const threadId = message.reference?.channelId;
-  const thread = threadId ? message.guild?.channels.cache.get(threadId) : undefined;
+  const channel = threadId ? message.guild?.channels.cache.get(threadId) : undefined;
+  const thread = channel?.isThread() ? channel : undefined;
   const saved = threadId ? context.threads?.get(threadId) : undefined;
-  // what was collected is the newest message even when the cache holds an older one
-  const last = saved?.at(-1) ?? (thread?.isThread() ? thread.lastMessage : null);
-  // the thread knows its own size; the collected messages only know what was kept
-  const count = thread?.isThread() && typeof thread.messageCount === 'number' ? thread.messageCount : saved?.length;
-  const notice = threadNotice(count, Boolean(thread?.isThread() && thread.archived));
-  const color = roleColor(last?.member);
   // a thread started from a message has that message's id, and the message shows the thread's messages itself
   const startedFromExported = context.messages.some(
     (other) => other.id === threadId && other.hasThread && !other.system
   );
 
   return (
-    // the slot puts the card after the sentence and its timestamp instead of between them
-    <div className="discord-thread-preview-container" slot="thread">
-      <div className="discord-thread-preview-box" data-thread-id={threadId} data-thread-name={message.content}>
-        <div className="discord-thread-preview-header">
-          {message.content}
-          <span>{count ? `${count} Message${count > 1 ? 's' : ''} ›` : 'See Thread ›'}</span>
-        </div>
-        {notice && <div className="discord-thread-preview-message">{notice}</div>}
-        {!notice && last && (
-          <div className="discord-thread-preview-message">
-            <img src={last.author.displayAvatarURL({ size: 16, extension: 'png' })} alt="" />
-            {last.author.bot && <b className="discord-thread-preview-app">APP</b>}
-            <strong style={color ? { color } : undefined}>{displayName(last.member, last.author)}</strong>
-            <span>
-              {last.content ? (
-                <MessageContent
-                  content={last.content.length > 128 ? last.content.substring(0, 125) + '...' : last.content}
-                  context={context}
-                  mode="reply"
-                />
-              ) : (
-                <em>{emptyMessageLabel(last)}</em>
-              )}
-            </span>
-            <time dateTime={last.createdAt.toISOString()} data-relative-time={last.createdAt.toISOString()}>
-              {formatDate(last.createdAt)}
-            </time>
-          </div>
-        )}
-      </div>
+    <>
+      <DiscordThreadCard
+        threadId={threadId}
+        name={message.content}
+        // the thread knows its own size; the collected messages only know what was kept
+        count={thread?.messageCount ?? saved?.length}
+        isArchived={Boolean(thread?.archived)}
+        // what was collected is the newest message even when the cache holds an older one
+        last={saved?.at(-1) ?? thread?.lastMessage}
+        context={context}
+      />
       {threadId && saved && context.features.threadMessages.enabled && !startedFromExported && (
         <ThreadMessages
           threadId={threadId}
           name={message.content}
           starter={{ member: message.member, user: message.author }}
           messages={saved}
-          total={thread?.isThread() ? thread.messageCount : undefined}
+          total={thread?.messageCount}
           context={context}
         />
       )}
-    </div>
+    </>
   );
-}
-
-function Highlight({ children, color }: { children: React.ReactNode; color?: string }) {
-  return <i style={color ? { color } : undefined}>{children}</i>;
 }
 
 // the client's current welcome lines, in its order: it picks one by the message timestamp

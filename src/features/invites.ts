@@ -1,7 +1,7 @@
 import debug from 'debug';
 import { makeURLSearchParams, RESTJSONErrorCodes, Routes, type Client } from 'discord.js';
 import type { FeatureDescriptor } from './types';
-import { MAX_GAMES, type InviteData } from '../utils/invites';
+import { MAX_GAMES, type InviteData } from 'discord-message-react';
 import { isDefined } from '../utils/utils';
 
 const log = debug('discord-transcriptify:invites');

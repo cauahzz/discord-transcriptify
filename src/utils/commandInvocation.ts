@@ -14,7 +14,7 @@ export interface CommandInvocation {
  */
 export function commandInvocation(message: Message): CommandInvocation | null {
   if (message.interaction) {
-    return { user: message.interaction.user, command: `/${message.interaction.commandName}` };
+    return { user: message.interaction.user, command: message.interaction.commandName };
   }
 
   const metadata = message.interactionMetadata;

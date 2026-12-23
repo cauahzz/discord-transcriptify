@@ -26,11 +26,10 @@ only holds the text of the page. Its chunks are joined into one buffer, and the 
 into a final buffer of the exact size, each one released once it is written for the last time. What
 comes after depends on `returnType`:
 
-| Output                       | Extra copies of the page                                                                                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `'attachment'` or `'buffer'` | None: you get the final buffer.                                                                                                                                 |
-| `'string'`                   | One, the string.                                                                                                                                                |
-| Any of them, with `hydrate`  | Before the files go in, a string to parse, a DOM built from it, and the string the DOM is written to. A hydrated file shows most images twice, so it is larger. |
+| Output                       | Extra copies of the page        |
+| ---------------------------- | ------------------------------- |
+| `'attachment'` or `'buffer'` | None: you get the final buffer. |
+| `'string'`                   | One, the string.                |
 
 So the peak of one transcript is roughly the images in flight, plus the embedded files, plus the
 finished file, twice with `'string'`.
@@ -94,14 +93,14 @@ They only apply to glibc. On Alpine (musl), Windows and macOS they are ignored.
 
 ### Library options
 
-| Option                             | What it bounds                                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `saveImages.concurrency`           | Images downloaded and decoded at the same time. `1` gives the lowest peak, at the cost of time.       |
-| `saveImages.maxSizeKb`             | The largest download.                                                                                 |
-| `saveImages.maxWidth`, `maxHeight` | The size of each image once it is embedded.                                                           |
-| `saveImages.maxTotalSizeKb`        | The images held until the page is written, and with them the size of the page.                        |
-| `saveImages.sharpCache: false`     | sharp's cache of decoded images, up to 50 MB.                                                         |
-| `returnType`                       | See the table above. `'attachment'` and `'buffer'` cost less than `'string'`, and `hydrate` the most. |
+| Option                             | What it bounds                                                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `saveImages.concurrency`           | Images downloaded and decoded at the same time. `1` gives the lowest peak, at the cost of time. |
+| `saveImages.maxSizeKb`             | The largest download.                                                                           |
+| `saveImages.maxWidth`, `maxHeight` | The size of each image once it is embedded.                                                     |
+| `saveImages.maxTotalSizeKb`        | The images held until the page is written, and with them the size of the page.                  |
+| `saveImages.sharpCache: false`     | sharp's cache of decoded images, up to 50 MB.                                                   |
+| `returnType`                       | See the table above. `'attachment'` and `'buffer'` cost less than `'string'`.                   |
 
 For a host with around 256 MB:
 

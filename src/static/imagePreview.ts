@@ -16,8 +16,6 @@ export const enableImagePreview = String.raw`
   const OPEN = 'is-open';
   const ZOOMED = 'is-zoomed';
   const SELECTOR = [
-    'discord-attachment img',
-    '.discord-attachment-gallery img',
     '.dmsg-gallery img',
     '.dmsg-thumbnail',
     '.dmsg-embed img',
@@ -87,7 +85,7 @@ export const enableImagePreview = String.raw`
   const isPreviewable = (image) => {
     if (!image.matches(SELECTOR)) return false;
     // an image behind a spoiler stays hidden until the spoiler itself is revealed
-    if (image.closest('.discord-spoiler, .dmsg-spoiler--hidden')) return false;
+    if (image.closest('.dmsg-spoiler--hidden')) return false;
     // the picture of a video is the link to it
     if (image.closest('.dmsg-embed-video, a')) return false;
     // a card in a panel goes to its message wherever it is clicked
@@ -97,7 +95,7 @@ export const enableImagePreview = String.raw`
 
   // the attachments of a message go together, and so do the images of one gallery or of one embed, without its thumbnail
   const placeOf = (image) =>
-    image.closest('.dmsg-thumbnail, .dmsg-embed-thumbnail, .dmsg-gallery, .dmsg-embed') || image.closest('discord-message');
+    image.closest('.dmsg-thumbnail, .dmsg-embed-thumbnail, .dmsg-gallery, .dmsg-embed') || image.closest('.dmsg-message');
   const groupOf = (image) => {
     const place = placeOf(image);
     if (!place || place === image) return [image];
@@ -164,7 +162,7 @@ export const enableImagePreview = String.raw`
     author.innerHTML = '';
     if (!message) return;
     const profile = t.profile(message);
-    const own = (selector) => Array.from(message.querySelectorAll(selector)).find((node) => node.closest('discord-message') === message);
+    const header = message.querySelector('.dmsg-message-header');
     const date = new Date(message.getAttribute('data-timestamp'));
     const time = Number.isNaN(date.getTime())
       ? ''
@@ -176,7 +174,7 @@ export const enableImagePreview = String.raw`
       '>' +
       t.escapeHtml(profile.author) +
       '</span>' +
-      (own('.discord-author-info > .discord-application-tag:not(.discord-application-tag-op)') ? '<span class="discord-transcript-members-app">APP</span>' : '') +
+      (header && header.querySelector('.dmsg-app-tag') ? '<span class="discord-transcript-members-app">APP</span>' : '') +
       '<time>' + t.escapeHtml(time) + '</time></span>';
   };
 
@@ -247,7 +245,7 @@ export const enableImagePreview = String.raw`
               '<button type="button" data-item="' + index + '" aria-label="Item ' + (index + 1) + ' of ' + group.length + '"><img src="' + t.escapeHtml(srcOf(other)) + '" alt="" draggable="false" /></button>'
           )
           .join('');
-    drawAuthor(image.closest('discord-message'));
+    drawAuthor(image.closest('.dmsg-message'));
     overlay.classList.add(OPEN);
     show(group.indexOf(image));
     // not a button, which would be outlined for someone who used the mouse

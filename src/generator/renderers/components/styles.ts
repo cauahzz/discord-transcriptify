@@ -1,522 +1,71 @@
-import type { CSSProperties } from 'react';
-
-export const containerStyle = {
-  display: 'grid',
-  gap: '4px',
-  width: '100%',
-} satisfies CSSProperties;
-
-export const baseImageStyle = {
-  overflow: 'hidden',
-  position: 'relative',
-  background: 'var(--dt-surface)',
-} satisfies CSSProperties;
-
+/** The page around the messages, whose own styles come with their components. */
 export const globalStyles = `
-  /* Voice message */
-  .discord-voice-message {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    background-color: var(--dt-mod-subtle);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 24px;
-    padding: 7px 11px 7px 7px;
-    margin-top: 8px;
-    width: fit-content;
-    max-width: min(434px, 100%);
-    min-width: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-    gap: 12px;
-    font-family: var(--dt-font);
+  /* Discord's current dark palette, read from the live client */
+  :root {
+    --dt-font: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --dt-font-mono: 'gg mono', 'Source Code Pro', Consolas, 'Andale Mono WT', 'Andale Mono', 'Lucida Console',
+      'Lucida Sans Typewriter', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', 'Liberation Mono', 'Nimbus Mono L',
+      Monaco, 'Courier New', Courier, monospace;
+    --dt-bg: #1a1a1e;
+    --dt-bg-low: #202024;
+    --dt-bg-lowest: #121214;
+    --dt-surface: #242429;
+    --dt-surface-higher: #28282d;
+    --dt-surface-highest: #2c2d32;
+    --dt-text: #efeff1;
+    --dt-text-strong: #fbfbfb;
+    --dt-text-muted: #96979e;
+    --dt-text-subtle: #81828a;
+    --dt-text-interactive: #abacb2;
+    --dt-link: #4d96ee;
+    --dt-brand: #5865f2;
+    --dt-border-subtle: rgba(148, 148, 156, 0.12);
+    --dt-border: rgba(150, 150, 160, 0.2);
+    --dt-border-strong: rgba(150, 150, 159, 0.44);
+    --dt-mod-subtle: rgba(148, 148, 156, 0.12);
+    --dt-mod-normal: rgba(149, 149, 162, 0.16);
+    --dt-mod-strong: rgba(150, 150, 160, 0.2);
+    --dt-code-bg: rgba(89, 102, 242, 0.08);
+    --dt-code-text: #e4e4e6;
+    --dt-mention-bg: rgba(88, 100, 242, 0.24);
+    --dt-mention-text: #a9bbff;
   }
 
-  /* without the player script the native controls sit on their own row */
-  .discord-voice-message audio {
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .discord-voice-play-button {
-    display: none;
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    border-radius: 50%;
-    border: 0;
-    background-color: #505ddb;
-    color: white;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    padding: 0;
-  }
-
-  .discord-voice-message.is-playing {
-    background-color: #505ddb;
-    color: #fff;
-  }
-
-  .discord-voice-message .discord-voice-play-button.is-playing {
-    background-color: #fff;
-    color: #505ddb;
-  }
-
-  .discord-voice-icon-pause,
-  .is-playing .discord-voice-icon-play {
-    display: none;
-  }
-
-  .is-playing .discord-voice-icon-pause {
-    display: inline;
-  }
-
-  .discord-voice-message.is-enhanced {
-    flex-wrap: nowrap;
-  }
-
-  .discord-voice-message.is-enhanced audio {
-    display: none;
-  }
-
-  .discord-voice-message.is-enhanced .discord-voice-play-button {
-    display: inline-flex;
-  }
-
-  .discord-voice-waveform {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 32px;
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .discord-voice-waveform-bar {
-    width: 2px;
-    flex: 0 0 2px;
-    min-height: 4px;
-    border-radius: 1px;
-    background-color: var(--dt-text-interactive);
-    transition: background-color 0.15s;
-  }
-
-  .is-playing .discord-voice-waveform-bar {
-    background-color: rgba(255, 255, 255, 0.4);
-  }
-
-  .is-playing .discord-voice-waveform-bar.is-played {
-    background-color: #fff;
-  }
-
-  .discord-voice-message.is-enhanced .discord-voice-waveform {
-    cursor: pointer;
-  }
-
-  .discord-voice-speed,
-  .discord-audio-volume {
-    flex: none;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--dt-text-interactive);
-    font-family: inherit;
-    cursor: pointer;
-  }
-
-  .discord-voice-speed {
-    width: 32px;
-    height: 16px;
-    border-radius: 4px;
-    background: var(--dt-mod-subtle);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-  }
-
-  .discord-audio-volume {
-    width: 24px;
-    height: 24px;
-  }
-
-  .discord-audio-volume svg {
+  /* The page */
+  .discord-transcript {
     display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  .discord-audio-icon-off,
-  .is-muted .discord-audio-icon-on {
-    display: none;
-  }
-
-  .is-muted .discord-audio-icon-off {
-    display: inline;
-  }
-
-  .is-playing .discord-voice-duration,
-  .is-playing .discord-voice-speed,
-  .discord-voice-message.is-playing .discord-audio-volume {
-    color: #fff;
-  }
-
-  .discord-voice-duration {
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--dt-text-interactive);
-    white-space: nowrap;
-    min-width: 30px;
-  }
-
-  .discord-attachment-gallery {
-    max-width: 550px;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  /* fixed-width children (file cards) would otherwise stretch the column past a narrow screen */
-  discord-messages .discord-message-content {
-    min-width: 0;
-  }
-
-  discord-messages discord-attachments.discord-attachments {
-    grid-template-columns: minmax(0, 100%);
-  }
-
-  discord-messages discord-attachments.discord-attachments > * {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  /* the rule above is more specific than the gallery's own cap, so it is restated at its weight */
-  discord-messages discord-attachments.discord-attachments > .discord-attachment-gallery {
-    max-width: min(100%, 550px);
-  }
-
-  discord-messages discord-attachments.discord-attachments > .discord-text-file {
-    min-width: min(100%, 302px);
-    max-width: min(100%, 956px);
-  }
-
-  /* File attachment card */
-  .discord-custom-file-base {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    width: 432px;
-    max-width: 100%;
-    min-width: 0;
-    padding: 16px;
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
-  }
-
-  .discord-text-file {
-    /* said outright, because the component marks what is in its slot as hidden */
-    display: block;
-    box-sizing: border-box;
-    width: fit-content;
-    font-family: var(--dt-font);
-  }
-
-  .discord-text-file-content {
-    box-sizing: border-box;
-    height: 126px;
-    padding: 16px 16px 0;
-    overflow: hidden;
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px 8px 0 0;
-    background: var(--dt-bg);
-    color: var(--dt-code-text);
-    font: 14px / 16px var(--dt-font-mono);
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-
-  /* six lines, which end above the edge of the card instead of under it */
-  .discord-text-file-content > .dmsg-code-block {
-    max-height: 96px;
-    overflow: hidden;
-  }
-
-  .discord-text-file-rest {
-    display: none;
-  }
-
-  .discord-text-file:has(input:checked) .discord-text-file-content {
-    height: auto;
-    max-height: 500px;
-    padding-bottom: 8px;
-    overflow-y: auto;
-  }
-
-  .discord-text-file:has(input:checked) .discord-text-file-content > .dmsg-code-block {
-    max-height: none;
-  }
-
-  .discord-text-file:has(input:checked) .discord-text-file-rest {
-    display: block;
-  }
-
-  .discord-text-file .dmsg-code-block {
-    max-width: none;
-    margin: 0;
-    line-height: 16px;
-  }
-
-  .discord-text-file .dmsg-code-block > code {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  /* the client colours a .json file by an older set of rules than a block of JSON in a message */
-  .discord-text-file [data-language='json'] .hljs-attr {
-    color: #73c48b;
-  }
-
-  .discord-text-file [data-language='json'] .hljs-keyword,
-  .discord-text-file [data-language='json'] .hljs-literal {
-    color: inherit;
-  }
-
-  .discord-text-file-footer {
-    display: flex;
-    align-items: center;
-    padding: 12px;
-    border: 1px solid var(--dt-border-subtle);
-    border-top: 0;
-    border-radius: 0 0 8px 8px;
-    background: var(--dt-surface);
-    color: var(--dt-text-interactive);
-  }
-
-  .discord-text-file-expand {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 40px;
-    height: 40px;
-    margin-right: 8px;
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px;
-    background: var(--dt-mod-subtle);
-    color: var(--dt-text-strong);
-    cursor: pointer;
-  }
-
-  .discord-text-file-expand input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: inherit;
-  }
-
-  .discord-text-file-expand:has(input:focus-visible) {
-    outline: 2px solid var(--dt-link);
-  }
-
-  .discord-text-file-expand input:checked + svg {
-    transform: rotate(180deg);
-  }
-
-  .discord-text-file-info {
-    flex: 1;
-    min-width: 0;
-    margin-right: 16px;
-  }
-
-  .discord-text-file .discord-custom-file-name {
-    display: block;
-    color: var(--dt-text-strong);
-    font-size: 14px;
-    line-height: 18px;
-  }
-
-  .discord-text-file-size {
-    color: var(--dt-text-muted);
-    font-size: 12px;
-    line-height: 16px;
-  }
-
-  .discord-custom-file-base + .discord-custom-file-base {
-    margin-top: 4px;
-  }
-
-  .discord-audio-card {
-    flex-wrap: wrap;
+    min-height: 100vh;
     background-color: var(--dt-bg);
+    color: var(--dt-text);
+    font-family: var(--dt-font);
+    font-size: 16px;
+    line-height: 22px;
   }
 
-  .discord-audio-card .discord-custom-file-icon {
-    margin: 4px 0;
+  /* the first of the page and of a thread as well, which leaves it apart from what is above */
+  .discord-transcript > :is(.dmsg-message, .dmsg-system-message):not(.dmsg-message--continuation),
+  .discord-thread-message-list > :is(.dmsg-message, .dmsg-system-message):not(.dmsg-message--continuation) {
+    margin-top: 17px;
   }
 
-  .discord-audio-card.is-enhanced audio {
+  .dmsg-message:hover,
+  .dmsg-system-message:hover {
+    background-color: var(--dt-mod-subtle);
+  }
+
+  .dmsg-message--highlighted:hover {
+    background-color: rgba(255, 153, 0, 0.04);
+  }
+
+  /* an image that was left out keeps its link */
+  .dmsg-message:has(.dmsg-embed-bare) .discord-embed-source {
     display: none;
   }
 
-  .discord-audio-player {
-    display: flex;
-    flex: 1 1 100%;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 0;
-    height: 32px;
-    margin-top: -4px;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.4);
-    color: #fff;
-  }
-
-  .discord-audio-player .discord-voice-play-button {
-    display: flex;
-    border-radius: 8px;
-    background: none;
-    color: #dcdce0;
-  }
-
-  .discord-audio-player .discord-voice-play-button svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  .discord-audio-player .discord-audio-volume {
-    box-sizing: border-box;
-    width: 32px;
-    height: 32px;
-    padding: 4px;
-    color: #dcdce0;
-  }
-
-  .discord-audio-time {
-    flex: none;
-    margin: 0 4px 0 12px;
-    font-size: 12px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    line-height: 12px;
-  }
-
-  .discord-audio-track {
-    --progress: 0%;
-    flex: 1 1 0;
-    min-width: 0;
-    height: 6px;
-    margin: 0 7px;
-    border-radius: 3px;
-    background: linear-gradient(to right, var(--dt-brand) var(--progress), rgba(201, 202, 206, 0.3) var(--progress));
-    appearance: none;
-    -webkit-appearance: none;
-    cursor: pointer;
-  }
-
-  .discord-audio-track::-webkit-slider-thumb {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--dt-brand);
-    -webkit-appearance: none;
-  }
-
-  .discord-audio-track::-moz-range-thumb {
-    width: 6px;
-    height: 6px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--dt-brand);
-  }
-
-  .discord-custom-file-base audio {
-    flex: 1 1 100%;
-    min-width: 0;
-    height: 32px;
-    margin-top: -4px;
-    color-scheme: dark;
-  }
-
-  .discord-custom-file-icon {
-    display: flex;
-    flex-shrink: 0;
-  }
-
-  .discord-custom-file-inner {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-  }
-
-  .discord-custom-file-name {
-    display: block;
-    overflow: hidden;
-    color: var(--dt-link);
-    font-size: 16px;
-    line-height: 20px;
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .discord-custom-file-name:hover {
-    text-decoration: underline;
-  }
-
-  .discord-custom-file-size {
-    color: var(--dt-text-muted);
-    font-size: 12px;
-    line-height: 16px;
-  }
-
-  /* like the client, the download button waits for the pointer */
-  .discord-custom-file-download {
-    position: absolute;
-    top: -8px;
-    right: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    box-sizing: border-box;
-    padding: 6px;
-    background-color: var(--dt-bg-low);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 5px;
-    color: var(--dt-text-interactive);
-    opacity: 0;
-    transition: opacity 0.1s ease;
-  }
-
-  .discord-custom-file-base:hover .discord-custom-file-download,
-  .discord-custom-file-download:focus-visible {
-    opacity: 1;
-  }
-
-  .discord-custom-file-download:hover {
-    color: var(--dt-text);
-  }
-
-  .discord-custom-file-download svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  /* Thread messages */
+  /* Threads */
   .discord-thread-messages {
+    box-sizing: border-box;
+    width: 100%;
     margin: 4px 0;
     padding-left: 12px;
     border-left: 4px solid var(--dt-border);
@@ -528,181 +77,37 @@ export const globalStyles = `
     font-size: 14px;
   }
 
-  discord-messages.discord-thread-message-list {
-    display: block;
-    min-height: auto;
-    border: 0;
-    background: none;
-  }
-
   /* the thread modal shows these messages instead */
   .discord-thread-messages.is-modal-backed {
     display: none;
   }
 
-  .discord-thread-preview-container {
-    position: relative;
-    margin-top: 4px;
-    margin-bottom: 2px;
+  /* with the messages of the thread under the card, the line would go past it */
+  .dmsg-message:has(> .dmsg-message-accessories > .discord-thread-messages:not(.is-modal-backed))::after,
+  .dmsg-system-message:has(> .dmsg-message-accessories > .discord-thread-messages:not(.is-modal-backed))::after {
+    display: none;
   }
 
-  /* the connector runs from the system icon, which sits in the avatar column */
-  .discord-thread-preview-container::before {
-    content: '';
-    position: absolute;
-    top: -8px;
-    bottom: 50%;
-    left: -36px;
-    width: 36px;
-    box-sizing: border-box;
-    border-left: 2px solid var(--dt-border-strong);
-    border-bottom: 2px solid var(--dt-border-strong);
-    border-bottom-left-radius: 8px;
-  }
-
-  .discord-thread-preview-box {
-    display: inline-flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    max-width: min(100%, 480px);
-    min-width: 0;
-    padding: 8px;
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 4px;
-    font-size: 14px;
-    line-height: 18px;
-    transition: background-color 0.16s ease, border-color 0.16s ease;
-  }
-
-  .discord-thread-preview-box.is-openable {
+  .dmsg-thread.is-openable {
     cursor: pointer;
+    transition: background-color 0.16s ease;
   }
 
-  .discord-thread-preview-box.is-openable:hover {
+  .dmsg-thread.is-openable:hover {
     background-color: var(--dt-surface-higher);
   }
 
-  .discord-thread-preview-box:focus-visible {
+  .dmsg-thread.is-openable:hover .dmsg-thread-count {
+    text-decoration: underline;
+  }
+
+  .dmsg-thread.is-openable:focus-visible {
     outline: 2px solid var(--dt-link);
     outline-offset: 2px;
   }
 
-  .discord-thread-preview-header {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    font-weight: 600;
-    color: var(--dt-text-strong);
-    overflow-wrap: anywhere;
-  }
-
-  .discord-thread-preview-header span {
-    flex-shrink: 0;
-    color: var(--dt-link);
-    white-space: nowrap;
-  }
-
-  .discord-thread-preview-box.is-openable:hover .discord-thread-preview-header span {
-    text-decoration: underline;
-  }
-
-  .discord-thread-preview-message {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    margin-top: 2px;
-    color: var(--dt-text);
-  }
-
-  .discord-thread-preview-message img {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin-right: 8px;
-    border-radius: 50%;
-  }
-
-  .discord-thread-preview-app {
-    flex: none;
-    margin-right: 4px;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: var(--dt-brand);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 400;
-    line-height: 15px;
-  }
-
-  .discord-thread-preview-message time {
-    flex: none;
-    margin-left: 8px;
-    color: var(--dt-text-muted);
-    white-space: nowrap;
-  }
-
-  .discord-message .discord-thread-message .discord-thread-message-timestamp {
-    color: var(--dt-text-muted);
-  }
-
-  /* the client draws the card of a message and the one under "started a thread" alike */
-  .discord-message .discord-thread {
-    box-sizing: border-box;
-    max-width: min(100%, 480px);
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 4px;
-  }
-
-  .discord-message .discord-thread .discord-thread-cta {
-    color: var(--dt-link);
-  }
-
-  .discord-message .discord-thread .discord-thread-bottom {
-    color: var(--dt-text);
-  }
-
-  /* a long message gives way to the time after it */
-  .discord-thread .discord-thread-message,
-  .discord-thread .discord-thread-message-content {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .discord-thread .discord-thread-message-content {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .discord-thread-preview-message strong {
-    flex: none;
-    opacity: 0.64;
-    margin-right: 4px;
-    font-weight: 500;
-    color: var(--dt-text-strong);
-  }
-
-  .discord-thread-preview-message span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  discord-thread.is-openable {
-    cursor: pointer;
-    border-radius: 8px;
-    transition: background-color 0.16s ease;
-  }
-
-  discord-thread.is-openable:hover {
-    background: rgba(79, 84, 92, 0.16);
-  }
-
-  /* below the image preview, which images inside a thread open */
-  /* the thread opens beside the channel, as the client's split view does; only the panel takes clicks */
+  /* the thread opens beside the channel, as the client's split view does; only the panel takes clicks. Below the
+     image preview, which images inside a thread open */
   .discord-thread-modal-overlay {
     position: fixed;
     inset: 0;
@@ -730,7 +135,7 @@ export const globalStyles = `
     pointer-events: auto;
   }
 
-  body.has-thread-panel > discord-messages {
+  body.has-thread-panel > .discord-transcript {
     margin-right: min(100vw, max(420px, 42vw));
   }
 
@@ -739,7 +144,7 @@ export const globalStyles = `
       --dt-thread-panel: 100vw;
     }
 
-    body.has-thread-panel > discord-messages {
+    body.has-thread-panel > .discord-transcript {
       margin-right: 0;
     }
   }
@@ -855,879 +260,186 @@ export const globalStyles = `
     background: var(--dt-bg);
   }
 
-  .discord-thread-modal-body discord-messages {
-    display: block;
-    min-height: auto;
-    border: 0;
-    background: var(--dt-bg);
+  .discord-thread-modal-body > .discord-thread-message-list {
     padding: 8px 0 16px;
   }
 
-  /* Server tags */
-  .discord-server-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: 6px;
-    padding: 2px 6px 2px 4px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(18, 18, 20, 0.55);
-    color: var(--dt-text);
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-
-  .discord-server-tag-badge {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-
-  .discord-server-tag-text {
-    letter-spacing: 0.02em;
-  }
-
-  .discord-light-theme .discord-server-tag {
-    border-color: rgba(116, 127, 141, 0.18);
-    background: rgba(116, 127, 141, 0.12);
-    color: #4f5660;
-  }
-
-  /* Forwarded message */
-  .discord-forwarded {
-    border-left: 4px solid var(--dt-border);
-    border-radius: 4px;
-    padding-left: 12px;
-    margin: 2px 0;
-  }
-
-  .discord-forwarded-label,
-  .discord-forwarded-meta {
-    color: var(--dt-text-muted);
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .discord-forwarded-label {
-    font-style: italic;
-    margin-bottom: 4px;
-  }
-
-  .discord-forwarded-meta {
-    font-size: 12px;
-    margin-top: 4px;
-  }
-
-  /* Sticker */
-  .discord-sticker {
-    display: block;
-    width: 160px;
-    height: 160px;
-    margin: 4px 0;
-    object-fit: contain;
-  }
-
-  .discord-sticker--lottie {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    padding: 8px;
-    text-align: center;
-    background-color: var(--dt-surface);
-    border-radius: 8px;
-  }
-
-  .discord-sticker-name {
-    font-weight: 600;
-  }
-
-  .discord-sticker-hint {
-    color: var(--dt-text-muted);
-    font-size: 13px;
-  }
-
-  /* Poll */
-  .discord-poll {
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px;
-    padding: 16px;
-    margin-top: 8px;
-    max-width: 500px;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .discord-poll-header {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .discord-poll-question {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--dt-text-strong);
-    overflow-wrap: anywhere;
-  }
-
-  .discord-poll-subtitle {
-    font-size: 12px;
-    color: var(--dt-text-muted);
-    font-weight: 400;
-  }
-
-  .discord-poll-answers {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .discord-poll-answer {
-    position: relative;
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 8px;
-    overflow: hidden;
-    min-height: 44px;
-  }
-
-  .discord-poll-bar {
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    background-color: #5865f2;
-    opacity: 0.2;
-    border-radius: 7px;
-  }
-
-  .discord-poll-content {
-    display: flex;
-    align-items: center;
-    padding: 0 16px;
-    width: 100%;
-    min-height: 44px;
-    z-index: 1;
-    position: relative;
-    gap: 8px;
-    box-sizing: border-box;
-  }
-
-  .discord-poll-emoji {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-  }
-
-  .discord-poll-emoji img {
-    max-width: 100%;
-    max-height: 100%;
-  }
-
-  .discord-poll-text {
-    flex-grow: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 16px;
-    color: var(--dt-text);
-    font-weight: 500;
-  }
-
-  .discord-poll-votes {
-    font-size: 13px;
-    color: var(--dt-text-muted);
-    font-weight: 600;
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
-  .discord-poll-footer {
-    font-size: 14px;
-    color: var(--dt-text-muted);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4px 12px;
-  }
-
-  .discord-poll-footer-left {
-    font-weight: 700;
-    color: var(--dt-text-interactive);
-  }
-
-  /* Discord's current dark palette, read from the live client */
-  :root {
-    --dt-font: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    --dt-font-mono: 'gg mono', 'Source Code Pro', Consolas, 'Andale Mono WT', 'Andale Mono', 'Lucida Console',
-      'Lucida Sans Typewriter', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', 'Liberation Mono', 'Nimbus Mono L',
-      Monaco, 'Courier New', Courier, monospace;
-    --dt-bg: #1a1a1e;
-    --dt-bg-low: #202024;
-    --dt-bg-lowest: #121214;
-    --dt-surface: #242429;
-    --dt-surface-higher: #28282d;
-    --dt-surface-highest: #2c2d32;
-    --dt-text: #efeff1;
-    --dt-text-strong: #fbfbfb;
-    --dt-text-muted: #96979e;
-    --dt-text-subtle: #81828a;
-    --dt-text-interactive: #abacb2;
-    --dt-link: #4d96ee;
-    --dt-brand: #5865f2;
-    --dt-border-subtle: rgba(148, 148, 156, 0.12);
-    --dt-border: rgba(150, 150, 160, 0.2);
-    --dt-border-strong: rgba(150, 150, 159, 0.44);
-    --dt-mod-subtle: rgba(148, 148, 156, 0.12);
-    --dt-mod-normal: rgba(149, 149, 162, 0.16);
-    --dt-mod-strong: rgba(150, 150, 160, 0.2);
-    --dt-code-bg: rgba(89, 102, 242, 0.08);
-    --dt-code-text: #e4e4e6;
-    --dt-mention-bg: rgba(88, 100, 242, 0.24);
-    --dt-mention-text: #a9bbff;
-  }
-
-  /* Messages and their components */
-  discord-messages.discord-messages {
-    background-color: var(--dt-bg);
-    color: var(--dt-text);
-    font-family: var(--dt-font);
-    font-size: 16px;
-    line-height: 22px;
-    border: 0;
-  }
-
-  discord-message.discord-message {
-    color: var(--dt-text);
-    font-family: var(--dt-font);
-    font-size: 16px;
-  }
-
-  discord-message.discord-message:hover {
-    background-color: var(--dt-mod-subtle);
-  }
-
-  discord-message.discord-message {
-    padding-right: 24px !important;
-  }
-
-  .discord-message .discord-message-content {
-    line-height: 22px;
-  }
-
-  /* the avatar column stays so the text keeps its indent; the page scripts still find every element they read */
-  discord-message.discord-message-continuation {
-    margin-top: 0;
-  }
-
-  /* child combinators: the messages of a thread sit inside their parent message and keep their own headers */
-  discord-message.discord-message-continuation > .discord-message-inner > .discord-author-avatar img,
-  discord-message.discord-message-continuation > .discord-message-inner > .discord-message-content > .discord-author-info,
-  discord-message.discord-message-continuation > .discord-message-inner > .discord-message-content > .discord-message-timestamp {
+  /* The players, which their script builds in the place of the controls of the browser */
+  .is-enhanced > audio {
     display: none;
   }
 
-  .discord-message .discord-author-avatar {
-    margin-top: 4px;
+  .dmsg-voice.is-enhanced {
+    flex-wrap: nowrap;
+    padding-left: 7px;
   }
 
-  .discord-message a {
-    color: var(--dt-link);
-  }
-
-  .discord-message .discord-author-info .discord-author-username {
-    color: var(--dt-text-strong);
-  }
-
-  .discord-message .discord-message-timestamp {
-    color: var(--dt-text-subtle);
-    font-weight: 500;
-  }
-
-  .discord-message .discord-message-edited {
-    color: var(--dt-text-subtle);
-    font-size: 10px;
-  }
-
-  /* the library spells it "Bot"; the client calls these accounts apps */
-  .discord-author-info > .discord-application-tag:not(.discord-application-tag-op),
-  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op),
-  .discord-thread-message > .discord-application-tag:not(.discord-application-tag-op) {
-    font-size: 0;
-  }
-
-  .discord-author-info > .discord-application-tag:not(.discord-application-tag-op)::after,
-  .discord-replied-message > .discord-application-tag:not(.discord-application-tag-op)::after,
-  .discord-thread-message > .discord-application-tag:not(.discord-application-tag-op)::after {
-    content: 'APP';
-    font-size: 10px;
-    font-weight: 400;
-    line-height: 15px;
-  }
-
-  discord-message.discord-message.discord-highlight-mention {
-    background-color: rgba(242, 166, 0, 0.08);
-    border-radius: 0 4px 4px 0;
-  }
-
-  discord-message.discord-message.discord-highlight-mention:hover {
-    background-color: rgba(255, 153, 0, 0.04);
-  }
-
-  .discord-message.discord-highlight-mention::before {
-    background-color: #ea9800;
-  }
-
-  /* System messages */
-  discord-system-message.discord-system-message {
-    color: var(--dt-text-subtle);
-    font-family: var(--dt-font);
-    padding-right: 24px;
-  }
-
-  .discord-system-message:hover {
-    background-color: var(--dt-mod-subtle);
-  }
-
-  .discord-system-message .discord-message-content {
-    line-height: 22px;
-  }
-
-  .discord-system-message .discord-message-content i,
-  .discord-system-message .discord-message-content strong {
-    color: var(--dt-text-strong);
-  }
-
-  .discord-system-message .discord-message-icon svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .discord-system-message .discord-message-timestamp {
-    color: var(--dt-text-subtle);
-    font-weight: 500;
-  }
-
-  /* Replies */
-  .discord-replied-message {
-    color: var(--dt-text-muted);
-    font-family: var(--dt-font);
-  }
-
-  .discord-replied-message:before {
-    border-color: var(--dt-border-strong);
-  }
-
-  /* Spoilers: text hides behind a bar, anything else behind a card with a label */
-  discord-messages discord-spoiler.discord-spoiler {
-    position: relative;
-    display: block;
-    overflow: hidden;
-    background-color: #666770;
-    border-radius: 8px;
-    box-shadow: rgba(0, 0, 0, 0.08) 0.5px 0.5px 1px 1px;
+  .dmsg-voice.is-enhanced > .dmsg-voice-waveform {
     cursor: pointer;
   }
 
-  discord-messages discord-spoiler.discord-spoiler > * {
-    visibility: hidden;
-  }
-
-  discord-messages discord-spoiler.discord-spoiler::after {
-    content: 'Spoiler';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    padding: 8px 12px;
-    background-color: rgba(0, 0, 0, 0.6);
-    border-radius: 20px;
-    color: #e4e4e6;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 15px;
-    text-transform: uppercase;
-    transform: translate(-50%, -50%);
-    transition: background-color 0.1s ease;
-  }
-
-  discord-messages discord-spoiler.discord-spoiler:hover {
-    background-color: #84858d;
-  }
-
-  discord-messages discord-spoiler.discord-spoiler:hover::after {
-    background-color: rgba(0, 0, 0, 0.88);
-  }
-
-  discord-messages discord-spoiler.discord-spoiler--revealed {
-    display: block;
-    background-color: transparent;
-    box-shadow: none;
-    cursor: auto;
-  }
-
-  discord-messages discord-spoiler.discord-spoiler--revealed > * {
-    visibility: visible;
-  }
-
-  discord-messages discord-spoiler.discord-spoiler--revealed::after {
-    content: none;
-  }
-
-  /* Reactions */
-  .discord-reaction {
-    background-color: var(--dt-mod-subtle);
-  }
-
-  .discord-reaction:hover {
-    background-color: var(--dt-mod-normal);
-  }
-
-  /* Embeds and components. Slots of the message, which the client separates by four pixels */
-  .discord-embed-slot,
-  .discord-components-slot {
-    margin: 2px 0;
-  }
-
-  /* an image that was left out leaves nothing behind */
-  .discord-embed-slot:empty {
-    display: none;
-  }
-
-  .discord-message:has(.dmsg-embed-bare) .discord-embed-source {
-    display: none;
-  }
-
-  /* what the component library says of any element in a message, while the message is still its own */
-  .discord-message .discord-message-body .dmsg-code-block {
+  .discord-voice-play-button {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 50%;
     border: 0;
+    background-color: #505ddb;
+    color: white;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
   }
 
-  .discord-message .discord-message-body .dmsg-code-block > code {
-    background: var(--dmsg-code-background);
-    font-family: inherit;
-    white-space: inherit;
+  .dmsg-voice.is-playing {
+    background-color: #505ddb;
+    color: #fff;
   }
 
-  .discord-message .discord-message-body .dmsg-inline-code {
-    background: var(--dmsg-code-background);
-    font-family: var(--dmsg-font-mono);
-    white-space: pre-wrap;
+  .dmsg-voice .discord-voice-play-button.is-playing {
+    background-color: #fff;
+    color: #505ddb;
   }
 
-  .discord-message :is(.dmsg-link, .dmsg-embed a) {
-    font-weight: inherit;
+  .discord-voice-icon-pause,
+  .is-playing .discord-voice-icon-play {
+    display: none;
   }
 
-  .discord-message :is(.dmsg-embed-author-link, .dmsg-embed-provider-link) {
-    color: inherit;
+  .is-playing .discord-voice-icon-pause {
+    display: inline;
   }
 
-  /* a date in the text of a system message is as grey as the text */
-  .discord-system-date .dmsg-markdown {
-    color: inherit;
+  .dmsg-voice-waveform-bar {
+    transition: background-color 0.15s;
   }
 
-  .discord-message .dmsg-embed-provider-link {
-    color: var(--dmsg-text-subtle);
+  .is-playing .dmsg-voice-waveform-bar {
+    background-color: rgba(255, 255, 255, 0.4);
   }
 
-  /* Attachments: a lone image or video is fitted into 550 by 350 */
-  .discord-attachment {
-    margin: 0;
-    color: var(--dt-text);
+  .is-playing .dmsg-voice-waveform-bar.is-played {
+    background-color: #fff;
   }
 
-  /* The limit is on the frame: a percentage on the image does not count when the frame takes its width from it, and
-     the frame would stay wider than the image, with the round corners outside of it */
-  .discord-attachment .discord-image-wrapper {
-    max-width: 550px;
-    border-radius: 8px;
-  }
-
-  .discord-attachment .discord-image-wrapper img,
-  .discord-attachment .discord-image-wrapper video {
-    display: block;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: 350px;
-  }
-
-  .discord-attachment-generic {
-    background-color: var(--dt-surface);
-    border-color: var(--dt-border-subtle);
-  }
-
-  /* Invite cards, as the client lays them out */
-  .discord-invite-cards {
-    display: grid;
-    /* the column may be narrower than the cards, which then shrink with it */
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: 4px;
-    padding: 2px 0;
-  }
-
-  .discord-invite-card,
-  .discord-invite-invalid {
-    box-sizing: border-box;
-    max-width: 100%;
-    overflow: hidden;
-    border: 1px solid var(--dt-border-subtle);
-    background: var(--dt-surface);
+  .discord-voice-speed,
+  .discord-audio-volume {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--dt-text-interactive);
-    font-family: var(--dt-font);
-    font-size: 14px;
-    line-height: 18px;
-    white-space: normal;
+    font-family: inherit;
+    cursor: pointer;
   }
 
-  .discord-invite-card {
-    width: 302px;
-    border-radius: 16px;
+  .discord-voice-speed {
+    width: 32px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--dt-mod-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
   }
 
-  .discord-invite-card-banner {
-    position: relative;
-    isolation: isolate;
-    height: 72px;
-    overflow: hidden;
-    background: var(--dt-surface-highest);
+  .discord-audio-volume {
+    width: 24px;
+    height: 24px;
   }
 
-  .discord-invite-card-banner img {
+  .discord-audio-volume svg {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
   }
 
-  /* only the edge of the icon, where its background is */
-  .discord-invite-card-banner .discord-invite-card-banner-icon {
-    transform: scale(24);
-    transform-origin: 4% 50%;
-    object-fit: fill;
-    filter: blur(1px);
+  .discord-audio-icon-off,
+  .is-muted .discord-audio-icon-on {
+    display: none;
   }
 
-  /* lit from below: the dodge keeps the hue while it brightens, the white lifts what the dodge leaves black */
-  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::before,
-  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::after {
-    --light-shape: 105.43% 127.05% at 50.1% 127.05%;
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: radial-gradient(var(--light-shape), rgba(255, 255, 255, 0.35) 20.65%, transparent 85.16%);
+  .is-muted .discord-audio-icon-off {
+    display: inline;
   }
 
-  .discord-invite-card-banner:has(.discord-invite-card-banner-icon)::before {
-    background: radial-gradient(var(--light-shape), #4d4d4d 20.65%, #000 85.16%);
-    mix-blend-mode: color-dodge;
+  .is-playing .discord-voice-speed,
+  .dmsg-voice.is-playing .discord-audio-volume {
+    color: #fff;
   }
 
-  .discord-invite-card-icon {
-    position: relative;
+  .discord-audio-player {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
     box-sizing: border-box;
-    width: 70px;
-    height: 70px;
-    margin: -34px 16px 0;
-    padding: 3px;
-    border-radius: 21px;
-    background: var(--dt-surface);
+    min-width: 0;
+    height: 32px;
+    margin-top: -4px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    color: #fff;
   }
 
-  .discord-invite-card-icon > * {
+  .discord-audio-player .discord-voice-play-button {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    overflow: hidden;
-    border-radius: 19.2px;
-    object-fit: cover;
-    background: var(--dt-mod-normal);
-    color: var(--dt-text);
-    font-size: 20px;
-  }
-
-  .discord-invite-card-icon > img {
+    border-radius: 8px;
     background: none;
+    color: #dcdce0;
   }
 
-  .discord-invite-card-info {
-    margin: 8px 16px;
-  }
-
-  .discord-invite-card-title {
-    display: flex;
-    align-items: center;
-    gap: 5px;
+  .discord-audio-player .discord-voice-play-button svg {
+    width: 20px;
     height: 20px;
   }
 
-  /* the globe is a pixel taller than the row in the client, which can decide whether the card is cut */
-  .discord-invite-card-title:has(.discord-invite-card-badge--discoverable) {
-    height: 21px;
-  }
-
-  .discord-invite-card-name {
-    overflow: hidden;
-    color: var(--dt-text-strong);
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .discord-invite-card-badge {
-    position: relative;
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    color: #fff;
-  }
-
-  .discord-invite-card-badge--verified {
-    color: #3d9e60;
-  }
-
-  .discord-invite-card-badge--partnered {
-    color: #5865f2;
-  }
-
-  .discord-invite-card-badge svg + svg {
-    position: absolute;
-  }
-
-  .discord-invite-card-tag {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: 16px;
-    margin-top: -2px;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: rgba(151, 151, 159, 0.2);
-    color: var(--dt-text);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-  }
-
-  .discord-invite-card-tag img {
-    width: 14px;
-    height: 14px;
-  }
-
-  .discord-invite-card-counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 8px;
-  }
-
-  .discord-invite-card-count::before {
-    content: '';
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 4px;
-    border-radius: 50%;
-    background: #9d9ea5;
-  }
-
-  .discord-invite-card-count--online::before {
-    background: #3d9e60;
-  }
-
-  .discord-invite-card-body {
-    display: grid;
-    gap: 16px;
-    margin: 0 16px 16px;
-  }
-
-  /* a card that would grow too tall under a description past two lines shows none of the rest, and fades it out on the third */
-  .discord-invite-card-body.is-collapsed {
-    position: relative;
-    height: 64px;
-    margin-bottom: 0;
-    overflow: hidden;
-  }
-
-  .discord-invite-card-info:has(.discord-invite-card-badge--discoverable) + .is-collapsed {
-    height: 63px;
-  }
-
-  .discord-invite-card-body.is-collapsed::after {
-    content: '';
-    position: absolute;
-    inset: 8px 0 0;
-    background: linear-gradient(transparent, var(--dt-surface) 48px);
-  }
-
-  .discord-invite-card-games {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--dt-text);
-    font-weight: 500;
-  }
-
-  .discord-invite-card-games img,
-  .discord-invite-card-games span {
+  .discord-audio-player .discord-audio-volume {
     box-sizing: border-box;
-    width: 26px;
-    height: 26px;
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 4px;
-  }
-
-  .discord-invite-card-game {
-    position: relative;
-    height: 26px;
-  }
-
-  .discord-invite-card-game:only-child {
-    margin-right: 4px;
-  }
-
-  .discord-invite-card-game svg {
-    position: absolute;
-    top: -4px;
-    left: 16px;
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    padding: 2px;
-    border-radius: 50%;
-    background: var(--dt-surface);
-  }
-
-  .discord-invite-card-games span {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.72);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 400;
-  }
-
-  .discord-invite-card-description {
-    overflow-wrap: anywhere;
-  }
-
-  .discord-invite-card-traits {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .discord-invite-card-trait {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    max-width: 100%;
-    height: 28px;
-    padding: 4px 8px;
-    border: 1px solid var(--dt-border-subtle);
-    border-radius: 16px;
-    color: var(--dt-text);
-    white-space: nowrap;
-  }
-
-  .discord-invite-card-trait img {
-    width: 16px;
-    height: 16px;
-    object-fit: contain;
-  }
-
-  /* a server with nothing to say about itself leaves the room the client leaves */
-  .discord-invite-card .discord-invite-card-info + .discord-invite-card-join {
-    margin-top: 16px;
-  }
-
-  .discord-invite-card .discord-invite-card-join {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: 32px;
     height: 32px;
-    margin: 0 16px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    background: #008545;
-    color: #fff;
-    font-weight: 500;
-    text-decoration: none;
+    padding: 4px;
+    color: #dcdce0;
   }
 
-  .discord-invite-card .discord-invite-card-join:hover {
-    background: #00703a;
-    text-decoration: none;
-  }
-
-  .discord-invite-invalid {
-    width: 432px;
-    padding: 16px;
-    border-radius: 8px;
-  }
-
-  .discord-invite-invalid-header {
-    margin-bottom: 12px;
-    color: var(--dt-text-muted);
-    font-weight: 500;
-  }
-
-  .discord-invite-invalid-body {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .discord-invite-invalid-icon {
-    box-sizing: border-box;
+  .discord-audio-time {
     flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border: 1px solid rgba(210, 45, 57, 0.12);
-    border-radius: 12px;
-    background: rgba(210, 45, 57, 0.12);
-    color: #f87e7a;
-  }
-
-  .discord-invite-invalid-title {
-    margin-bottom: 4px;
-    color: #f87e7a;
-    font-size: 16px;
+    margin: 0 4px 0 12px;
+    font-size: 12px;
     font-weight: 500;
-    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    line-height: 12px;
   }
 
-  .discord-invite-invalid-hint {
-    line-height: 16px;
+  .discord-audio-track {
+    --progress: 0%;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 6px;
+    margin: 0 7px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--dt-brand) var(--progress), rgba(201, 202, 206, 0.3) var(--progress));
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+
+  .discord-audio-track::-webkit-slider-thumb {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dt-brand);
+    -webkit-appearance: none;
+  }
+
+  .discord-audio-track::-moz-range-thumb {
+    width: 6px;
+    height: 6px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--dt-brand);
   }
 
   /* The card of a person, measured on the client's own. */
@@ -1875,14 +587,14 @@ export const globalStyles = `
   }
 
   /* what opens it, on a page that has cards */
-  .discord-transcript-profile-cards ~ discord-message :is(.discord-author-username, .discord-author-avatar img),
-  .discord-thread-modal :is(.discord-author-username, .discord-author-avatar img),
+  .discord-transcript-profile-cards ~ .dmsg-message :is(.dmsg-message-author, .dmsg-message-avatar),
+  .discord-thread-modal :is(.dmsg-message-author, .dmsg-message-avatar),
   .discord-transcript-members-row[role='button'],
-  .dmsg-mention[data-user-id] {
+  body:has(.discord-transcript-profile-cards) .dmsg-mention[data-user-id] {
     cursor: pointer;
   }
 
-  .discord-transcript-profile-cards ~ discord-message .discord-author-username:hover {
+  .discord-transcript-profile-cards ~ .dmsg-message .dmsg-message-author:hover {
     text-decoration: underline;
   }
 
@@ -1925,10 +637,6 @@ export const globalStyles = `
 
   .discord-message-actions button.is-copied {
     color: #45a366;
-  }
-
-  .discord-system-message {
-    position: relative;
   }
 
   /* The way back to the end, over the messages and under whatever opens over them. */
@@ -3254,21 +1962,11 @@ export const globalStyles = `
     background: var(--dt-bg-low);
   }
 
-  .discord-transcript-result .discord-messages.discord-messages {
-    display: block;
-    min-height: 0;
+  .discord-transcript-result > .dmsg-message,
+  .discord-transcript-result > .dmsg-system-message {
+    margin: 0;
+    padding-right: 16px;
     background: transparent;
-  }
-
-  .discord-transcript-result .discord-messages > * {
-    display: flex;
-    margin: 0 !important;
-    padding: 2px 16px !important;
-    background: transparent !important;
-  }
-
-  .discord-transcript-result .discord-message-content {
-    min-width: 0;
   }
 
   .discord-transcript-result-jump {
@@ -3382,17 +2080,17 @@ export const globalStyles = `
   }
 
   @media (min-width: 901px) {
-    body.has-side-panel > discord-messages {
+    body.has-side-panel > .discord-transcript {
       --dt-beside: var(--dt-side-width);
       padding-right: var(--dt-beside);
     }
 
-    body.has-side-panel > discord-messages > .discord-transcript-header-bar {
+    body.has-side-panel > .discord-transcript > .discord-transcript-header-bar {
       margin-right: calc(-1 * var(--dt-beside));
     }
 
     /* an open thread goes between the messages and the panel */
-    body.has-side-panel.has-thread-panel > discord-messages {
+    body.has-side-panel.has-thread-panel > .discord-transcript {
       --dt-beside: calc(var(--dt-side-width) + max(420px, 42vw));
       margin-right: 0;
     }
@@ -3405,7 +2103,7 @@ export const globalStyles = `
 
   /* no room for three columns: the thread covers the messages */
   @media (min-width: 901px) and (max-width: 1400px) {
-    body.has-side-panel.has-thread-panel > discord-messages {
+    body.has-side-panel.has-thread-panel > .discord-transcript {
       --dt-beside: var(--dt-side-width);
     }
 
@@ -3792,8 +2490,8 @@ export const globalStyles = `
     }
   }
 
-  .discord-message.is-jumped,
-  .discord-system-message.is-jumped {
+  .dmsg-message.is-jumped,
+  .dmsg-system-message.is-jumped {
     animation: discord-message-jump 2s ease-out;
   }
 
@@ -3951,17 +2649,6 @@ export const globalStyles = `
   }
 
   @media (max-width: 768px) {
-    .discord-server-tag {
-      margin-left: 4px;
-      padding: 1px 5px 1px 3px;
-      font-size: 9px;
-    }
-
-    .discord-server-tag-badge {
-      width: 12px;
-      height: 12px;
-    }
-
     /* the image takes the width of the page, with the arrows over it */
     .discord-image-preview-overlay {
       padding: 64px 0 12px;
@@ -4033,6 +2720,11 @@ export const globalStyles = `
     .discord-transcript-header-tool--hide-mobile {
       display: none;
     }
+  }
+
+  /* what goes to another message */
+  [data-goto] {
+    cursor: pointer;
   }
 
   @media (max-width: 480px) {

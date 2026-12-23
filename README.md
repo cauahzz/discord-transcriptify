@@ -202,7 +202,7 @@ belong to `createTranscript`.
 | `fetchInvites`       | `true`                             | Ask Discord for the server behind each invite link, to show its card. One request per invite and per game, max 100 of each.           |
 | `fetchTextFiles`     | `true`                             | Download the start of each text file, to show its first lines in its card. At most 50 KB per file and 100 files per transcript.       |
 | `ui`                 | `true`                             | The interactive interface. `false` removes it; an object switches single features. See [Interactive UI](#interactive-ui).             |
-| `hydrate`            | `false`                            | `true` renders the components on the server. With `false` the page loads the component scripts from a CDN when it is opened.          |
+| `hydrate`            | `false`                            | Deprecated: the page always comes ready from the server, so it changes nothing.                                                       |
 | `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer.                                                                                                                   |
 | `poweredBy`          | `true`                             | Show the "Powered by discord-transcriptify" line in the footer.                                                                       |
 | `favicon`            | `'guild'`                          | `'guild'` uses the server icon; any other string is used as the icon URL.                                                             |
@@ -250,8 +250,7 @@ back to the browser's audio controls and thread messages to a collapsible block.
 still open and close on a click.
 
 The scripts are self-contained: none is loaded from another site and none sends data anywhere. The
-server tag badge is an image served by Discord, like an avatar. Server tags do not appear with
-`hydrate: true`, because a server-rendered page carries no profile data for the script to read.
+server tag badge is an image served by Discord, like an avatar.
 
 ### Embedding images
 

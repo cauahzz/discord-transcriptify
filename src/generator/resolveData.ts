@@ -35,7 +35,7 @@ export async function resolveData(
       const member = 'guild' in channel ? channel.guild.members.cache.get(id) : undefined;
       // in a server the client shows the member's nickname
       const name = member?.nickname ?? user?.displayName ?? user?.username;
-      // only the value of a menu shows the picture
+      // an avatar only shows in the chosen value of a menu
       const avatarUrl =
         part.components && user ? (member ?? user).displayAvatarURL({ size: 32, extension: 'png' }) : undefined;
       return name ? { name, avatarUrl } : null;

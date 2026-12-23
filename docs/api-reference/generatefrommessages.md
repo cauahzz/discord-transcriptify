@@ -113,7 +113,7 @@ const attachment = await discordTranscripts.generateFromMessages(messages, chann
     },
     poweredBy: true, // Whether to include the "Powered by discord-transcriptify" footer
     favicon: 'guild', // 'guild' uses the server icon; any other string is used as the icon URL
-    hydrate: false // Whether to render the components on the server instead of in the browser
+    hydrate: false // Deprecated: changes nothing
 });
 ```
 
@@ -194,7 +194,7 @@ Interactive features that need JavaScript inside the file. They are enabled by d
 - `pinnedMessages`: a pin button in the header bar that opens the pinned messages, whole and the last pinned first, those of an exported thread under its name; clicking one goes to it, opening its thread if needed. When a message was pinned is read from the line about it, and without that line the date of the message is used. The button is left out when no message is pinned.
 - `voicePlayer`: a play button on voice messages, with the waveform and the duration beside it. Starting one message pauses the others. Without it (or with `ui: false`) a voice message shows the browser's own audio controls.
 - `threadModal`: clicking a thread bar, or the preview under "started a thread", opens that thread in a panel beside the channel, as Discord's split view does: the thread's name, who started it, and its saved messages (Escape or the close button closes it; on a narrow screen the panel takes the whole width). Search and the pinned messages list open the panel when they go to a message of a thread. It also adds a threads button to the header bar, which lists the saved threads with their last message and opens the one you pick; the list has a box to filter by name. Without it the messages stay in the collapsible block under the thread. Only has an effect with `saveThreadMessages`.
-- `serverTags`: the server tag an author wears (the short text and its badge) is shown next to their name, as Discord does. It needs a discord.js release that reports the user's primary guild, and is left out for authors without a tag. A transcript rendered with `hydrate: true` carries no profile data for the script to read, so it shows no server tags.
+- `serverTags`: the server tag an author wears (the short text and its badge) is shown next to their name, as Discord does. It needs a discord.js release that reports the user's primary guild, and is left out for authors without a tag.
 - `selectMenus`: a select menu with options opens on a click and lists them, with their emoji and descriptions; that part needs no script and works with `ui: false` too. This feature adds what Discord does around it: a click anywhere else, opening another menu, or Escape closes the open one. A disabled menu, and one whose options Discord fills in (users, roles, channels), does not open.
 - `messageActions`: a bar over the message under the pointer, or the one that was tapped, that copies its text, its link or its id. The text is what is written in the message, with the names of the mentions, the emoji and the address of a masked link; the button is left out for a message without text. The link opens the message in Discord, for whoever has access to it. For it the page carries the ids of the server and of the channel.
 - `jumpToPresent`: a bar at the bottom of a transcript longer than a few screens that goes to its end. It leaves while the reader scrolls down and comes back when they scroll up or go to a message from a search, a pin or a reply.
@@ -229,7 +229,7 @@ The default value is `guild`
 
 #### `options.hydrate: boolean`
 
-With `true` the components are rendered on the server, so the file shows the messages without loading anything first. With `false` the file carries the messages as custom elements and loads the component scripts from a CDN when it is opened.
+Deprecated: the page always comes ready from the server, so this changes nothing. It is still accepted, and will leave in a later major version.
 
 The default value is `false`
 

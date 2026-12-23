@@ -1,24 +1,19 @@
 import { type GuildMember, type Message, type User, UserFlags } from 'discord.js';
-import { emojiUrl } from 'discord-message-react';
+import { emojiUrl, type MessageAuthor } from 'discord-message-react';
 import { commandInvocation } from './commandInvocation';
 
+/** What the scripts of the page know of an author. */
 export type Profile = {
   author: string; // author of the message
   avatar?: string; // avatar of the author
   roleColor?: string; // role color of the author
-  roleIcon?: string; // role icon of the author
-  roleName?: string; // role name of the author
-
-  bot?: boolean; // is the author a bot
-  verified?: boolean; // is the author verified
 
   serverTagText?: string; // the tag of the guild the author wears, e.g. "ABC"
   serverTagBadge?: string; // the badge image of that tag
-  serverTagGuildId?: string; // the guild the tag belongs to
 };
 
 export type ProfileOptions = {
-  /** add the server tag fields; only the script that shows them reads them */
+  /** add the tag of the server they wear next to their name */
   serverTags?: boolean;
 };
 
@@ -68,11 +63,11 @@ export function roleColor(member: GuildMember | null | undefined): string | unde
 }
 
 /** The icon of a member's highest role that has one, either an uploaded image or a unicode emoji. */
-function roleIcon(member: GuildMember | null) {
+function roleIcon(member: GuildMember | null): MessageAuthor['roleIcon'] {
   const role = member?.roles.icon;
-  if (!role) return {};
+  if (!role) return undefined;
   const icon = role.iconURL() ?? (role.unicodeEmoji ? emojiUrl({ name: role.unicodeEmoji }) : null);
-  return icon ? { roleIcon: icon, roleName: role.name } : {};
+  return icon ? { url: icon, name: role.name } : undefined;
 }
 
 /** The name a message author is shown with; the profiles and the message attributes must agree on it. */
@@ -81,10 +76,8 @@ export function displayName(member: GuildMember | null, author: User) {
 }
 
 // primaryGuild only exists on newer discord.js releases, so it is read as if it could be anything
-function buildServerTag(author: User): Pick<Profile, 'serverTagText' | 'serverTagBadge' | 'serverTagGuildId'> {
-  const primary = (
-    author as { primaryGuild?: { identityEnabled?: unknown; tag?: unknown; identityGuildId?: unknown } | null }
-  ).primaryGuild;
+function buildServerTag(author: User): Pick<Profile, 'serverTagText' | 'serverTagBadge'> {
+  const primary = (author as { primaryGuild?: { identityEnabled?: unknown; tag?: unknown } | null }).primaryGuild;
   if (!primary?.identityEnabled) return {};
 
   const tag = typeof primary.tag === 'string' ? primary.tag.trim() : '';
@@ -98,7 +91,20 @@ function buildServerTag(author: User): Pick<Profile, 'serverTagText' | 'serverTa
   return {
     serverTagText: tag,
     ...(badge ? { serverTagBadge: badge } : {}),
-    ...(typeof primary.identityGuildId === 'string' ? { serverTagGuildId: primary.identityGuildId } : {}),
+  };
+}
+
+/** The author of a message, a reply or a command, as the components take them. */
+export function authorOf(member: GuildMember | null, user: User, options: ProfileOptions = {}): MessageAuthor {
+  const profile = buildProfile(member, user, options);
+  return {
+    name: profile.author,
+    avatarUrl: profile.avatar,
+    color: profile.roleColor ? parseInt(profile.roleColor.slice(1), 16) : undefined,
+    isApp: user.bot,
+    isVerified: user.flags?.has(UserFlags.VerifiedBot),
+    serverTag: profile.serverTagText ? { text: profile.serverTagText, badgeUrl: profile.serverTagBadge } : undefined,
+    roleIcon: roleIcon(member),
   };
 }
 
@@ -107,9 +113,6 @@ function buildProfile(member: GuildMember | null, author: User, options: Profile
     author: displayName(member, author),
     avatar: member?.displayAvatarURL({ size: 64 }) ?? author.displayAvatarURL({ size: 64 }),
     roleColor: roleColor(member),
-    ...roleIcon(member),
-    bot: author.bot,
-    verified: author.flags?.has(UserFlags.VerifiedBot),
     ...(options.serverTags ? buildServerTag(author) : {}),
   };
 }

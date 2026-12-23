@@ -11,27 +11,14 @@ import { prerenderToNodeStream } from 'react-dom/static';
 import { browserScript } from 'discord-message-react';
 import React from 'react';
 import { buildProfiles } from '../utils/buildProfiles';
-import { finishInvites, revealSpoiler, scrollToMessage, showTimes } from '../static/client';
+import { finishInvites, scrollToMessage, showThreadAges } from '../static/client';
 import { prelude as clientPrelude } from '../static/prelude';
-import { readFileSync } from 'fs';
-import path from 'path';
-import { renderToString } from '@derockdev/discord-components-core/hydrate';
 import DiscordMessages from './transcript';
 import type { ResolveImageCallback } from '../downloader/images';
 import type { ResolveInviteCallback } from '../utils/invites';
 import type { ResolveTextFileCallback } from '../utils/textFiles';
 import { serializeForScript, streamToBuffer } from '../utils/utils';
 import { activeFeatures, type ResolvedFeatures } from '../features';
-
-// version of the component library the page loads from the CDN
-let discordComponentsVersion = '^3.6.1';
-
-try {
-  const packagePath = path.join(__dirname, '..', '..', 'package.json');
-  const packageJSON = JSON.parse(readFileSync(packagePath, 'utf8'));
-  discordComponentsVersion = packageJSON.dependencies['@derockdev/discord-components-core'] ?? discordComponentsVersion;
-  // eslint-disable-next-line no-empty
-} catch {}
 
 export type RenderMessageContext = {
   messages: Message[];
@@ -53,27 +40,31 @@ export type RenderMessageContext = {
   footerText?: string;
   features: ResolvedFeatures;
   favicon: 'guild' | string;
-  hydrate: boolean;
+  /** @deprecated changes nothing: the page always comes ready from the server */
+  hydrate?: boolean;
   /** collected thread messages by parent message id; optional because `DiscordMessages` takes this type as its props */
   threads?: Map<string, Message[]>;
   /** a `filter` was in effect, so the collected thread messages cannot be compared with the thread's own count */
   filtered?: boolean;
 };
 
-/** Renders the page: a Buffer, or a string when it is hydrated, since that is the form each path produces. */
 export default async function render({
   messages,
   channel,
   callbacks,
   ...options
-}: RenderMessageContext): Promise<Buffer | string> {
-  const profiles = buildProfiles(messages, options.features.threadMessages.enabled ? options.threads : undefined, {
-    serverTags: options.features.uiServerTags.enabled,
-  });
+}: RenderMessageContext): Promise<Buffer> {
   const featureScripts = activeFeatures(options.features).flatMap((feature) => {
     const script = feature.clientScript?.(options.features);
     return script ? [{ key: feature.key, script }] : [];
   });
+
+  // only the scripts of the features read the profiles
+  const profiles =
+    featureScripts.length > 0 &&
+    (await buildProfiles(messages, options.features.threadMessages.enabled ? options.threads : undefined, {
+      serverTags: options.features.uiServerTags.enabled,
+    }));
 
   const { prelude } = await prerenderToNodeStream(
     <html>
@@ -101,7 +92,7 @@ export default async function render({
           }}
         />
 
-        <script dangerouslySetInnerHTML={{ __html: showTimes }} />
+        <script dangerouslySetInnerHTML={{ __html: showThreadAges }} />
         <script dangerouslySetInnerHTML={{ __html: browserScript }} />
 
         {callbacks.resolveInvite && <script dangerouslySetInnerHTML={{ __html: finishInvites }} />}
@@ -112,18 +103,10 @@ export default async function render({
           <script key={key} dangerouslySetInnerHTML={{ __html: script }} />
         ))}
 
-        {!options.hydrate && (
-          <>
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `window.$discordMessage={profiles:${serializeForScript(await profiles)}}`,
-              }}
-            ></script>
-            <script
-              type="module"
-              src={`https://cdn.jsdelivr.net/npm/@derockdev/discord-components-core@${discordComponentsVersion}/dist/derockdev-discord-components-core/derockdev-discord-components-core.esm.js`}
-            ></script>
-          </>
+        {profiles && (
+          <script
+            dangerouslySetInnerHTML={{ __html: `window.$discordMessage={profiles:${serializeForScript(profiles)}}` }}
+          />
         )}
       </head>
 
@@ -135,23 +118,10 @@ export default async function render({
       >
         <DiscordMessages messages={messages} channel={channel} callbacks={callbacks} {...options} />
       </body>
-
-      {/* after the body, so the spoilers exist when the script runs */}
-      {options.hydrate && <script dangerouslySetInnerHTML={{ __html: revealSpoiler }}></script>}
     </html>
   );
 
   // kept as bytes: the page holds every embedded image, and a caller that wants a Buffer
   // would otherwise pay for a string copy and then a second Buffer copy of all of it
-  if (!options.hydrate) return streamToBuffer(prelude);
-
-  const result = await renderToString((await streamToBuffer(prelude)).toString('utf8'), {
-    beforeHydrate: async (document) => {
-      document.defaultView.$discordMessage = {
-        profiles: await profiles,
-      };
-    },
-  });
-
-  return result.html;
+  return streamToBuffer(prelude);
 }

@@ -28,56 +28,17 @@ const timeAgo = `
  * Writes how long ago the last message of a thread was, as short as the client
  * does. It runs when the page is opened, since a time worked out during the
  * export would be wrong from then on; the server leaves the date in its place.
- *
- * It also writes the time of every message the way the reader's locale does. The
- * component insists on a 12-hour clock, and a hydrated page has the time zone
- * of the server in it.
  */
-export const showTimes = `
+export const showThreadAges = `
 (() => {${timeAgo}
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-relative-time]').forEach((element) => {
-      const text = ago(Date.parse(element.getAttribute('data-relative-time')));
-      if (element.tagName !== 'DISCORD-THREAD-MESSAGE') {
-        element.textContent = text;
-        return;
-      }
-      element.setAttribute('relative-timestamp', text);
-      // a hydrated page has the text in place already and no component to change it
-      const rendered = element.querySelector('.discord-thread-message-timestamp');
-      if (rendered) rendered.textContent = text;
-    });
-
-    const format = new Intl.DateTimeFormat(undefined, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    const MESSAGES = 'discord-message, discord-system-message';
-    // a message that started a thread contains the messages of the thread
-    const write = (message) =>
-      Array.from(message.querySelectorAll('.discord-message-timestamp'))
-        .filter((time) => time.closest(MESSAGES) === message)
-        .map((time) => {
-          time.textContent = format.format(new Date(message.getAttribute('data-timestamp'))).replace(',', '');
-        }).length > 0;
-
-    document.querySelectorAll('discord-message[data-timestamp], discord-system-message[data-timestamp]').forEach((message) => {
-      if (write(message) || !window.customElements) return;
-      window.customElements
-        .whenDefined(message.tagName.toLowerCase())
-        .then(() => message.componentOnReady && message.componentOnReady())
-        .then(() => write(message));
+      element.textContent = ago(Date.parse(element.getAttribute('data-relative-time')));
     });
   });
 })();
 `;
-
-export const revealSpoiler =
-  'const s=document.querySelectorAll(".discord-spoiler");s.forEach(s=>s.addEventListener("click",()=>{if(s.classList.contains("discord-spoiler")){s.classList.remove("discord-spoiler");s.classList.add("discord-spoiler--revealed");}}));';
 
 /**
  * The member list of the client, beside the messages and under the roles the
@@ -90,10 +51,10 @@ export const enableMemberList = `
   const CROWN = 'M5 18a1 1 0 0 0-1 1 3 3 0 0 0 3 3h10a3 3 0 0 0 3-3 1 1 0 0 0-1-1H5ZM3.04 7.76a1 1 0 0 0-1.52 1.15l2.25 6.42a1 1 0 0 0 .94.67h14.55a1 1 0 0 0 .95-.71l1.94-6.45a1 1 0 0 0-1.55-1.1l-4.11 3-3.55-5.33.82-.82a.83.83 0 0 0 0-1.18l-1.17-1.17a.83.83 0 0 0-1.18 0l-1.17 1.17a.83.83 0 0 0 0 1.18l.82.82-3.61 5.42-4.41-3.07Z';
   const CHECK = 'M7.4,11.17,4,8.62,5,7.26l2,1.53L10.64,4l1.36,1Z';
 
-  // every discord-message counts, a thread's included; a forwarded message belongs to whoever forwarded it
+  // every message counts, a thread's included; a forwarded message belongs to whoever forwarded it
   const readAuthors = () => {
     const authors = new Map();
-    document.querySelectorAll('discord-message[data-author-id]').forEach((element) => {
+    document.querySelectorAll('.dmsg-message[data-author-id]').forEach((element) => {
       const id = element.getAttribute('data-author-id');
       const known = authors.get(id);
       if (known) known.count += 1;
@@ -203,7 +164,7 @@ export const enablePinnedMessages = `
   // a message does not say when it was pinned, but the line about it does; without one, its own time is all there is
   const pinTimes = () => {
     const times = new Map();
-    document.querySelectorAll('discord-system-message[data-timestamp]').forEach((line) => {
+    document.querySelectorAll('.dmsg-system-message[data-timestamp]').forEach((line) => {
       const link = line.querySelector('[data-open-pins]') && line.querySelector('[data-goto]');
       if (link) times.set('m-' + link.getAttribute('data-goto'), Date.parse(line.getAttribute('data-timestamp')));
     });
@@ -215,7 +176,7 @@ export const enablePinnedMessages = `
     const times = pinTimes();
     const seen = new Set();
     const pins = [];
-    document.querySelectorAll('discord-message[data-pinned]').forEach((message) => {
+    document.querySelectorAll('.dmsg-message[data-pinned]').forEach((message) => {
       // a thread may start with a copy of the message it hangs from
       if (seen.has(message.id)) return;
       seen.add(message.id);
@@ -290,7 +251,8 @@ export const enableAudioPlayback = `
   const SPEEDS = [1, 1.5, 2];
   const SEEK_STEP = 5;
   const UNAVAILABLE = 'Unavailable';
-  const PLAYERS = '.discord-voice-message, .discord-custom-file-base';
+  const PLAYERS = '.dmsg-voice, .dmsg-file--audio';
+  const AUDIO = '.dmsg-voice > audio, .dmsg-file--audio > audio';
 
   const icon = (paths) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
   const path = (className, d) => '<path class="' + className + '" fill="currentColor" d="' + d + '" />';
@@ -341,7 +303,7 @@ export const enableAudioPlayback = `
     player.classList.toggle('is-muted', Boolean(audio.muted));
     if (play) {
       play.classList.toggle(PLAYING, playing);
-      const voice = player.classList.contains('discord-voice-message');
+      const voice = player.classList.contains('dmsg-voice');
       play.setAttribute(
         'aria-label',
         broken ? UNAVAILABLE + ', try again' : (playing ? 'Pause' : 'Play') + (voice ? ' voice message' : '')
@@ -351,16 +313,16 @@ export const enableAudioPlayback = `
     if (volume) volume.setAttribute('aria-pressed', String(Boolean(audio.muted)));
     const position = broken ? UNAVAILABLE : clock(audio.currentTime) + ' / ' + clock(audio.duration);
 
-    const bars = player.querySelectorAll('.discord-voice-waveform-bar');
+    const bars = player.querySelectorAll('.dmsg-voice-waveform-bar');
     bars.forEach((bar, index) => bar.classList.toggle('is-played', index < progress * bars.length));
-    const duration = player.querySelector('.discord-voice-duration');
+    const duration = player.querySelector('.dmsg-voice-duration');
     // a voice message counts down, and goes back to its length once it is over
     if (duration && broken) {
       write(duration, UNAVAILABLE);
     } else if (duration && hasLength(audio)) {
       write(duration, clock(progress < 1 ? Math.ceil(audio.duration - audio.currentTime) : audio.duration));
     }
-    const waveform = player.querySelector('.discord-voice-waveform');
+    const waveform = player.querySelector('.dmsg-voice-waveform');
     if (waveform) {
       waveform.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
       waveform.setAttribute('aria-valuetext', position);
@@ -401,6 +363,7 @@ export const enableAudioPlayback = `
   };
 
   const enhanceVoice = (player, audio) => {
+    player.insertBefore(button('discord-voice-play-button', 'Play voice message', PLAY_ICON), player.firstChild);
     const speed = button('discord-voice-speed', 'Playback speed, 1X', '1X');
     speed.addEventListener('click', () => {
       const next = SPEEDS[(SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length];
@@ -412,7 +375,7 @@ export const enableAudioPlayback = `
     player.insertBefore(speed, audio);
     player.insertBefore(volumeButton(audio), audio);
 
-    const waveform = player.querySelector('.discord-voice-waveform');
+    const waveform = player.querySelector('.dmsg-voice-waveform');
     if (!waveform) return;
     waveform.addEventListener('click', (event) => {
       const box = waveform.getBoundingClientRect();
@@ -454,11 +417,11 @@ export const enableAudioPlayback = `
   };
 
   t.onReady(() => {
-    document.querySelectorAll('.discord-voice-message audio, .discord-custom-file-base audio').forEach((audio) => {
+    document.querySelectorAll(AUDIO).forEach((audio) => {
       const player = playerOf(audio);
       audio.removeAttribute('controls');
       player.classList.add('is-enhanced');
-      if (player.classList.contains('discord-voice-message')) enhanceVoice(player, audio);
+      if (player.classList.contains('dmsg-voice')) enhanceVoice(player, audio);
       else enhanceCard(player, audio);
     });
   });
@@ -479,7 +442,7 @@ export const enableAudioPlayback = `
     'play',
     (event) => {
       if (!playerOf(event.target)) return;
-      document.querySelectorAll('.discord-voice-message audio, .discord-custom-file-base audio').forEach((other) => {
+      document.querySelectorAll(AUDIO).forEach((other) => {
         if (other !== event.target && !other.paused) other.pause();
       });
     },
@@ -529,7 +492,8 @@ export const enableThreadModal = `
   const modalCount = overlay.querySelector('.discord-thread-modal-count');
   const modalBody = overlay.querySelector('.discord-thread-modal-body');
   const closeButton = overlay.querySelector('.discord-thread-modal-close');
-  const list = document.createElement('discord-messages');
+  const list = document.createElement('div');
+  list.className = 'discord-thread-message-list';
   modalBody.appendChild(list);
 
   // trigger element -> the thread it opens; details element -> what the modal header shows
@@ -559,7 +523,7 @@ export const enableThreadModal = `
   const open = (details, trigger) => {
     if (active) close();
     const header = headerOf.get(details) || { name: 'Thread', count: '' };
-    const source = details.querySelector('discord-messages') || details;
+    const source = details.querySelector('.discord-thread-message-list') || details;
     const messages = Array.from(source.children).filter((node) => node.tagName !== 'SUMMARY');
     messages.forEach((node) => list.appendChild(node));
     active = { details, source, messages };
@@ -589,23 +553,16 @@ export const enableThreadModal = `
   const triggerOf = (target) => (target instanceof Element ? target.closest('.is-openable') : null);
 
   t.onReady(() => {
-    const boxes = Array.from(document.querySelectorAll('.discord-thread-preview-box'));
+    const boxes = Array.from(document.querySelectorAll('.dmsg-thread[data-thread-id]'));
     document.querySelectorAll('.discord-thread-messages').forEach((details) => {
-      // the thread bar belongs to the same message; once the component has drawn itself the two are no longer siblings
-      const owner = details.closest('discord-message');
-      const bar = owner
-        ? Array.from(owner.querySelectorAll('discord-thread')).find((node) => node.closest('discord-message') === owner)
-        : null;
       const id = details.getAttribute('data-thread-id');
-      const named = boxes.filter((box) => id && box.getAttribute('data-thread-id') === id);
-      const triggers = (bar ? [bar] : []).concat(named);
+      const triggers = boxes.filter((box) => id && box.getAttribute('data-thread-id') === id);
       // without anything to open it from, the plain block stays visible
       if (triggers.length === 0) return;
 
       const summary = details.querySelector('summary');
       const nameOf = (trigger) =>
         details.getAttribute('data-thread-name') ||
-        trigger.getAttribute('name') ||
         trigger.getAttribute('data-thread-name') ||
         'Thread';
       details.classList.add('is-modal-backed');
@@ -735,80 +692,6 @@ export const enableThreadModal = `
   closeButton.addEventListener('click', close);
 })();
 `;
-export const applyServerTags = `
-(() => {
-  const t = window.__transcript;
-  // a message, the last message in a thread bar and a slash command line; a reply carries no profile
-  const HOSTS = 'discord-message[profile], discord-thread-message[profile], discord-command[profile]';
-  const OWNERS = 'discord-message, discord-thread-message, discord-command';
-  const decorated = new WeakSet();
-
-  // a message that started a thread contains the thread's messages, whose names are not its own
-  const ownedBy = (host) => (node) => node.closest(OWNERS) === host;
-
-  const usernameOf = (host) => {
-    const selector = host.tagName === 'DISCORD-COMMAND' ? '.discord-replied-message-username' : '.discord-author-username';
-    return Array.from(host.querySelectorAll(selector)).find(ownedBy(host)) || null;
-  };
-
-  const buildTag = (text, badge, guildId) => {
-    const tag = document.createElement('span');
-    tag.className = 'discord-server-tag';
-    tag.title = 'Server Tag: ' + text;
-    if (guildId) tag.setAttribute('data-guild-id', guildId);
-
-    if (badge) {
-      const image = document.createElement('img');
-      image.className = 'discord-server-tag-badge';
-      image.src = badge;
-      image.alt = '';
-      image.loading = 'lazy';
-      image.draggable = false;
-      tag.appendChild(image);
-    }
-
-    const label = document.createElement('span');
-    label.className = 'discord-server-tag-text';
-    label.textContent = text;
-    tag.appendChild(label);
-    return tag;
-  };
-
-  const apply = (host, known) => {
-    if (decorated.has(host)) return;
-    decorated.add(host);
-
-    const username = usernameOf(host);
-    if (!username || !username.parentNode) return;
-
-    const badge = typeof known.serverTagBadge === 'string' && known.serverTagBadge.indexOf('https:') === 0 ? known.serverTagBadge : '';
-    const guildId = typeof known.serverTagGuildId === 'string' ? known.serverTagGuildId : '';
-    const tag = buildTag(known.serverTagText.trim(), badge, guildId);
-    username.parentNode.insertBefore(tag, username.nextSibling);
-  };
-
-  // the components draw their name after the module has loaded, which the page does not wait for
-  const whenRendered = (host) => {
-    const name = host.tagName.toLowerCase();
-    const registry = window.customElements;
-    if (!registry) return Promise.resolve();
-    return registry.whenDefined(name).then(() => (typeof host.componentOnReady === 'function' ? host.componentOnReady() : null));
-  };
-
-  t.onReady(() => {
-    // a page rendered on the server carries no profiles, so there is nothing to show
-    const profiles = window.$discordMessage && window.$discordMessage.profiles;
-    if (!profiles) return;
-
-    document.querySelectorAll(HOSTS).forEach((host) => {
-      const known = profiles[host.getAttribute('profile')];
-      if (!known || typeof known.serverTagText !== 'string' || !known.serverTagText.trim()) return;
-      whenRendered(host).then(() => apply(host, known), () => {});
-    });
-  });
-})();
-`;
-
 /**
  * What the card of an invite only knows in the page: whether the description
  * takes more than two lines, which cuts the card short, and the main colour of
@@ -900,7 +783,7 @@ export const finishInvites = `
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.discord-invite-card-banner-icon').forEach(fillBanner);
+    document.querySelectorAll('.dmsg-invite-banner-icon').forEach(fillBanner);
 
     // observed rather than measured once: a card inside a closed thread has no size until it is opened
     const observer = new ResizeObserver((entries) => {
@@ -908,10 +791,10 @@ export const finishInvites = `
         const body = target.parentElement;
         const last = body.lastElementChild;
         const height = body.previousElementSibling.offsetHeight + last.offsetTop + last.offsetHeight - target.offsetTop;
-        body.classList.toggle('is-collapsed', contentRect.height > TWO_LINES + 1 && height > CUT_HEIGHT);
+        body.classList.toggle('dmsg-invite-body--collapsed', contentRect.height > TWO_LINES + 1 && height > CUT_HEIGHT);
       });
     });
-    document.querySelectorAll('.discord-invite-card-description').forEach((description) => observer.observe(description));
+    document.querySelectorAll('.dmsg-invite-description').forEach((description) => observer.observe(description));
   });
 })();
 `;
