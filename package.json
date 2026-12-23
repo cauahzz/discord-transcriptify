@@ -12,8 +12,13 @@
     },
     "./package.json": "./package.json"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "test": "ts-node ./tests/ssrf.ts && ts-node ./tests/render.ts",
+    "test": "npm run build:packages && npm test --workspaces && ts-node ./tests/ssrf.ts && ts-node ./tests/render.ts",
+    "build:packages": "npm run build --workspaces",
+    "prepare": "npm run build:packages",
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build",
     "test:typescript": "ts-node ./tests/generate.ts",
@@ -84,6 +89,7 @@
     "@derockdev/discord-components-core": "^3.6.1",
     "debug": "^4.4.3",
     "discord-markdown-parser": "~1.3.1",
+    "discord-message-markdown": "^0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "simple-markdown": "^0.7.3",

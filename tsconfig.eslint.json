@@ -5,5 +5,5 @@
     "skipLibCheck": true,
     "rootDir": "."
   },
-  "include": ["src", "tests", "demo"]
+  "include": ["src", "tests", "demo", "packages/*/src", "packages/*/tests"]
 }

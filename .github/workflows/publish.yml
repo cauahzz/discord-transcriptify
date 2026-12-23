@@ -3,7 +3,9 @@ name: Publish Node.js Package
 on:
   push:
     tags:
+      # v1.2.3 is discord-transcriptify, and discord-message-markdown@1.2.3 is a package of packages/
       - 'v*'
+      - 'discord-message-*@*'
 
 jobs:
   publish-npm:
@@ -23,14 +25,41 @@ jobs:
           registry-url: https://registry.npmjs.org/
           cache: 'npm'
 
-      - name: Validate tag matches package version
+      - name: Find the package of the tag
+        id: package
         run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(node -p "require('./package.json').version")"
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)"
+          case "$GITHUB_REF_NAME" in
+            v*)
+              DIR=.
+              NAME=discord-transcriptify
+              TAG_VERSION="${GITHUB_REF_NAME#v}"
+              ;;
+            *)
+              NAME="${GITHUB_REF_NAME%@*}"
+              DIR="packages/${NAME#discord-message-}"
+              TAG_VERSION="${GITHUB_REF_NAME##*@}"
+              ;;
+          esac
+          PKG="$(node -p "const p = require('./$DIR/package.json'); p.name + '@' + p.version")"
+          if [ "$NAME@$TAG_VERSION" != "$PKG" ]; then
+            echo "The tag asks for $NAME@$TAG_VERSION, and $DIR/package.json is $PKG"
             exit 1
           fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      # the tests run against packages/, so the version that is there has to be the one on npm
+      - name: Check that the packages it depends on are published
+        working-directory: ${{ steps.package.outputs.dir }}
+        run: |
+          node -p "Object.keys(require('./package.json').dependencies ?? {}).filter((name) => name.startsWith('discord-message-')).join('\n')" |
+            while read -r NAME; do
+              [ -z "$NAME" ] && continue
+              DEPENDENCY="$NAME@$(node -p "require('$GITHUB_WORKSPACE/packages/${NAME#discord-message-}/package.json').version")"
+              if [ -z "$(npm view "$DEPENDENCY" version)" ]; then
+                echo "$DEPENDENCY is not on npm"
+                exit 1
+              fi
+            done
 
       - name: Install dependencies
         run: npm ci
@@ -50,4 +79,5 @@ jobs:
       # no token: npm trades the job's OIDC identity for a short-lived one, through the trusted publisher
       # configured for this workflow on npmjs.com, and attaches provenance by itself
       - name: Publish package to NPM
+        working-directory: ${{ steps.package.outputs.dir }}
         run: npm publish --access public --tag ${{ steps.dist_tag.outputs.value }}

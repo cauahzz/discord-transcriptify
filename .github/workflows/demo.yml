@@ -7,6 +7,7 @@ on:
     paths:
       - 'src/**'
       - 'demo/**'
+      - 'packages/**'
       - 'package.json'
       - '.github/workflows/demo.yml'
   workflow_dispatch:

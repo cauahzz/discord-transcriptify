@@ -1,0 +1,56 @@
+{
+  "name": "discord-message-markdown",
+  "version": "0.1.0",
+  "description": "Reads the markdown of Discord messages into a typed tree, for Node and the browser.",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/mark-modules.cjs",
+    "test": "ts-node tests/parse.ts",
+    "prepack": "npm run build"
+  },
+  "homepage": "https://github.com/cauahzz/discord-transcriptify/tree/main/packages/markdown#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cauahzz/discord-transcriptify.git",
+    "directory": "packages/markdown"
+  },
+  "keywords": [
+    "discord",
+    "markdown",
+    "discord-markdown",
+    "parser",
+    "ast",
+    "discord-message"
+  ],
+  "author": {
+    "name": "cauahzz",
+    "url": "https://github.com/cauahzz"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/*/package.json",
+    "CHANGELOG.md",
+    "NOTICE"
+  ]
+}
