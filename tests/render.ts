@@ -7,6 +7,7 @@
  */
 import type * as MockDoc from '@stencil/core/mock-doc' with { 'resolution-mode': 'import' };
 import debug from 'debug';
+import { parseMarkdown } from 'discord-message-markdown';
 import {
   Client,
   Collection,
@@ -39,7 +40,6 @@ import { prelude } from '../src/static/prelude';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
 import { finishInvites, showTimes } from '../src/static/client';
-import { parseMarkdown } from '../src/utils/markdown';
 import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { emojiByName } from '../src/utils/emojiNames';
 import { isTextFile } from '../src/utils/textFiles';
@@ -365,7 +365,7 @@ async function main() {
     (error: Error) => error.message
   );
   check(
-    'a message the parser throws on is kept as text',
+    'a command without a name is kept as text',
     unparsable.includes('before &lt;/:123456789012345678&gt; after'),
     true
   );
@@ -4741,35 +4741,9 @@ async function main() {
 
   console.log('\n== lists ==');
   {
-    // the shape of every case below was read from the client
-    const shape = (nodes: unknown): string => {
-      if (typeof nodes === 'string') return nodes;
-      if (Array.isArray(nodes)) return nodes.map(shape).join('');
-      const node = nodes as { type: string; content?: unknown; ordered?: boolean; start?: number; items?: unknown[] };
-      if (node.type === 'list') {
-        const items = node.items!.map((item) => `<${shape(item)}>`).join('');
-        return node.ordered ? `ol${node.start}(${items})` : `ul(${items})`;
-      }
-      if (node.type === 'br' || node.type === 'newline') return '/';
-      return node.type === 'text' ? String(node.content) : `${node.type}[${shape(node.content)}]`;
-    };
-    const listed = (content: string) => shape(parseMarkdown(content));
-    check('the first bullet decides the kind', listed('a\n- b\n  - c\n1. d'), 'a/ul(<b/ul(<c>)><d>)');
-    check('a numbered list keeps its start', listed('3. a\n4. b\n   - c\n   1. d\n99. e'), 'ol3(<a><b/ul(<c><d>)><e>)');
-    check('a blank line ends it', listed('* a\n\n* b\nc'), 'ul(<a>)/ul(<b>)c');
-    check('an indented line continues an item', listed('- a\n  b\nc'), 'ul(<a/b>)c');
-    check('a dash in a line, or without a space, is text', listed('a - b\n-c\n-  d'), 'a - b/-c/ul(<d>)');
-    check('one space is not enough to nest', listed('- a\n - b\n  - c\n    - d'), 'ul(<a><b/ul(<c/ul(<d>)>)>)');
-    check(
-      'a heading in an item stays text',
-      listed('- # a\n- > b\n-# c\n- d'),
-      'ul(<# a><blockQuote[b]>)subtext[c]ul(<d>)'
-    );
-    check('a list in a quote', listed('> - a\n> - b\n10. c'), 'blockQuote[ul(<a><b>)]ol10(<c>)');
-    check('nothing in code', listed('```\n- a\n```'), 'codeBlock[- a]');
     const emojiOf = (content: string) =>
-      (parseMarkdown(content) as { type: string; name?: string }[])
-        .map((node) => (node.type === 'twemoji' ? parseDiscordEmoji({ name: node.name } as never) : node.type))
+      parseMarkdown(content)
+        .map((node) => (node.type === 'unicodeEmoji' ? parseDiscordEmoji(node) : node.type))
         .join(' ');
     const image = (codepoints: string) =>
       'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/' + codepoints + '.svg';
@@ -4790,17 +4764,7 @@ async function main() {
         image('2764-fe0f-200d-1f525'),
       ].join('\n')
     );
-    check(
-      'a variation selector after no emoji is not an image',
-      ['a\uFE0F', '1\uFE0F', '\uFE0F']
-        .map((text) => parseMarkdown(text).some((node) => node.type === 'twemoji'))
-        .join(),
-      'false,false,false'
-    );
     check('a recent emoji is an image too', emojiOf('\u{1FAEA}'), image('1faea'));
-
-    const preview = shape(parseMarkdown('- a\n- b', 'preview'));
-    check('a reply preview keeps the bullets', preview, '- a/- b');
 
     const html = (await render([message({ content: 'x\n10. a\n11. <b>\n- <id:customize>' })])).replace(/<!-- -->/g, '');
     check(
@@ -5221,6 +5185,64 @@ async function main() {
     /\.discord-attachment \.discord-image-wrapper \{[^}]*max-width: 550px;/.test(gifHtml),
     true
   );
+
+  console.log('\n== markdown from its own package ==');
+  {
+    const page = async (content: string) =>
+      (await render([message({ content })]))
+        .replace(/<!-- -->/g, '')
+        .split('</discord-message>')[0]
+        .split('<discord-message ')[1];
+    check(
+      'a number emoji after a text is an image',
+      (await page('a 1\uFE0F\u20E3')).includes('/svg/31-20e3.svg'),
+      true
+    );
+    const halves = async (content: string) =>
+      [...(await page(content)).matchAll(/<discord-time [^>]*format="(\w)"/g)].map(([, format]) => format).join();
+    check(
+      'the dates in the styles Discord added, without and with the seconds',
+      [await halves('<t:1618953630:s>'), await halves('<t:1618953630:S>')].join(' '),
+      'd,t d,T'
+    );
+    check(
+      'a joined emoji without its selectors has the file of the whole one',
+      [
+        '\u{1F468}\u200D\u2695',
+        '\u{1F3F3}\u200D\u{1F308}',
+        '\u2764\u200D\u{1F525}',
+        '\u{1F926}\u{1F3FD}\u200D\u2642',
+        '\u{1F3F4}\u200D\u2620',
+        '\u{1F469}\u200D\u{1F4BB}',
+        '\u{1F441}\u200D\u{1F5E8}',
+      ]
+        .map((name) => parseDiscordEmoji({ name }).split('/').pop())
+        .join(' '),
+      '1f468-200d-2695-fe0f.svg 1f3f3-fe0f-200d-1f308.svg 2764-fe0f-200d-1f525.svg ' +
+        '1f926-1f3fd-200d-2642-fe0f.svg 1f3f4-200d-2620-fe0f.svg 1f469-200d-1f4bb.svg 1f441-200d-1f5e8.svg'
+    );
+    check(
+      'a quote with nothing in it is a line tall',
+      /<discord-quote\b[^>]*><br\/><\/discord-quote>b/.test(await page('a\n> \nb')),
+      true
+    );
+    const disguised = await page('[https://a.example](https://b.example)');
+    check(
+      'a link that shows another address does not hide where it leads',
+      [...disguised.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)</g)].map(([, href, text]) => href + ' ' + text).join(),
+      'https://a.example https://a.example,https://b.example https://b.example'
+    );
+    check(
+      'a quote keeps the blank line it ends in',
+      (await page('> a\n> \nb')).includes('a<br/><br/></discord-quote>b'),
+      true
+    );
+    const preview = (await render([replyTo({ ...olderMessage, content: '> a\nb' })])).replace(/<!-- -->/g, '');
+    check('and is apart from the next line in a reply', /<discord-reply\b[^]*?>a b</.test(preview), true);
+    const started = Date.now();
+    await page('```' + '\n'.repeat(3990) + 'x');
+    check('a block of code that never closes does not stall the export', Date.now() - started < 5000, true);
+  }
 
   await client.destroy();
 

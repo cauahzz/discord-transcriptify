@@ -1,5 +1,5 @@
 import React from 'react';
-import { isSafeLinkTarget } from '../../../utils/utils';
+import { isSafeLinkTarget } from 'discord-message-markdown';
 
 interface DiscordButtonProps {
   type: string;

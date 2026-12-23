@@ -5,12 +5,12 @@ import {
   DiscordEmbedFields,
   DiscordEmbedFooter,
 } from '../discordComponents';
+import { isSafeLinkTarget } from 'discord-message-markdown';
 import type { APIMessage, Embed, EmbedAssetData, Message } from 'discord.js';
 import React, { type CSSProperties } from 'react';
 import type { RenderMessageContext } from '..';
 import { calculateInlineIndex, embedMedia, embedMediaStyle, isBareEmbed } from '../../utils/embeds';
 import { resolveImageUrl } from '../../utils/resolveImage';
-import { isSafeLinkTarget } from '../../utils/utils';
 import MessageContent, { RenderType } from './content';
 
 type RenderEmbedContext = RenderMessageContext & {

@@ -2421,6 +2421,11 @@ export const globalStyles = `
     vertical-align: -0.2em;
   }
 
+  .discord-time-halves .discord-time {
+    background: none;
+    padding: 0;
+  }
+
   /* Quotes */
   .discord-message .discord-message-body .discord-quote-container > .discord-quote-divider {
     background-color: var(--dt-border-strong);

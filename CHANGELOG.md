@@ -6,6 +6,22 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The markdown is read by a parser of our own, published as
+  [discord-message-markdown](https://www.npmjs.com/package/discord-message-markdown) for anyone to use. It
+  replaces discord-markdown-parser and simple-markdown.
+- A masked link whose text is itself an address is shown as it was typed, so it cannot hide where it leads.
+
+### Fixed
+
+- A crafted message could hold the process: a block of code that never closes, with thousands of line
+  breaks, took up to sixteen seconds.
+- A number emoji, such as 1️⃣, after a text is an image.
+- A heading right after a quote is a heading.
+- The date styles `s` and `S` are dates.
+- A joined emoji written without its variation selectors, such as a rainbow flag, is one image.
+
 ## [1.5.0] - 2026-12-22
 
 ### Added

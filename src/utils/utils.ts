@@ -49,6 +49,9 @@ export function formatBytes(bytes: number, decimals = 2) {
 // the emoji the client draws, at a version that never changes on the CDN
 const EMOJI_IMAGES = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg';
 
+// a character that is text by itself, with neither the selector nor the skin tone that makes it an emoji
+const UNSELECTED = /(?!\p{Emoji_Presentation})\p{Emoji}(?![\uFE0F\p{Emoji_Modifier}])/gu;
+
 export function parseDiscordEmoji(emoji: Emoji | APIMessageComponentEmoji) {
   if (emoji.id) {
     return `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}`;
@@ -57,7 +60,7 @@ export function parseDiscordEmoji(emoji: Emoji | APIMessageComponentEmoji) {
   // the files of joined emoji keep the variation selectors in their names, except for the eye in a speech bubble
   const keepsSelectors = emoji.name!.includes('\u200D') && !emoji.name!.startsWith('\u{1F441}');
   const codepoints = twemoji.convert
-    .toCodePoint(keepsSelectors ? emoji.name! : emoji.name!.replace(/\uFE0F/g, ''))
+    .toCodePoint(keepsSelectors ? emoji.name!.replace(UNSELECTED, '$&\uFE0F') : emoji.name!.replace(/\uFE0F/g, ''))
     .toLowerCase();
 
   return `${EMOJI_IMAGES}/${codepoints}.svg`;
@@ -101,17 +104,5 @@ export function describeUrl(url: string, { includePath = true } = {}) {
     return includePath ? `${host}${pathname}` : host;
   } catch {
     return '[invalid url]';
-  }
-}
-
-// message data can carry any scheme, and React only defuses javascript:, which still leaves a dead link
-const SAFE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'discord:']);
-
-export function isSafeLinkTarget(target: unknown): target is string {
-  if (typeof target !== 'string') return false;
-  try {
-    return SAFE_LINK_PROTOCOLS.has(new URL(target).protocol);
-  } catch {
-    return false;
   }
 }
