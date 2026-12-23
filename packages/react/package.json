@@ -70,7 +70,7 @@
   ],
   "dependencies": {
     "discord-api-types": "^0.38.50",
-    "discord-message-markdown": "^0.1.0"
+    "discord-message-markdown": "^0.1.2"
   },
   "peerDependencies": {
     "highlight.js": "^11.6.0",

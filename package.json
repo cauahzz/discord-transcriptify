@@ -92,7 +92,7 @@
     "@types/react": "^19.3.4",
     "debug": "^4.4.3",
     "discord-api-types": "^0.38.50",
-    "discord-message-markdown": "^0.1.0",
+    "discord-message-markdown": "^0.1.2",
     "highlight.js": "^11.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
