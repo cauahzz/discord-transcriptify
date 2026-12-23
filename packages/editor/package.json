@@ -1,6 +1,6 @@
 {
   "name": "discord-message-editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A React editor for Discord messages, where the message itself is what you write in and drag around.",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
