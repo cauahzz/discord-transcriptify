@@ -1,0 +1,78 @@
+{
+  "name": "discord-message-editor",
+  "version": "0.1.0",
+  "description": "A React editor for Discord messages, where the message itself is what you write in and drag around.",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/esm/core/index.d.ts",
+        "default": "./dist/esm/core/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/core/index.d.ts",
+        "default": "./dist/cjs/core/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/finish-build.cjs",
+    "test": "ts-node tests/core.ts",
+    "prepack": "npm run build"
+  },
+  "homepage": "https://github.com/cauahzz/discord-transcriptify/tree/main/packages/editor#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cauahzz/discord-transcriptify.git",
+    "directory": "packages/editor"
+  },
+  "keywords": [
+    "discord",
+    "react",
+    "discord-message",
+    "discord-embed",
+    "embed-builder",
+    "components-v2",
+    "message-builder",
+    "drag-and-drop"
+  ],
+  "author": {
+    "name": "cauahzz",
+    "url": "https://github.com/cauahzz"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/*/package.json",
+    "dist/styles.css",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "discord-api-types": "^0.38.50",
+    "discord-message-react": "^0.1.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  }
+}

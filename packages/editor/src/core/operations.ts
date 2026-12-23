@@ -1,0 +1,158 @@
+import {
+  createKey,
+  createPiece,
+  findPiece,
+  getText,
+  locate,
+  replacePiece,
+  setPart,
+  walk,
+  withSlot,
+  type Location,
+  type Piece,
+  type Place,
+} from './document.js';
+import {
+  adapt,
+  allPlaces,
+  canPlace,
+  isBlank,
+  isReplaceable,
+  withNewKeys,
+  type Allow,
+  type Refusal,
+} from './placement.js';
+import { SLOTS } from './schema.js';
+
+export type Result = { ok: true; root: Piece; key: string } | { ok: false; refusal: Refusal };
+
+const refuse = (refusal: Refusal): Result => ({ ok: false, refusal });
+
+/** Puts a new piece in the message, with the row or the gallery it needs around it. */
+export function insertPiece(root: Piece, piece: Piece, place: Place, allow?: Allow): Result {
+  const refusal = canPlace(root, piece, place, allow);
+  if (refusal) return refuse(refusal);
+  const fresh = withUniqueIds(root, piece);
+  return { ok: true, root: put(root, fresh, place), key: fresh.key };
+}
+
+/** Moves a piece. What it leaves behind goes too when nothing is left in it, as an empty row. */
+export function movePiece(root: Piece, key: string, place: Place, allow?: Allow): Result {
+  const from = locate(root, key);
+  if (!from) return refuse({ code: 'gone' });
+  if (isWhereItIs(root, from, place)) return { ok: true, root, key };
+  const refusal = canPlace(root, from.piece, place, allow);
+  if (refusal) return refuse(refusal);
+
+  // it holds the old place until the piece is in the new one, whose index would otherwise move
+  const mark: Piece = { ...createPiece('unknown'), key: createKey() };
+  const marked = replacePiece(root, key, () => mark);
+  return { ok: true, root: takeOut(put(marked, from.piece, place), mark.key), key };
+}
+
+/** Whether a place is right before or right after the piece, so that going there changes nothing. */
+function isWhereItIs(root: Piece, { piece, parent, slot, index }: Location, place: Place): boolean {
+  if (place.parent === parent.key && place.slot === slot) return place.index === index || place.index === index + 1;
+  // beside a row that only has this button, where it would get another row just like it
+  const around = locate(root, parent.key);
+  if (!around || parent.slots[slot].length > 1 || around.parent.key !== place.parent) return false;
+  return adapt(piece, around.parent.kind, around.slot)?.kind === parent.kind && isWhereItIs(root, around, place);
+}
+
+export function removePiece(root: Piece, key: string): Piece {
+  return takeOut(root, key);
+}
+
+/** A copy right after the piece. */
+export function duplicatePiece(root: Piece, key: string, allow?: Allow): Result {
+  const from = locate(root, key);
+  if (!from) return refuse({ code: 'gone' });
+  const place = { parent: from.parent.key, slot: from.slot, index: from.index + 1 };
+  return insertPiece(root, withNewKeys(from.piece), place, allow);
+}
+
+/** Changes a part of a piece, such as `label` or `author.name`; `undefined` takes the part out. */
+export function updatePiece(root: Piece, key: string, part: string, value: unknown): Piece {
+  return replacePiece(root, key, (piece) => ({ ...piece, data: setPart(piece.data, part, value) }));
+}
+
+/** The place a step up or down from where a piece is, through the pieces that can hold it. */
+export function placeBeside(root: Piece, key: string, step: -1 | 1, allow?: Allow): Place | null {
+  const from = locate(root, key);
+  if (!from) return null;
+  const places = [...allPlaces(root)];
+  const own = places.findIndex(
+    ({ parent, slot, index }) => parent === from.parent.key && slot === from.slot && index === from.index
+  );
+  const inside = new Set([...walk(from.piece)].map((piece) => piece.key));
+  // the places inside the piece are between the one before it and the one after it
+  let i = step < 0 ? own - 1 : own + 1;
+  while (step > 0 && i < places.length && inside.has(places[i].parent)) i++;
+  if (step > 0) i++;
+  for (; i >= 0 && i < places.length; i += step) {
+    const place = places[i];
+    const parent = findPiece(root, place.parent)!;
+    // an accessory is chosen, not passed through on the way
+    if (SLOTS[parent.kind][place.slot].isSingle) continue;
+    if (isWhereItIs(root, from, place)) continue;
+    if (canPlace(root, from.piece, place, allow) === null) return place;
+  }
+  return null;
+}
+
+function put(root: Piece, piece: Piece, { parent, slot, index }: Place): Piece {
+  return replacePiece(root, parent, (around) => {
+    const pieces = around.slots[slot];
+    const adapted = adapt(piece, around.kind, slot)!;
+    if (isReplaceable(SLOTS[around.kind][slot], pieces)) return withSlot(around, slot, [adapted]);
+    return withSlot(around, slot, [...pieces.slice(0, index), adapted, ...pieces.slice(index)]);
+  });
+}
+
+function takeOut(root: Piece, key: string): Piece {
+  const from = locate(root, key);
+  if (!from) return root;
+  const { parent, slot } = from;
+  const left = parent.slots[slot].filter((piece) => piece.key !== key);
+  const without = replacePiece(root, parent.key, (piece) => withSlot(piece, slot, left));
+  if (left.length >= SLOTS[parent.kind][slot].min) return without;
+  if (parent.kind === 'section') return dissolve(without, parent.key);
+  return takeOut(without, parent.key);
+}
+
+/** A section needs a text and an accessory. Without one of them, the other stays in the message by itself. */
+function dissolve(root: Piece, key: string): Piece {
+  const from = locate(root, key);
+  if (!from) return root;
+  const { piece, parent, slot, index } = from;
+  const left = [...piece.slots.components, ...piece.slots.accessory.filter((accessory) => !isBlank(accessory))];
+  const adapted = left.flatMap((inner) => adapt(inner, parent.kind, slot) ?? []);
+  // the last thing in a list that needs one
+  if (adapted.length === 0) return takeOut(root, key);
+  const pieces = parent.slots[slot];
+  return replacePiece(root, parent.key, (around) =>
+    withSlot(around, slot, [...pieces.slice(0, index), ...adapted, ...pieces.slice(index + 1)])
+  );
+}
+
+/** Discord refuses a message where two controls have the same `custom_id`. */
+function withUniqueIds(root: Piece, piece: Piece): Piece {
+  const taken = new Set([...walk(root)].map((other) => getText(other, 'custom_id')));
+  const rename = (inner: Piece): Piece => {
+    const slots = Object.fromEntries(Object.entries(inner.slots).map(([slot, pieces]) => [slot, pieces.map(rename)]));
+    const id = getText(inner, 'custom_id');
+    if (!id) return { ...inner, slots };
+    const unique = uniqueId(id, taken);
+    taken.add(unique);
+    return { ...inner, slots, data: setPart(inner.data, 'custom_id', unique) };
+  };
+  return rename(piece);
+}
+
+function uniqueId(id: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(id)) return id;
+  const base = id.replace(/_\d+$/, '').slice(0, 90);
+  let number = 2;
+  while (taken.has(`${base}_${number}`)) number++;
+  return `${base}_${number}`;
+}

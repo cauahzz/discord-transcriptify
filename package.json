@@ -13,7 +13,9 @@
     "./package.json": "./package.json"
   },
   "workspaces": [
-    "packages/*"
+    "packages/markdown",
+    "packages/react",
+    "packages/editor"
   ],
   "scripts": {
     "test": "npm run build:packages && npm test --workspaces && ts-node ./tests/ssrf.ts && ts-node ./tests/render.ts",

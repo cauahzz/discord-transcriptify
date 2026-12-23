@@ -1,0 +1,75 @@
+export {
+  ancestry,
+  countComponents,
+  createPiece,
+  findPiece,
+  getPart,
+  getText,
+  locate,
+  pathOf,
+  resolvePath,
+  walk,
+  type JsonObject,
+  type Location,
+  type Piece,
+  type Place,
+} from './document.js';
+export { distanceTo, linesOf, nearestLine, type Box, type Direction, type DropLine, type Point } from './dropTarget.js';
+export {
+  createEditor,
+  type Editor,
+  type EditorOptions,
+  type EditorState,
+  type ImportResult,
+  type Selection,
+} from './editor.js';
+export {
+  drawnMessage,
+  exportMessage,
+  importMessage,
+  isEmptyDraft,
+  type Imported,
+  type ImportErrorCode,
+} from './json.js';
+export {
+  duplicatePiece,
+  insertPiece,
+  movePiece,
+  placeBeside,
+  removePiece,
+  updatePiece,
+  type Result,
+} from './operations.js';
+export {
+  allPlaces,
+  canPlace,
+  isAllowed,
+  isBlank,
+  placesFor,
+  type Allow,
+  type Refusal,
+  type RefusalCode,
+} from './placement.js';
+export {
+  countEmbedText,
+  countLayoutText,
+  findProblems,
+  optionsOf,
+  type Problem,
+  type ProblemCode,
+} from './problems.js';
+export {
+  BUTTON_STYLES,
+  COMPONENT_TYPES,
+  MAX_EMBED_TEXT,
+  MAX_LAYOUT_TEXT,
+  MAX_PIECES,
+  OPTION_LIMITS,
+  SLOTS,
+  TEXT_LIMITS,
+  type Kind,
+  type Mode,
+  type SlotRule,
+} from './schema.js';
+export { sourceOffset } from './sourceOffset.js';
+export { newPiece, type NewKind } from './templates.js';
