@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
 ### Changed
 
 - Every message is drawn by React components of our own, in the package
@@ -305,7 +307,8 @@ If you style or read the page from outside, the elements inside a message have n
 
 First release.
 
-[Unreleased]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/cauahzz/discord-transcriptify/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/cauahzz/discord-transcriptify/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/cauahzz/discord-transcriptify/compare/v1.3.0...v1.4.0
