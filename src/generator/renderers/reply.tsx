@@ -4,7 +4,7 @@ import type { RenderMessageContext } from '..';
 import React from 'react';
 import { displayName, roleColor } from '../../utils/buildProfiles';
 import { commandInvocation } from '../../utils/commandInvocation';
-import MessageContent, { RenderType } from './content';
+import MessageContent from './content';
 
 function authorProps(member: GuildMember | null, user: User) {
   return {
@@ -70,7 +70,7 @@ export default async function MessageReply({ message, context }: { message: Mess
     >
       {referencedMessage.content ? (
         <span data-goto={goto}>
-          <MessageContent content={referencedMessage.content} context={{ ...context, type: RenderType.REPLY }} />
+          <MessageContent content={referencedMessage.content} context={context} mode="reply" />
         </span>
       ) : isCommand ? (
         placeholder('command')

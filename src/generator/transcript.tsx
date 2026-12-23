@@ -1,8 +1,9 @@
 import { DiscordMessages as DiscordMessagesComponent } from './discordComponents';
 import { ChannelType, type Channel } from 'discord.js';
+import { styles } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '.';
-import MessageContent, { RenderType } from './renderers/content';
+import MessageContent from './renderers/content';
 import DiscordMessage from './renderers/message';
 import { globalStyles } from './renderers/components/styles';
 import { buildMemberGroups } from '../utils/memberGroups';
@@ -111,7 +112,7 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
 
   return (
     <DiscordMessagesComponent style={{ minHeight: '100vh' }}>
-      <style dangerouslySetInnerHTML={{ __html: globalStyles }} />
+      <style dangerouslySetInnerHTML={{ __html: styles + globalStyles }} />
       {/* the search script reads the channel name from here for its placeholder */}
       <div
         className="discord-transcript-header-bar"
@@ -145,7 +146,8 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
               ) : 'topic' in channel && channel.topic ? (
                 <MessageContent
                   content={channel.topic}
-                  context={{ messages, channel, callbacks, type: RenderType.REPLY, ...options }}
+                  context={{ messages, channel, callbacks, ...options }}
+                  mode="reply"
                 />
               ) : (
                 `This is the start of #${channel.name} channel.`

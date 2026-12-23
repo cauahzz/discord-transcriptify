@@ -1,9 +1,9 @@
 import { SnowflakeUtil } from 'discord.js';
+import { emojiUrl } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { findInviteCodes, MAX_GAMES, type InviteData } from '../../utils/invites';
 import { emojiByName } from '../../utils/emojiNames';
-import { parseDiscordEmoji } from '../../utils/utils';
 
 const CDN = 'https://cdn.discordapp.com';
 /** The `activity_level` of the games that the client marks with a flame. */
@@ -65,10 +65,10 @@ export async function Invites({
 
 /** An emoji that is not custom comes as its short name, such as "robot". */
 function traitEmoji({ emoji_id, emoji_name, emoji_animated }: Trait) {
-  if (emoji_id) return parseDiscordEmoji({ id: emoji_id, name: emoji_name ?? '', animated: emoji_animated });
+  if (emoji_id) return emojiUrl({ id: emoji_id, name: emoji_name ?? '', animated: emoji_animated });
 
   const emoji = emoji_name ? emojiByName(emoji_name) : undefined;
-  return emoji && parseDiscordEmoji({ name: emoji });
+  return emoji && emojiUrl({ name: emoji });
 }
 
 function ServerInvite({ code, invite, guild }: { code: string; invite: InviteData; guild: Guild }) {

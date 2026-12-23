@@ -215,13 +215,24 @@ export const globalStyles = `
   }
 
   .discord-text-display {
-    font-family: var(--dt-font);
-    font-size: 14px;
-    line-height: 1.375;
-    color: var(--dt-text);
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    white-space: pre-wrap;
+    --dmsg-text-size: 14px;
+    --dmsg-text-line: 1.375;
+    font-size: var(--dmsg-text-size);
+    line-height: var(--dmsg-text-line);
+    overflow-wrap: anywhere;
+  }
+
+  /* the component around it already keeps its distance */
+  .discord-text-display .dmsg-heading--first {
+    margin-top: 0;
+  }
+
+  .discord-text-display .dmsg-heading--last {
+    margin-bottom: 0;
+  }
+
+  .discord-text-display :is(.dmsg-quote-text, .dmsg-code-block) {
+    max-width: none;
   }
 
   /* outside a container the client sets components V2 in a column as wide as its content, with full-size text */
@@ -242,7 +253,7 @@ export const globalStyles = `
   }
 
   .discord-attachments > .discord-text-display {
-    font-size: 16px;
+    --dmsg-text-size: 16px;
   }
 
   .discord-attachments > .discord-separator {
@@ -684,7 +695,7 @@ export const globalStyles = `
   }
 
   /* six lines, which end above the edge of the card instead of under it */
-  .discord-text-file-content > discord-code-block {
+  .discord-text-file-content > .dmsg-code-block {
     max-height: 96px;
     overflow: hidden;
   }
@@ -700,7 +711,7 @@ export const globalStyles = `
     overflow-y: auto;
   }
 
-  .discord-text-file:has(input:checked) .discord-text-file-content > discord-code-block {
+  .discord-text-file:has(input:checked) .discord-text-file-content > .dmsg-code-block {
     max-height: none;
   }
 
@@ -708,31 +719,25 @@ export const globalStyles = `
     display: block;
   }
 
-  discord-messages .discord-text-file .discord-code-block-pre.discord-code-block-pre {
-    display: block;
+  .discord-text-file .dmsg-code-block {
     max-width: none;
     margin: 0;
+    line-height: 16px;
+  }
+
+  .discord-text-file .dmsg-code-block > code {
     padding: 0;
     border: 0;
     background: none;
-    line-height: 16px;
-  }
-
-  .discord-text-file .discord-code-block-pre code.hljs {
-    display: block;
-    padding: 0;
-    font-size: 14px;
-    line-height: 16px;
-    white-space: pre-wrap;
   }
 
   /* the client colours a .json file by an older set of rules than a block of JSON in a message */
-  .discord-text-file .language-json .hljs-attr {
+  .discord-text-file [data-language='json'] .hljs-attr {
     color: #73c48b;
   }
 
-  .discord-text-file .language-json .hljs-keyword,
-  .discord-text-file .language-json .hljs-literal {
+  .discord-text-file [data-language='json'] .hljs-keyword,
+  .discord-text-file [data-language='json'] .hljs-literal {
     color: inherit;
   }
 
@@ -1626,129 +1631,6 @@ export const globalStyles = `
     line-height: 15px;
   }
 
-  discord-messages discord-inline-code > code,
-  .discord-message .discord-message-body discord-inline-code > code {
-    margin: -0.2em 0;
-    padding: 0 0.2em;
-    background: var(--dt-code-bg);
-    color: var(--dt-text);
-    border: 1px solid var(--dt-border);
-    border-radius: 4px;
-    font-family: var(--dt-font-mono);
-    font-size: 0.85em;
-    line-height: 18px;
-    white-space: break-spaces;
-  }
-
-  /* the code element is the box, so it draws the same chip whatever it sits in */
-  discord-messages .discord-code-block-pre,
-  discord-messages .discord-embed .discord-code-block-pre,
-  discord-messages .discord-code-block-pre.hljs {
-    margin: 6px 0 0;
-    padding: 7px;
-    background: var(--dt-code-bg);
-    color: var(--dt-code-text);
-    border: 1px solid var(--dt-border);
-    border-radius: 4px;
-    font-family: var(--dt-font-mono);
-    font-size: 14px;
-    line-height: 18px;
-  }
-
-  discord-messages .discord-code-block-pre code.hljs,
-  discord-messages .discord-embed .discord-code-block-pre code.hljs {
-    background: transparent;
-    color: inherit;
-    font-family: inherit;
-  }
-
-  /* outranks the generic message pre rule, so the block matches the highlighted ones */
-  discord-messages pre.discord-ansi.discord-code-block-pre {
-    border-color: var(--dt-border);
-  }
-  /* Discord's own ANSI palette */
-  .discord-ansi .ansi-30 { color: #4f545c; }
-  .discord-ansi .ansi-31 { color: #dc322f; }
-  .discord-ansi .ansi-32 { color: #859900; }
-  .discord-ansi .ansi-33 { color: #b58900; }
-  .discord-ansi .ansi-34 { color: #268bd2; }
-  .discord-ansi .ansi-35 { color: #d33682; }
-  .discord-ansi .ansi-36 { color: #2aa198; }
-  .discord-ansi .ansi-37 { color: #ffffff; }
-  .discord-ansi .ansi-40 { background-color: #002b36; }
-  .discord-ansi .ansi-41 { background-color: #cb4b16; }
-  .discord-ansi .ansi-42 { background-color: #586e75; }
-  .discord-ansi .ansi-43 { background-color: #657b83; }
-  .discord-ansi .ansi-44 { background-color: #839496; }
-  .discord-ansi .ansi-45 { background-color: #6c71c4; }
-  .discord-ansi .ansi-46 { background-color: #93a1a1; }
-  .discord-ansi .ansi-47 { background-color: #fdf6e3; }
-  .discord-ansi .ansi-bold { font-weight: 700; }
-  .discord-ansi .ansi-underline { text-decoration: underline; }
-
-  .discord-code-block-pre .hljs-comment {
-    color: #999aa1;
-  }
-
-  .discord-code-block-pre .hljs-keyword,
-  .discord-code-block-pre .hljs-selector-tag,
-  .discord-code-block-pre .hljs-doctag,
-  .discord-code-block-pre .hljs-section,
-  .discord-code-block-pre .hljs-deletion {
-    color: #ff9691;
-  }
-
-  .discord-code-block-pre .hljs-string,
-  .discord-code-block-pre .hljs-regexp,
-  .discord-code-block-pre .hljs-addition,
-  .discord-code-block-pre .hljs-code {
-    color: #73c48b;
-  }
-
-  .discord-code-block-pre .hljs-number,
-  .discord-code-block-pre .hljs-literal,
-  .discord-code-block-pre .hljs-symbol,
-  .discord-code-block-pre .hljs-bullet {
-    color: #efa275;
-  }
-
-  .discord-code-block-pre .hljs-title,
-  .discord-code-block-pre .hljs-title.class_,
-  .discord-code-block-pre .hljs-title.function_ {
-    color: #9db0ff;
-  }
-
-  .discord-code-block-pre .hljs-built_in,
-  .discord-code-block-pre .hljs-meta {
-    color: #f49f00;
-  }
-
-  .discord-code-block-pre .hljs-attr,
-  .discord-code-block-pre .hljs-attribute,
-  .discord-code-block-pre .hljs-name,
-  .discord-code-block-pre .hljs-link,
-  .discord-code-block-pre .hljs-template-variable,
-  .discord-code-block-pre .hljs-variable {
-    color: #82b7f8;
-  }
-
-  .discord-code-block-pre .hljs-type,
-  .discord-code-block-pre .hljs-tag {
-    color: #ff8be2;
-  }
-
-  /* Mentions */
-  .discord-message .discord-mention {
-    color: var(--dt-mention-text);
-    background-color: var(--dt-mention-bg);
-    border-radius: 3px;
-  }
-
-  .discord-message .discord-mention:hover {
-    color: #fff;
-    background-color: var(--dt-brand);
-  }
-
   discord-message.discord-message.discord-highlight-mention {
     background-color: rgba(242, 166, 0, 0.08);
     border-radius: 0 4px 4px 0;
@@ -1857,31 +1739,6 @@ export const globalStyles = `
     content: none;
   }
 
-  .discord-message .discord-message-body discord-spoiler.discord-spoiler {
-    display: inline;
-    overflow: visible;
-    background-color: #666770;
-    border-radius: 3px;
-    box-shadow: none;
-  }
-
-  .discord-message .discord-message-body discord-spoiler.discord-spoiler:hover {
-    background-color: #84858d;
-  }
-
-  .discord-message .discord-message-body discord-spoiler.discord-spoiler::after {
-    content: none;
-  }
-
-  .discord-message .discord-message-body discord-spoiler.discord-spoiler > * {
-    visibility: visible;
-  }
-
-  .discord-message .discord-message-body discord-spoiler.discord-spoiler--revealed {
-    display: inline;
-    background-color: var(--dt-mod-subtle);
-  }
-
   /* Reactions */
   .discord-reaction {
     background-color: var(--dt-mod-subtle);
@@ -1891,126 +1748,52 @@ export const globalStyles = `
     background-color: var(--dt-mod-normal);
   }
 
-  /* Embeds */
-  .discord-embed {
-    color: var(--dt-text);
+  /* Embeds. A slot of the message, which the client separates by four pixels */
+  .discord-embed-slot {
+    margin: 2px 0;
   }
 
-  .discord-embed .discord-left-border {
-    background-color: var(--dt-border);
-  }
-
-  /* the eleven gaps of its columns alone are wider than what a thumbnail leaves on such a screen */
-  @media (max-width: 360px) {
-    .discord-embed .discord-embed-fields.discord-embed-fields {
-      column-gap: 4px;
-    }
-  }
-
-  .discord-embed .discord-embed-root,
-  .discord-embed .discord-embed-wrapper {
-    grid-template-columns: minmax(0, max-content);
-    min-width: 0;
-    /* a long word next to a thumbnail breaks instead of pushing it off a narrow screen */
-    overflow-wrap: anywhere;
-  }
-
-  .discord-embed .discord-embed-wrapper {
-    grid-template-columns: minmax(0, 1fr);
-    width: var(--dt-embed-width, auto);
-    max-width: min(100%, 517px);
-    background-color: var(--dt-surface);
-    border: 1px solid var(--dt-border-subtle);
-    border-left: 0;
-  }
-
-  .discord-embed .discord-embed-author,
-  .discord-embed .discord-embed-author a,
-  .discord-embed .discord-embed-title,
-  .discord-embed .discord-embed-field .discord-field-title {
-    color: var(--dt-text-strong);
-  }
-
-  .discord-embed .discord-embed-title > .discord-embed-description {
-    margin: 0;
-    font: inherit;
-    line-height: inherit;
-  }
-
-  /* both are bold already, and a bold part of them is not bolder */
-  .discord-embed :is(.discord-embed-title, .discord-field-title) strong {
-    font-weight: inherit;
-  }
-
-  .discord-embed .discord-embed-provider {
-    color: var(--dt-text);
-  }
-
-  /* the media goes under the thumbnail, across the whole embed, and only then has the footer a second column to span */
-  .discord-embed .discord-embed-grid:has(> .discord-embed-thumbnail) {
-    grid-template-columns: minmax(0, 1fr) min-content;
-  }
-
-  .discord-embed .discord-embed-grid:has(> .discord-embed-thumbnail) > .discord-embed-media {
-    grid-column: 1 / 3;
-  }
-
-  .discord-embed .discord-embed-grid:not(:has(> .discord-embed-thumbnail)) > .discord-embed-footer {
-    grid-column: 1 / 1;
-  }
-
-  .discord-embed-media .discord-embed-image.discord-embed-image,
-  .discord-embed-bare .discord-embed-image {
-    display: block;
-    width: var(--dt-embed-media-fill, auto);
-    height: auto;
-    max-width: min(100%, var(--dt-embed-media-width, 400px));
-    max-height: 300px;
-    aspect-ratio: var(--dt-embed-media-ratio, auto);
-    border-radius: 4px;
-  }
-
-  .discord-embed-video,
-  .discord-embed-video a {
-    display: block;
-    position: relative;
-  }
-
-  .discord-embed-play {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: inline-flex;
-    padding: 8px 20px;
-    border-radius: 20px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    transform: translate(-50%, -50%);
-  }
-
-  .discord-embed-video a:hover .discord-embed-play {
-    background: rgba(0, 0, 0, 0.8);
-  }
-
-  .discord-embed-bare {
-    margin-top: 2px;
-  }
-
-  .discord-message:has(.discord-embed-bare) .discord-embed-source {
+  /* an image that was left out leaves nothing behind */
+  .discord-embed-slot:empty {
     display: none;
   }
 
-  .discord-embed .discord-embed-title a {
-    color: var(--dt-link);
+  .discord-message:has(.dmsg-embed-bare) .discord-embed-source {
+    display: none;
   }
 
-  .discord-embed-footer,
-  .discord-embed-footer .discord-footer-separator {
-    color: var(--dt-text);
+  /* what the component library says of any element in a message, while the message is still its own */
+  .discord-message .discord-message-body .dmsg-code-block {
+    border: 0;
   }
 
-  .discord-embed .discord-embed-description blockquote::before {
-    background-color: var(--dt-border-strong);
+  .discord-message .discord-message-body .dmsg-code-block > code {
+    background: var(--dmsg-code-background);
+    font-family: inherit;
+    white-space: inherit;
+  }
+
+  .discord-message .discord-message-body .dmsg-inline-code {
+    background: var(--dmsg-code-background);
+    font-family: var(--dmsg-font-mono);
+    white-space: pre-wrap;
+  }
+
+  .discord-message :is(.dmsg-link, .dmsg-embed a) {
+    font-weight: inherit;
+  }
+
+  .discord-message :is(.dmsg-embed-author-link, .dmsg-embed-provider-link) {
+    color: inherit;
+  }
+
+  /* a date in the text of a system message is as grey as the text */
+  .discord-system-date .dmsg-markdown {
+    color: inherit;
+  }
+
+  .discord-message .dmsg-embed-provider-link {
+    color: var(--dmsg-text-subtle);
   }
 
   /* Attachments: a lone image or video is fitted into 550 by 350 */
@@ -2399,42 +2182,6 @@ export const globalStyles = `
     line-height: 16px;
   }
 
-  /* Lists */
-  .discord-list {
-    margin: 4px 0 0 16px;
-    padding: 0;
-    list-style: disc outside;
-    white-space: normal;
-  }
-
-  ol.discord-list {
-    list-style-type: decimal;
-  }
-
-  .discord-list ul.discord-list {
-    list-style-type: circle;
-  }
-
-  .discord-list > li {
-    margin-bottom: 4px;
-    white-space: pre-line;
-  }
-
-  .discord-guild-navigation svg {
-    margin-right: 4px;
-    vertical-align: -0.2em;
-  }
-
-  .discord-time-halves .discord-time {
-    background: none;
-    padding: 0;
-  }
-
-  /* Quotes */
-  .discord-message .discord-message-body .discord-quote-container > .discord-quote-divider {
-    background-color: var(--dt-border-strong);
-  }
-
   /* The card of a person, measured on the client's own. */
   .discord-profile-card {
     display: none;
@@ -2583,7 +2330,7 @@ export const globalStyles = `
   .discord-transcript-profile-cards ~ discord-message :is(.discord-author-username, .discord-author-avatar img),
   .discord-thread-modal :is(.discord-author-username, .discord-author-avatar img),
   .discord-transcript-members-row[role='button'],
-  discord-mention[data-user-id] {
+  .dmsg-mention[data-user-id] {
     cursor: pointer;
   }
 

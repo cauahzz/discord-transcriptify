@@ -1,7 +1,7 @@
+import { emojiUrl } from 'discord-message-react';
 import React from 'react';
 import { type MessageActionRowComponent, ComponentType, SelectMenuDefaultValueType } from 'discord.js';
 import type { RenderMessageContext } from '../..';
-import { parseDiscordEmoji } from '../../../utils/utils';
 import { getSelectTypeLabel } from './utils';
 
 type SelectMenuComponent = Exclude<MessageActionRowComponent, { type: ComponentType.Button }>;
@@ -86,7 +86,7 @@ async function menuOptions(component: SelectMenuComponent, context: RenderMessag
     return (component.options ?? []).map((option) => ({
       label: option.label,
       description: option.description ?? undefined,
-      emoji: option.emoji ? { url: parseDiscordEmoji(option.emoji), name: option.emoji.name ?? '' } : undefined,
+      emoji: option.emoji ? { url: emojiUrl(option.emoji), name: option.emoji.name ?? '' } : undefined,
       selected: Boolean(option.default),
     }));
   }

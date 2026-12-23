@@ -11,11 +11,11 @@ export const enableMessageActions = String.raw`
   // what is inside the text of a message in the page without being part of it
   const NOT_TEXT = [
     'script, style, svg, button, details, audio, video',
-    'discord-embed, discord-attachment, discord-attachments, discord-reactions, discord-invite',
+    '.dmsg-embed, .dmsg-embed-bare, discord-attachment, discord-attachments, discord-reactions, discord-invite',
     '.discord-attachment-gallery, .discord-media-gallery, .discord-invite, .discord-poll',
     '.discord-message-edited, .discord-forwarded-label, .discord-forwarded-meta',
   ].join(',');
-  const BLOCK = /^(div|p|ul|ol|li|pre|blockquote|discord-quote|discord-code-block)$/;
+  const BLOCK = /^(div|p|ul|ol|li|pre|blockquote|small|h[1-3])$/;
 
   const GLYPHS = {
     text: ['M3 16a1 1 0 0 1-1-1v-5a8 8 0 0 1 8-8h5a1 1 0 0 1 1 1v.5a.5.5 0 0 1-.5.5H10a6 6 0 0 0-6 6v5.5a.5.5 0 0 1-.5.5H3Z', 'M6 18a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-4h-3a5 5 0 0 1-5-5V6h-4a4 4 0 0 0-4 4v8Z', 'M21.73 12a3 3 0 0 0-.6-.88l-4.25-4.24a3 3 0 0 0-.88-.61V9a3 3 0 0 0 3 3h2.73Z'],
@@ -54,9 +54,8 @@ export const enableMessageActions = String.raw`
         text += '\n';
         return;
       }
-      if (name === 'discord-custom-emoji') {
-        const emoji = node.getAttribute('name') || '';
-        text += /^\w+$/.test(emoji) ? ':' + emoji + ':' : emoji;
+      if (node.matches('.dmsg-emoji')) {
+        text += node.getAttribute('alt') || '';
         return;
       }
       const block = BLOCK.test(name) || (node.style && node.style.display === 'block');
@@ -67,7 +66,7 @@ export const enableMessageActions = String.raw`
         text += list.matches('ol') ? Number(list.getAttribute('start') || 1) + place + '. ' : '- ';
       }
       // the mark of a channel is drawn, not written
-      if (name === 'discord-mention' && node.querySelector('svg')) text += '#';
+      if (node.matches('[data-channel-id]')) text += '#';
       const before = text.length;
       node.childNodes.forEach(walk);
       if (name === 'a') {

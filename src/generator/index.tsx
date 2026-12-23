@@ -8,6 +8,7 @@ import {
   type User,
 } from 'discord.js';
 import { prerenderToNodeStream } from 'react-dom/static';
+import { browserScript } from 'discord-message-react';
 import React from 'react';
 import { buildProfiles } from '../utils/buildProfiles';
 import { finishInvites, revealSpoiler, scrollToMessage, showTimes } from '../static/client';
@@ -101,6 +102,7 @@ export default async function render({
         />
 
         <script dangerouslySetInnerHTML={{ __html: showTimes }} />
+        <script dangerouslySetInnerHTML={{ __html: browserScript }} />
 
         {callbacks.resolveInvite && <script dangerouslySetInnerHTML={{ __html: finishInvites }} />}
 

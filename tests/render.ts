@@ -44,7 +44,8 @@ import { findInviteCodes, type InviteData } from '../src/utils/invites';
 import { emojiByName } from '../src/utils/emojiNames';
 import { isTextFile } from '../src/utils/textFiles';
 import { buildProfileCards } from '../src/utils/profileCards';
-import { hasFlag, parseDiscordEmoji } from '../src/utils/utils';
+import { hasFlag } from '../src/utils/utils';
+import { emojiUrl } from 'discord-message-react';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -182,13 +183,21 @@ async function main() {
   const ansi = await render([
     message({ content: '```ansi\n\u001b[1;31mError\u001b[0m plain \u001b[4;32;40mok\u001b[0m\n```' }),
   ]);
-  check('rendered as an ansi block', ansi.includes('class="discord-code-block-pre discord-ansi"'), true);
-  check('bold and colour combine', ansi.includes('<span class="ansi-31 ansi-bold">Error</span>'), true);
+  check('rendered as an ansi block', ansi.includes('<pre class="dmsg-code-block"><code>'), true);
+  check('bold and colour combine', ansi.includes('<span class="dmsg-ansi-31 dmsg-ansi-bold">Error</span>'), true);
   check('reset drops the style', ansi.includes('</span> plain <span'), true);
-  check('background and underline', ansi.includes('<span class="ansi-32 ansi-40 ansi-underline">ok</span>'), true);
+  check(
+    'background and underline',
+    ansi.includes('<span class="dmsg-ansi-32 dmsg-ansi-40 dmsg-ansi-underline">ok</span>'),
+    true
+  );
   check('no escape characters left', ansi.includes('\u001b'), false);
   const plainCode = await render([message({ content: '```js\nconst a = 1;\n```' })]);
-  check('other languages keep the regular block', plainCode.includes('<discord-code-block language="js"'), true);
+  check(
+    'other languages keep the regular block',
+    plainCode.includes('<pre class="dmsg-code-block" data-language="js">'),
+    true
+  );
 
   console.log('\n== join message ==');
   const joinText = async (timestamp: number) => {
@@ -328,14 +337,22 @@ async function main() {
   });
   check('embed image, thumbnail and icons all offered', seen.length, 4);
   check('proxy url preferred for the download', seen.includes('https://media.example/image.png'), true);
-  check('embed image inlined', inlinedEmbed.includes(`image="${INLINED}"`), true);
+  check('embed image inlined', inlinedEmbed.includes(`class="dmsg-embed-image" src="${INLINED}"`), true);
   check('embed remote url gone', inlinedEmbed.includes('https://media.example/image.png'), false);
 
   const remoteEmbed = await render([message({ embeds: [embed] })]);
-  check('embed image stays remote by default', remoteEmbed.includes('image="https://media.example/image.png"'), true);
+  check(
+    'embed image stays remote by default',
+    remoteEmbed.includes('class="dmsg-embed-image" src="https://media.example/image.png"'),
+    true
+  );
 
   const declined = await render([message({ embeds: [embed] })], () => undefined);
-  check('declined download keeps the url', declined.includes('image="https://media.example/image.png"'), true);
+  check(
+    'declined download keeps the url',
+    declined.includes('class="dmsg-embed-image" src="https://media.example/image.png"'),
+    true
+  );
 
   const section = message({
     flags: 1 << 15, // IsComponentsV2
@@ -357,7 +374,7 @@ async function main() {
   const subtext = await render([message({ content: 'first\n-# small print\nlast' })]);
   check(
     'subtext is a block, so the next line does not join it',
-    /display:\s*block[^>]*>small print/.test(subtext),
+    /<small class="dmsg-subtext">small print</.test(subtext),
     true
   );
 
@@ -376,12 +393,8 @@ async function main() {
         '</ping:123456789012345678> </admin users ban:123456789012345678> <123456789012345678:customize> <123456789012345678:browse> <123456789012345678:guide> <123456789012345678:linked-roles>',
     }),
   ]);
-  check('a slash command mention', commands.includes('<discord-mention type="slash">ping</discord-mention>'), true);
-  check(
-    'keeps its subcommands',
-    commands.includes('<discord-mention type="slash">admin users ban</discord-mention>'),
-    true
-  );
+  check('a slash command mention', commands.includes('<span class="dmsg-mention">/<!-- -->ping</span>'), true);
+  check('keeps its subcommands', commands.includes('<span class="dmsg-mention">/<!-- -->admin users ban</span>'), true);
   check(
     'server navigation shows the names Discord gives it',
     ['Channels &amp; Roles', 'Browse Channels', 'Server Guide', 'Linked Roles'].every((label) =>
@@ -404,7 +417,7 @@ async function main() {
   );
   check(
     'linked roles with a role shows that role',
-    linkedRole.includes('<discord-mention type="role" color="#2ecc71">Verified</discord-mention>'),
+    /class="dmsg-mention dmsg-mention--colored" style="color:#2ecc71[^>]*>@(<!-- -->)?Verified</.test(linkedRole),
     true
   );
 
@@ -416,12 +429,14 @@ async function main() {
   ]);
   check(
     'a masked link opens in a new tab',
-    links.includes('<a href="https://example.com/docs" target="_blank" rel="noopener noreferrer">docs'),
+    links.includes(
+      '<a class="dmsg-link" href="https://example.com/docs" target="_blank" rel="noopener noreferrer">docs'
+    ),
     true
   );
   check(
     'and so does a link in angle brackets',
-    links.includes('<a href="https://example.com/raw" target="_blank" rel="noopener noreferrer">'),
+    links.includes('<a class="dmsg-link" href="https://example.com/raw" target="_blank" rel="noopener noreferrer">'),
     true
   );
   check('a javascript: link of either kind is left as text', /href="javascript/i.test(links), false);
@@ -1029,7 +1044,9 @@ async function main() {
   const shortText = await textCard('one <b>\ntwo');
   check(
     'a text file shows its content, as text',
-    /class="discord-text-file"[^]*?<discord-code-block language="log" code="one &lt;b&gt;\ntwo">/.test(shortText),
+    /class="discord-text-file"[^]*?<pre class="dmsg-code-block" data-language="log"><code>one &lt;b&gt;\ntwo</.test(
+      shortText
+    ),
     true
   );
   check('without a button when all of it is there', shortText.includes('class="discord-text-file-expand"'), false);
@@ -1039,7 +1056,7 @@ async function main() {
   check('a longer one can be expanded', notesOf(await textCard(numbered(7))), 'Expand (7 lines) / -');
   const longText = await textCard(numbered(150));
   check('up to a hundred lines', notesOf(longText), 'Expand (150 lines) / ... (50 lines left)');
-  check('and no more', longText.includes('line 100"') && !longText.includes('line 101'), true);
+  check('and no more', longText.includes('line 100<') && !longText.includes('line 101'), true);
   check(
     'one that was cut says how much is missing',
     notesOf(await textCard(numbered(2), 2048)),
@@ -1587,7 +1604,7 @@ async function main() {
   // the search reads the message body from this class when the component renders its own DOM
   check(
     'a hydrated message renders its body in .discord-message-body',
-    /class="discord-message-body"[^>]*><span class="discord-message-markup"[^>]*>(<!--[^>]*-->)*pinned body/.test(
+    /class="discord-message-body"[^>]*><span class="discord-message-markup"[^>]*>(<!--[^>]*-->)*<span class="dmsg-markdown"[^>]*>(<!--[^>]*-->)*pinned body/.test(
       hydrated
     ),
     true
@@ -1831,7 +1848,7 @@ async function main() {
   check('and the channel name', topicHtml.includes('header-title">news<'), true);
   check(
     'and the topic, formatted by the message renderer',
-    /header-topic">.*<discord-bold[^>]*>bold</.test(topicHtml),
+    /header-topic">.*<strong class="dmsg-strong">bold</.test(topicHtml),
     true
   );
   check(
@@ -3254,7 +3271,7 @@ async function main() {
       </discord-attachments>
       <div class="discord-media-gallery"><img src="https://cdn.test/g1.png"><img src="https://cdn.test/g2.png"></div>
       <img class="discord-thumbnail" src="https://cdn.test/thumb.png">
-      <discord-embed><img class="discord-embed-thumbnail" src="https://cdn.test/small.png"><img class="wide" src="https://cdn.test/wide.png"></discord-embed>
+      <article class="dmsg-embed"><img class="dmsg-embed-thumbnail" src="https://cdn.test/small.png"><img class="wide" src="https://cdn.test/wide.png"></article>
     </discord-message>
     <discord-message id="second" data-author-name="Leo"><discord-attachment><img src="javascript:void 0"></discord-attachment></discord-message>
     </body>`
@@ -3398,13 +3415,13 @@ async function main() {
   check('where the arrows do nothing', shown(), 'https://cdn.test/thumb.png,0,0');
   press('Escape');
   // smaller ones are the icons of the embed, and nothing has a size here
-  viewer.all('discord-embed img').forEach((image) => {
+  viewer.all('.dmsg-embed img').forEach((image) => {
     Object.defineProperty(image, 'getBoundingClientRect', { value: () => ({ width: 80 }) });
   });
-  clickOn(viewer.one('discord-embed .wide'));
+  clickOn(viewer.one('.dmsg-embed .wide'));
   check('the image of an embed goes without its thumbnail', shown(), 'https://cdn.test/wide.png,0,0');
   press('Escape');
-  clickOn(viewer.one('.discord-embed-thumbnail'));
+  clickOn(viewer.one('.dmsg-embed-thumbnail'));
   check('which opens on its own', shown(), 'https://cdn.test/small.png,0,0');
   press('Escape');
   clickOn(viewer.one('#second img'));
@@ -3418,7 +3435,7 @@ async function main() {
   // what can be copied of a message
   const actionsDom = dom(
     `<body><div data-channel-url="https://discord.com/channels/1/2"></div><discord-messages>
-    <discord-message id="m-10"><div class="discord-message-body"><span class="discord-message-markup">Hi <discord-mention type="user">@Mia</discord-mention> in <discord-mention type="channel"><svg></svg>help</discord-mention> <discord-custom-emoji name="party"><img alt="x"></discord-custom-emoji><discord-custom-emoji name="🎉"><img alt="x"></discord-custom-emoji><br>see <a href="https://a.test/x">this</a> or <a href="https://b.test/">https://b.test</a><ol start="3"><li>three</li><li>four</li></ol><ul><li>dot</li></ul><discord-code-block><code>code</code></discord-code-block>end<span class="discord-message-edited">(edited)</span><details class="discord-thread-messages" data-thread-id="77"><summary>1 message</summary><discord-messages><discord-message id="m-11"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-messages></details></span></div></discord-message>
+    <discord-message id="m-10"><div class="discord-message-body"><span class="discord-message-markup">Hi <span class="dmsg-mention" data-user-id="1">@Mia</span> in <span class="dmsg-mention" data-channel-id="2"><svg></svg>help</span> <img class="dmsg-emoji" alt=":party:"><img class="dmsg-emoji" alt="🎉"><br>see <a href="https://a.test/x">this</a> or <a href="https://b.test/">https://b.test</a><ol start="3"><li>three</li><li>four</li></ol><ul><li>dot</li></ul><pre class="dmsg-code-block"><code>code</code></pre>end<span class="discord-message-edited">(edited)</span><details class="discord-thread-messages" data-thread-id="77"><summary>1 message</summary><discord-messages><discord-message id="m-11"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-messages></details></span></div></discord-message>
     <discord-message id="m-12"><div class="discord-message-body"><span class="discord-message-markup"></span></div></discord-message>
     <discord-system-message id="m-13">started a thread<discord-message id="m-14"><div class="discord-message-body"><span class="discord-message-markup">inside</span></div></discord-message></discord-system-message>
     <discord-message id="other"></discord-message>
@@ -3577,7 +3594,7 @@ async function main() {
   const personDom = dom(
     `<body><span class="discord-transcript-header-guild">Card &lt;Guild&gt;</span><script type="application/json" class="discord-transcript-profile-cards">${JSON.stringify(cardData)}</script>
     ${cardOf({ id: mia.id, name: 'Mia' }, names())}${cardOf({ id: mia.id, name: 'Mia' }, names())}
-    ${cardOf({ id: '55', name: 'News' }, `${names('<span class="discord-application-tag">Bot</span>')}<discord-mention data-user-id="9">@Leo</discord-mention><discord-mention data-user-id="toString">@Odd</discord-mention><discord-mention type="role">@Role</discord-mention>`)}
+    ${cardOf({ id: '55', name: 'News' }, `${names('<span class="discord-application-tag">Bot</span>')}<span class="dmsg-mention" data-user-id="9">@Leo</span><span class="dmsg-mention" data-user-id="toString">@Odd</span><span class="dmsg-mention" data-role-id="3">@Role</span>`)}
     <ul><li class="discord-transcript-members-row" data-user-id="${mia.id}" tabindex="0">Mia</li></ul>
     <div class="discord-transcript-result"><span class="discord-author-username">copy</span></div></body>`
   );
@@ -3618,7 +3635,7 @@ async function main() {
   check('an avatar opens it too', cardOpen(), true);
   press2('ul');
   check('and a click elsewhere closes it', cardOpen(), false);
-  press2('discord-mention[data-user-id="9"]');
+  press2('.dmsg-mention[data-user-id="9"]');
   check(
     'a mention opens the card of who it names',
     `${partOf('name')?.textContent},${partOf('username')?.textContent}`,
@@ -3626,13 +3643,13 @@ async function main() {
   );
   personDom.fire(personDom.doc, 'keydown', keyInit('Escape'));
   check('Escape closes it', cardOpen(), false);
-  press2('discord-mention[data-user-id="toString"]');
+  press2('.dmsg-mention[data-user-id="toString"]');
   check(
     'someone the page knows nothing about has only a name',
     `${partOf('name')?.textContent},${partOf('username')}`,
     'Odd,null'
   );
-  press2('discord-mention[type="role"]');
+  press2('.dmsg-mention[data-role-id]');
   check('a role has no card', cardOpen(), false);
   press2('.discord-transcript-result .discord-author-username');
   check('nor has a name in a result', cardOpen(), false);
@@ -4328,8 +4345,7 @@ async function main() {
   const mentionHtml = hydratedMentions.replace(/<!--[^>]*-->/g, '');
   check(
     'everyone and here show a single @',
-    ['@everyone</discord-mention>', '@here</discord-mention>'].every((text) => mentionHtml.includes(text)) &&
-      !mentionHtml.includes('@@'),
+    ['@everyone</span>', '@here</span>'].every((text) => mentionHtml.includes(text)) && !mentionHtml.includes('@@'),
     true
   );
 
@@ -4356,8 +4372,12 @@ async function main() {
       returnType: ExportReturnType.String,
       callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => role as never },
     });
-  check('a coloured role tints its mention', (await roleMention(coloured)).includes('color="#2ecc71"'), true);
-  check('a role without a colour does not paint it black', (await roleMention(plainRole)).includes('color='), false);
+  check('a coloured role tints its mention', (await roleMention(coloured)).includes('style="color:#2ecc71'), true);
+  check(
+    'a role without a colour does not paint it black',
+    (await roleMention(plainRole)).includes('<span class="dmsg-mention dmsg-mention--colored"'),
+    false
+  );
 
   const memberOf = (id: string, roles: string[], extra: Record<string, unknown> = {}) =>
     (guild.members as any)._add({
@@ -4495,7 +4515,7 @@ async function main() {
   const nicknameMention = await render([message({ content: 'hi <@100000000000000063>' })]);
   check(
     'a mention of a server member shows their nickname',
-    /discord-mention[^>]*>Server Nick</.test(nicknameMention),
+    /class="dmsg-mention"[^>]*>@(<!-- -->)?Server Nick</.test(nicknameMention),
     true
   );
 
@@ -4675,7 +4695,13 @@ async function main() {
     true
   );
   check('a single boost', events.includes('<i>Alice</i> just boosted the server!</discord-system-message>'), true);
-  check('security actions say until when', /enabled security actions until [^]*?1797552000[^]*?\./.test(events), true);
+  check(
+    'security actions say until when',
+    /enabled security actions until (<!-- -->)?<span class="discord-system-date"><span class="dmsg-markdown"><time [^>]*datetime="2026-12-18[^>]*>[^<]*<\/time><\/span><\/span>\./i.test(
+      events
+    ),
+    true
+  );
   check('a raid report', events.includes('<i>Alice</i> reported a raid in Test Guild.'), true);
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -4749,7 +4775,7 @@ async function main() {
   {
     const emojiOf = (content: string) =>
       parseMarkdown(content)
-        .map((node) => (node.type === 'unicodeEmoji' ? parseDiscordEmoji(node) : node.type))
+        .map((node) => (node.type === 'unicodeEmoji' ? emojiUrl(node) : node.type))
         .join(' ');
     const image = (codepoints: string) =>
       'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/' + codepoints + '.svg';
@@ -4775,7 +4801,9 @@ async function main() {
     const html = (await render([message({ content: 'x\n10. a\n11. <b>\n- <id:customize>' })])).replace(/<!-- -->/g, '');
     check(
       'the numbers get the room the client gives them',
-      html.includes('<ol class="discord-list" start="10" style="margin-left:1.6em"><li>a</li><li>&lt;b&gt;</li><li>'),
+      html.includes(
+        '<ol class="dmsg-list dmsg-list--ordered" start="10" style="margin-left:1.6em"><li class="dmsg-list-item">a</li>'
+      ),
       true
     );
     check('the id Discord writes for server pages', html.includes('</svg>Channels &amp; Roles</span>'), true);
@@ -5054,12 +5082,12 @@ async function main() {
   const mediaOf = (width: number, height: number) => ({ url: 'https://cdn.test/media.png', width, height });
   const embedHtml = async (embed: Record<string, unknown>, content = '', resolve?: () => string | null) =>
     render([message({ content, embeds: [embed] })], resolve);
-  const embedTag = (html: string) => /<discord-embed\b[^>]*>/.exec(html)?.[0] ?? '';
+  const embedTag = (html: string) => /<article class="dmsg-embed"[^>]*>/.exec(html)?.[0] ?? '';
   const embedWidth = async (width: number, height: number) =>
-    /--dt-embed-width:(\d+px)/.exec(embedTag(await embedHtml({ type: 'rich', image: mediaOf(width, height) })))?.[1];
-  // the widths of the client, without the four pixels of its coloured border
-  check('a wide image is fitted by its width', await embedWidth(800, 400), '428px');
-  check('a tall one by its height', await embedWidth(416, 378), '359px');
+    /--dmsg-embed-width:(\d+px)/.exec(embedTag(await embedHtml({ type: 'rich', image: mediaOf(width, height) })))?.[1];
+  // the widths of the client, borders included
+  check('a wide image is fitted by its width', await embedWidth(800, 400), '432px');
+  check('a tall one by its height', await embedWidth(416, 378), '363px');
   check('a small one does not narrow the embed', await embedWidth(120, 90), undefined);
   check(
     'nor does one whose size is not known',
@@ -5067,52 +5095,57 @@ async function main() {
     false
   );
 
-  const richThumb = embedTag(await embedHtml({ type: 'rich', thumbnail: mediaOf(300, 300) }));
+  const imagesOf = async (embed: Record<string, unknown>) =>
+    [...(await embedHtml(embed)).matchAll(/<img class="dmsg-embed-(thumbnail|image)"/g)].map(([, name]) => name).join();
   check(
     'the thumbnail a bot set stays small',
-    `${richThumb.includes('thumbnail="')},${richThumb.includes(' image="')}`,
-    'true,false'
+    await imagesOf({ type: 'rich', thumbnail: mediaOf(300, 300) }),
+    'thumbnail'
   );
-  const article = embedTag(await embedHtml({ type: 'article', title: 'Page', thumbnail: mediaOf(1200, 630) }));
   check(
     'the one of a page is its large image',
-    `${article.includes('thumbnail="')},${article.includes(' image="')}`,
-    'false,true'
+    await imagesOf({ type: 'article', title: 'Page', thumbnail: mediaOf(1200, 630) }),
+    'image'
   );
 
   const titled = async (title: string, name = 'x', url?: string) =>
     (await embedHtml({ type: 'rich', title, url, fields: [{ name, value: 'v' }] })).replaceAll('<!-- -->', '');
-  const titleOf = (html: string) =>
-    /class="discord-embed-title"><span class="discord-embed-description">(.*?)<\/span><\/div>/.exec(html)?.[1] ?? '';
+  const titleOf = (html: string) => /class="dmsg-embed-title">(.*?)<\/div>/.exec(html)?.[1] ?? '';
   const styledTitle = titleOf(await titled('<:gg:1427009000000000001> **Bold**'));
   check(
     'the title of an embed draws its emoji and its style',
-    /<discord-custom-emoji name="gg"[^>]*embed-emoji.*<discord-bold>Bold/.test(styledTitle),
+    /<img class="dmsg-emoji"[^>]*alt=":gg:"[^>]*> <strong class="dmsg-strong">Bold/.test(styledTitle),
     true
   );
   check(
     'a block or a mention in it is only text',
     titleOf(await titled('# 1. <@1> https://a.test')),
-    '# 1. &lt;@1&gt; https://a.test'
+    '<span class="dmsg-markdown"># 1. &lt;@1&gt; https://a.test</span>'
   );
   check(
     'its link goes around it',
-    titleOf(await titled('Go', 'x', 'https://a.test/')).startsWith('<a href="https://a.test/"'),
+    titleOf(await titled('Go', 'x', 'https://a.test/')).startsWith(
+      '<a class="dmsg-embed-title-link" href="https://a.test/"'
+    ),
     true
   );
-  check('but not to a script', titleOf(await titled('Go', 'x', 'javascript:alert(1)')), 'Go');
+  check(
+    'but not to a script',
+    titleOf(await titled('Go', 'x', 'javascript:alert(1)')),
+    '<span class="dmsg-markdown">Go</span>'
+  );
   check(
     'the name of a field has its style too',
-    (await titled('t', '**Data**')).includes('class="discord-field-title"><discord-bold>Data</discord-bold></div>'),
+    /class="dmsg-embed-field-name"><span [^>]*><strong [^>]*>Data</.test(await titled('t', '**Data**')),
     true
   );
   const oneLetter = await render([message({ content: 'x <:_:1427009000000000001>' })]);
-  check('an emoji can have a name of one character', oneLetter.includes('<discord-custom-emoji name="_"'), true);
+  check('an emoji can have a name of one character', oneLetter.includes('alt=":_:"'), true);
   const times = await render([message({ content: '<t:1746359258> <t:1746359258:R>' })]);
   check(
     'a time without a format is a date and an hour',
-    (times.match(/format="\w"/g) ?? []).join(),
-    'format="f",format="R"'
+    [...times.matchAll(/<time [^>]*data-dmsg-format="(\w)"/g)].map(([, format]) => format).join(),
+    'f,R'
   );
 
   const siteVideo = {
@@ -5125,14 +5158,16 @@ async function main() {
     video: { url: 'https://video.test/embed', width: 1280, height: 720 },
   };
   const siteVideoHtml = await embedHtml(siteVideo);
-  check('a video has the name of its site', embedTag(siteVideoHtml).includes('provider="Video Site"'), true);
+  check('a video has the name of its site', /class="dmsg-embed-provider">Video Site</.test(siteVideoHtml), true);
   check('and not what it says of itself', siteVideoHtml.includes('said of itself'), false);
   check(
     'its picture goes to the page that plays it',
-    /<a href="https:\/\/video\.test\/watch"[^>]*><img class="discord-embed-image"/.test(siteVideoHtml),
+    /<a class="dmsg-embed-video" href="https:\/\/video\.test\/watch"[^>]*><img class="dmsg-embed-image"/.test(
+      siteVideoHtml
+    ),
     true
   );
-  check('and is not a thumbnail as well', embedTag(siteVideoHtml).includes('thumbnail='), false);
+  check('and is not a thumbnail as well', siteVideoHtml.includes('<img class="dmsg-embed-thumbnail"'), false);
   const badVideo = await embedHtml({ ...siteVideo, url: 'javascript:alert(1)', video: { url: 'javascript:alert(2)' } });
   check('but never to a script', badVideo.includes('javascript:'), false);
   const fileVideo = await embedHtml({
@@ -5149,7 +5184,7 @@ async function main() {
   const bare = await embedHtml(imageLink, 'https://pics.test/cat.png');
   check(
     'a link to an image is the image, without a box',
-    `${bare.includes('<discord-embed ')},${bare.includes('class="discord-embed-bare"')}`,
+    `${embedTag(bare) !== ''},${bare.includes('class="dmsg-embed-bare"')}`,
     'false,true'
   );
   check('in the place of the link', bare.includes('class="discord-embed-source"'), true);
@@ -5165,7 +5200,7 @@ async function main() {
   );
   check(
     'and when the image was left out',
-    (await embedHtml(imageLink, 'https://pics.test/cat.png', () => null)).includes('class="discord-embed-bare"'),
+    (await embedHtml(imageLink, 'https://pics.test/cat.png', () => null)).includes('class="dmsg-embed-bare"'),
     false
   );
   const gifHtml = await embedHtml({
@@ -5204,12 +5239,12 @@ async function main() {
       (await page('a 1\uFE0F\u20E3')).includes('/svg/31-20e3.svg'),
       true
     );
-    const halves = async (content: string) =>
-      [...(await page(content)).matchAll(/<discord-time [^>]*format="(\w)"/g)].map(([, format]) => format).join();
+    const formats = async (content: string) =>
+      [...(await page(content)).matchAll(/<time [^>]*data-dmsg-format="(\w)"/g)].map(([, format]) => format).join();
     check(
       'the dates in the styles Discord added, without and with the seconds',
-      [await halves('<t:1618953630:s>'), await halves('<t:1618953630:S>')].join(' '),
-      'd,t d,T'
+      [await formats('<t:1618953630:s>'), await formats('<t:1618953630:S>')].join(' '),
+      's S'
     );
     check(
       'a joined emoji without its selectors has the file of the whole one',
@@ -5222,25 +5257,27 @@ async function main() {
         '\u{1F469}\u200D\u{1F4BB}',
         '\u{1F441}\u200D\u{1F5E8}',
       ]
-        .map((name) => parseDiscordEmoji({ name }).split('/').pop())
+        .map((name) => emojiUrl({ name }).split('/').pop())
         .join(' '),
       '1f468-200d-2695-fe0f.svg 1f3f3-fe0f-200d-1f308.svg 2764-fe0f-200d-1f525.svg ' +
         '1f926-1f3fd-200d-2642-fe0f.svg 1f3f4-200d-2620-fe0f.svg 1f469-200d-1f4bb.svg 1f441-200d-1f5e8.svg'
     );
     check(
       'a quote with nothing in it is a line tall',
-      /<discord-quote\b[^>]*><br\/><\/discord-quote>b/.test(await page('a\n> \nb')),
+      /<blockquote [^>]*><br\/><\/blockquote><\/div>b/.test(await page('a\n> \nb')),
       true
     );
     const disguised = await page('[https://a.example](https://b.example)');
     check(
       'a link that shows another address does not hide where it leads',
-      [...disguised.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)</g)].map(([, href, text]) => href + ' ' + text).join(),
+      [...disguised.matchAll(/<a class="dmsg-link" href="([^"]*)"[^>]*>([^<]*)</g)]
+        .map(([, href, text]) => href + ' ' + text)
+        .join(),
       'https://a.example https://a.example,https://b.example https://b.example'
     );
     check(
       'a quote keeps the blank line it ends in',
-      (await page('> a\n> \nb')).includes('a<br/><br/></discord-quote>b'),
+      (await page('> a\n> \nb')).includes('a<br/><br/></blockquote></div>b'),
       true
     );
     const preview = (await render([replyTo({ ...olderMessage, content: '> a\nb' })])).replace(/<!-- -->/g, '');

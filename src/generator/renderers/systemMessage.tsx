@@ -1,10 +1,11 @@
 import { DiscordReaction, DiscordReactions, DiscordSystemMessage } from '../discordComponents';
 import { MessageType, type GuildMember, type Message, type User } from 'discord.js';
+import { emojiUrl } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
-import MessageContent, { RenderType } from './content';
-import { emptyMessageLabel, formatDate, threadNotice, parseDiscordEmoji } from '../../utils/utils';
+import MessageContent from './content';
+import { emptyMessageLabel, formatDate, threadNotice } from '../../utils/utils';
 import { ThreadMessages } from './threadMessages';
 
 type SystemIcon = 'join' | 'leave' | 'call' | 'missed-call' | 'boost' | 'edit' | 'thread' | 'pin' | 'alert';
@@ -118,7 +119,7 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
             <DiscordReaction
               key={`${message.id}r${id}`}
               name={reaction.emoji.name!}
-              emoji={parseDiscordEmoji(reaction.emoji)}
+              emoji={emojiUrl(reaction.emoji)}
               count={reaction.count}
             />
           ))}
@@ -231,10 +232,9 @@ const SYSTEM_LINES: Partial<Record<MessageType, SystemLineRenderer>> = {
     return (
       <>
         enabled security actions until{' '}
-        <MessageContent
-          content={`<t:${Math.floor(until / 1000)}:f>`}
-          context={{ ...context, type: RenderType.NORMAL }}
-        />
+        <span className="discord-system-date">
+          <MessageContent content={`<t:${Math.floor(until / 1000)}:f>`} context={context} />
+        </span>
         .
       </>
     );
@@ -369,7 +369,8 @@ export async function ThreadPreviewBox({ message, context }: { message: Message;
               {last.content ? (
                 <MessageContent
                   content={last.content.length > 128 ? last.content.substring(0, 125) + '...' : last.content}
-                  context={{ ...context, type: RenderType.REPLY }}
+                  context={context}
+                  mode="reply"
                 />
               ) : (
                 <em>{emptyMessageLabel(last)}</em>

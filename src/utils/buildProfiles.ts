@@ -1,5 +1,5 @@
 import { type GuildMember, type Message, type User, UserFlags } from 'discord.js';
-import { parseDiscordEmoji } from './utils';
+import { emojiUrl } from 'discord-message-react';
 import { commandInvocation } from './commandInvocation';
 
 export type Profile = {
@@ -71,7 +71,7 @@ export function roleColor(member: GuildMember | null | undefined): string | unde
 function roleIcon(member: GuildMember | null) {
   const role = member?.roles.icon;
   if (!role) return {};
-  const icon = role.iconURL() ?? (role.unicodeEmoji ? parseDiscordEmoji({ name: role.unicodeEmoji }) : null);
+  const icon = role.iconURL() ?? (role.unicodeEmoji ? emojiUrl({ name: role.unicodeEmoji }) : null);
   return icon ? { roleIcon: icon, roleName: role.name } : {};
 }
 

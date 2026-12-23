@@ -1,7 +1,7 @@
 import { DiscordTime } from '../discordComponents';
 import type { Poll } from 'discord.js';
+import { emojiUrl } from 'discord-message-react';
 import React from 'react';
-import { parseDiscordEmoji } from '../../utils/utils';
 
 /**
  * Renders a poll with its results.
@@ -35,7 +35,7 @@ export default function DiscordPoll({ poll }: { poll: Poll }) {
               <div className="discord-poll-content">
                 {answer.emoji?.name && (
                   <span className="discord-poll-emoji">
-                    <img src={parseDiscordEmoji(answer.emoji)} alt={answer.emoji.name} />
+                    <img src={emojiUrl(answer.emoji)} alt={answer.emoji.name} />
                   </span>
                 )}
                 {answer.text && <span className="discord-poll-text">{answer.text}</span>}

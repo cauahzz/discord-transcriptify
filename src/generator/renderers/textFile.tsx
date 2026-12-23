@@ -1,5 +1,6 @@
 import React from 'react';
-import { DiscordCodeBlock } from '../discordComponents';
+import { CodeBlock, DiscordProvider } from 'discord-message-react';
+import { highlight } from 'discord-message-react/highlight';
 import { extensionOf, previewOf, type TextFileData } from '../../utils/textFiles';
 import { formatBytes } from '../../utils/utils';
 import { FileDownload, FileName } from './attachment';
@@ -21,7 +22,9 @@ export function TextFileCard({
   return (
     <div className="discord-text-file" slot="attachment">
       <div className="discord-text-file-content">
-        <DiscordCodeBlock language={extensionOf(name)} code={text} />
+        <DiscordProvider highlight={highlight}>
+          <CodeBlock language={extensionOf(name)} code={text} />
+        </DiscordProvider>
         {rest && <div className="discord-text-file-rest">{rest}</div>}
       </div>
       <div className="discord-text-file-footer">

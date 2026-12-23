@@ -6,6 +6,19 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Text and embeds are drawn by React components of our own, in the package
+  [discord-message-react](https://github.com/cauahzz/discord-transcriptify/tree/main/packages/react), instead of
+  the web components of discord-components. They no longer wait for a script to have their final shape.
+- They were compared with the client again. Headings have its sizes and the space around them, quotes and small
+  text their grey, code its colors, embeds their padding, and each kind of channel has its icon in a mention.
+- The date in the footer of an embed is written in the language and the time zone of whoever reads the page, with
+  today and yesterday by their name.
+
+If you style or read the page from outside, the elements inside a message have new names: `.dmsg-embed` and not
+`discord-embed`, `.dmsg-mention` and not `discord-mention`, and so on.
+
 ## [1.5.1] - 2026-12-22
 
 ### Changed

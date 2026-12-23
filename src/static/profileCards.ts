@@ -39,7 +39,7 @@ export const enableProfileCards = String.raw`
 
   /** whose card a click asks for, and the message it was in when it is about the author */
   const personOf = (target) => {
-    const mention = target.closest('discord-mention[data-user-id]');
+    const mention = target.closest('.dmsg-mention[data-user-id]');
     if (mention) return { anchor: mention, id: mention.getAttribute('data-user-id'), name: mention.textContent.trim().replace(/^@/, '') };
     const row = target.closest('.discord-transcript-members-row[data-user-id]');
     const name = row || target.closest('.discord-author-username, .discord-author-avatar img');

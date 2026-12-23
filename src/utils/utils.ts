@@ -1,5 +1,4 @@
-import { MessageFlags, type APIMessageComponentEmoji, type Emoji, type Message } from 'discord.js';
-import twemoji from 'twemoji';
+import { MessageFlags, type Message } from 'discord.js';
 
 export function isDefined<T>(value: T | undefined | null): value is T {
   return value !== undefined && value !== null;
@@ -44,26 +43,6 @@ export function formatBytes(bytes: number, decimals = 2) {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
 
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-}
-
-// the emoji the client draws, at a version that never changes on the CDN
-const EMOJI_IMAGES = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg';
-
-// a character that is text by itself, with neither the selector nor the skin tone that makes it an emoji
-const UNSELECTED = /(?!\p{Emoji_Presentation})\p{Emoji}(?![\uFE0F\p{Emoji_Modifier}])/gu;
-
-export function parseDiscordEmoji(emoji: Emoji | APIMessageComponentEmoji) {
-  if (emoji.id) {
-    return `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}`;
-  }
-
-  // the files of joined emoji keep the variation selectors in their names, except for the eye in a speech bubble
-  const keepsSelectors = emoji.name!.includes('\u200D') && !emoji.name!.startsWith('\u{1F441}');
-  const codepoints = twemoji.convert
-    .toCodePoint(keepsSelectors ? emoji.name!.replace(UNSELECTED, '$&\uFE0F') : emoji.name!.replace(/\uFE0F/g, ''))
-    .toLowerCase();
-
-  return `${EMOJI_IMAGES}/${codepoints}.svg`;
 }
 
 /** Reads a stream to the end and returns its content in a single buffer. */

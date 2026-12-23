@@ -9,17 +9,17 @@ import {
   DiscordTime,
 } from '../discordComponents';
 import { MessageFlags, MessageReferenceType, type Message as MessageType } from 'discord.js';
+import { emojiUrl, isBareEmbed } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName } from '../../utils/buildProfiles';
-import { isBareEmbed } from '../../utils/embeds';
 import { commandInvocation } from '../../utils/commandInvocation';
 import { continuesGroup } from '../../utils/messageGroups';
-import { emptyMessageLabel, formatDate, threadNotice, hasFlag, parseDiscordEmoji } from '../../utils/utils';
+import { emptyMessageLabel, formatDate, threadNotice, hasFlag } from '../../utils/utils';
 import { Attachments } from './attachment';
 import ComponentRow from './components';
 import DiscordPoll from './poll';
-import MessageContent, { RenderType } from './content';
+import MessageContent from './content';
 import { DiscordEmbed } from './embed';
 import { Invites } from './invite';
 import MessageReply from './reply';
@@ -53,13 +53,8 @@ async function MessageBody({
   const column = isComponentsV2 ? 'discord-components-v2' : undefined;
   // the client shows the image in the place of its link; the stylesheet does it, so an image that was left out keeps the link
   const isOnlyMedia =
-    source.embeds.length === 1 && isBareEmbed(source.embeds[0]) && ONLY_LINK.test(source.content.trim());
-  const content = (
-    <MessageContent
-      content={source.content}
-      context={{ ...context, type: message.webhookId ? RenderType.WEBHOOK : RenderType.NORMAL }}
-    />
-  );
+    source.embeds.length === 1 && isBareEmbed(source.embeds[0].data) && ONLY_LINK.test(source.content.trim());
+  const content = <MessageContent content={source.content} context={context} />;
 
   const components = source.components.map((component, id) => (
     <ComponentRow
@@ -95,7 +90,7 @@ async function MessageBody({
 
       {!isComponentsV2 &&
         source.embeds.map((embed, id) => (
-          <DiscordEmbed embed={embed} context={{ ...context, index: id, message, inline }} key={id} />
+          <DiscordEmbed embed={embed} context={context} message={message} inline={inline} key={id} />
         ))}
 
       {components.length > 0 &&
@@ -178,7 +173,7 @@ export default async function DiscordMessage({
             <DiscordReaction
               key={`${message.id}r${id}`}
               name={reaction.emoji.name!}
-              emoji={parseDiscordEmoji(reaction.emoji)}
+              emoji={emojiUrl(reaction.emoji)}
               count={reaction.count}
             />
           ))}
@@ -214,7 +209,8 @@ export default async function DiscordMessage({
                 content={
                   threadLast.content.length > 128 ? threadLast.content.substring(0, 125) + '...' : threadLast.content
                 }
-                context={{ ...context, type: RenderType.REPLY }}
+                context={context}
+                mode="reply"
               />
             </DiscordThreadMessage>
           ) : (

@@ -8,8 +8,9 @@ import {
   type MessageActionRowComponent,
   type TopLevelComponent,
 } from 'discord.js';
+import { emojiUrl } from 'discord-message-react';
 import React from 'react';
-import { formatBytes, parseDiscordEmoji } from '../../utils/utils';
+import { formatBytes } from '../../utils/utils';
 import { FileCard } from './attachment';
 import DiscordSelectMenu from './components/Select Menu';
 import DiscordContainer from './components/Container';
@@ -19,7 +20,6 @@ import DiscordSeparator from './components/Spacing';
 import DiscordButton from './components/Button';
 import DiscordThumbnail from './components/Thumbnail';
 import MessageContent from './content';
-import { RenderType } from './content';
 import { resolveAttachmentReference } from '../../utils/attachmentReference';
 import { resolveImageUrl } from '../../utils/resolveImage';
 import type { RenderMessageContext } from '..';
@@ -145,7 +145,7 @@ export default function ComponentRow({
     case ComponentType.TextDisplay:
       return (
         <div key={id} className="discord-text-display">
-          <MessageContent content={component.content} context={{ ...context, type: RenderType.NORMAL }} />
+          <MessageContent content={component.content} context={context} />
         </div>
       );
 
@@ -177,7 +177,7 @@ export async function Component({
           type={ButtonStyleMapping[(component as any).style as keyof typeof ButtonStyleMapping] ?? 'secondary'}
           url={(component as any).url ?? undefined}
           disabled={!!(component as any).disabled}
-          emoji={(component as any).emoji ? parseDiscordEmoji((component as any).emoji) : undefined}
+          emoji={(component as any).emoji ? emojiUrl((component as any).emoji) : undefined}
         >
           {(component as any).label}
         </DiscordButton>
