@@ -8,6 +8,9 @@
 
 Both print one `PASS` or `FAIL` line per check and exit with a non-zero code if any check fails.
 
+`npm run test:browser -w discord-message-editor` opens the message editor in the Chrome or Edge that is installed, and
+uses it with a mouse, a keyboard and a finger.
+
 The other two need a bot, and **post to a real channel**. Put `TOKEN` and `CHANNEL` in a `.env` file first:
 
 - `npm run test:typescript` - generates a transcript of `CHANNEL` and posts it there.

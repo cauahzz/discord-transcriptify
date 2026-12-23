@@ -2,6 +2,7 @@ import {
   createKey,
   createPiece,
   findPiece,
+  getPart,
   getText,
   locate,
   replacePiece,
@@ -71,9 +72,30 @@ export function duplicatePiece(root: Piece, key: string, allow?: Allow): Result 
   return insertPiece(root, withNewKeys(from.piece), place, allow);
 }
 
+// what Discord answers with next to an address is about the file that was there, and it would still be drawn
+const TIED_TO_ADDRESS: Readonly<Record<string, readonly string[]>> = {
+  icon_url: ['proxy_icon_url'],
+  url: [
+    ...['proxy_url', 'width', 'height', 'content_type', 'placeholder', 'placeholder_version'],
+    ...['attachment_id', 'loading_state'],
+  ],
+};
+
+function tiedTo(piece: Piece, part: string): string[] {
+  const steps = part.split('.');
+  const name = steps.pop()!;
+  const beside = (TIED_TO_ADDRESS[name] ?? []).map((tied) => [...steps, tied].join('.'));
+  const isFile = piece.kind === 'file' && part === 'file.url';
+  return (isFile ? [...beside, 'name', 'size'] : beside).filter((tied) => getPart(piece, tied) !== undefined);
+}
+
 /** Changes a part of a piece, such as `label` or `author.name`; `undefined` takes the part out. */
 export function updatePiece(root: Piece, key: string, part: string, value: unknown): Piece {
-  return replacePiece(root, key, (piece) => ({ ...piece, data: setPart(piece.data, part, value) }));
+  return replacePiece(root, key, (piece) => {
+    const stale = getPart(piece, part) === value ? [] : tiedTo(piece, part);
+    const data = stale.reduce((rest, tied) => setPart(rest, tied, undefined), piece.data);
+    return { ...piece, data: setPart(data, part, value) };
+  });
 }
 
 /** Puts another piece in the place of one, as a button where the image of a section was. */

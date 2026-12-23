@@ -119,10 +119,10 @@ export function canPlace(root: Piece, piece: Piece, place: Place, allow?: Allow)
   return null;
 }
 
-// its row goes with it
+// taking out the last button of a row takes out the row
 const isLastOfRow = (parent: Piece) => parent.kind === 'row' && parent.slots.components.length === 1;
 
-// they are only the way Discord writes the pieces inside them
+// allowed whenever one of these is, since Discord needs them around it
 const FOLLOWS: Partial<Record<Kind, readonly Kind[]>> = { row: ['button', 'select'], media: ['gallery'] };
 
 /** Whether the page takes a kind at all. */

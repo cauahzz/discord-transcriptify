@@ -13,7 +13,7 @@ import React, {
 import {
   findPiece,
   nearestLine,
-  newPiece,
+  newPieceFor,
   type DropLine,
   type NewKind,
   type Piece,
@@ -22,7 +22,7 @@ import {
 import { openNew } from '../actions.js';
 import { useEditorView } from '../context.js';
 import { KindIcon } from '../icons.js';
-import { elementOf, measurePlaces, type MeasuredPlaces } from './measure.js';
+import { elementOf, measurePlaces, scrollerOf, type MeasuredPlaces } from './measure.js';
 
 /** A piece of the message, by its key, or a new one. */
 export type DragSource = { key: string } | { kind: NewKind };
@@ -51,14 +51,6 @@ export function useDrag(): DragView {
   return view;
 }
 
-function scrollerOf(element: Element): Element {
-  for (let around = element.parentElement; around; around = around.parentElement) {
-    const { overflowY } = getComputedStyle(around);
-    if (/auto|scroll/.test(overflowY) && around.scrollHeight > around.clientHeight) return around;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
 /** How fast to scroll for a pointer this near an edge. Faster the nearer it is. */
 function scrollSpeed(y: number, scroller: Element): number {
   const isPage = scroller === document.scrollingElement;
@@ -73,7 +65,7 @@ function scrollSpeed(y: number, scroller: Element): number {
 /** Drags pieces with a mouse, a pen or a finger, and draws what is under the pointer. */
 export function DragLayer({ children }: { children?: ReactNode }) {
   const view = useEditorView();
-  const { editor, root, stage, labels, explain, announce } = view;
+  const { editor, root, stage, labels, explain, refuse, openPart } = view;
   const [drag, setDrag] = useState<DragState | null>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const end = useRef<(() => void) | null>(null);
@@ -100,7 +92,8 @@ export function DragLayer({ children }: { children?: ReactNode }) {
 
       const begin = () => {
         const { root: message } = editor.getState();
-        const piece = 'key' in source ? findPiece(message, source.key) : newPiece(source.kind);
+        const piece =
+          'key' in source ? findPiece(message, source.key) : newPieceFor(message, source.kind, editor.allow);
         if (!piece || !stage.current) return stop();
         window.getSelection()?.removeAllRanges();
         const element = 'key' in source ? elementOf(stage.current, message, source.key) : null;
@@ -144,6 +137,8 @@ export function DragLayer({ children }: { children?: ReactNode }) {
       const onMove = (event: PointerEvent) => {
         // a second finger is not the one that drags
         if (event.pointerId !== pointerId) return;
+        // it was let go somewhere that did not say so, as over another window
+        if (event.buttons === 0) return stop();
         position.current = { x: event.clientX, y: event.clientY };
         if (!session) {
           if (Math.hypot(event.clientX - clientX, event.clientY - clientY) < THRESHOLD) return;
@@ -161,10 +156,10 @@ export function DragLayer({ children }: { children?: ReactNode }) {
         const refusal =
           'key' in source ? editor.move(source.key, dropped.place) : editor.insert(source.kind, dropped.place);
         const piece = editor.getState().selection;
-        if (refusal) announce(explain(refusal));
+        if (refusal) refuse(refusal);
         else if (piece) {
           settle(piece.key);
-          if ('kind' in source) openNew(editor);
+          if ('kind' in source) openNew({ editor, openPart });
         }
       };
 
@@ -176,6 +171,14 @@ export function DragLayer({ children }: { children?: ReactNode }) {
         event.preventDefault();
         event.stopPropagation();
         stop();
+        // the button is still down, and letting it go is not a click either
+        const release = new AbortController();
+        const onEnd = (up: PointerEvent) => {
+          release.abort();
+          if (up.type === 'pointerup') ignoreClick();
+        };
+        window.addEventListener('pointerup', onEnd, { capture: true, signal: release.signal });
+        window.addEventListener('pointercancel', onEnd, { capture: true, signal: release.signal });
       };
       // the end of a drag over the message would also be a click on it
       const ignoreClick = () => {
@@ -206,7 +209,7 @@ export function DragLayer({ children }: { children?: ReactNode }) {
       window.addEventListener('pointercancel', onCancel);
       window.addEventListener('keydown', onKey, true);
     },
-    [editor, root, stage, explain, announce, moveGhost]
+    [editor, root, stage, refuse, openPart, moveGhost]
   );
 
   /** Shows where the piece ended up. */

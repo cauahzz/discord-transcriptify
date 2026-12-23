@@ -10,6 +10,9 @@ import { join } from 'node:path';
 import { ExportReturnType, generateFromMessages, type GenerateFromMessagesOptions } from '../src';
 import { buildShowcase, fillPictures, resolveInvite, resolveTextFile, type DemoKit } from './showcase';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- build.cjs is a CommonJS script
+const { buildPage } = require('../packages/editor/playground/build.cjs') as { buildPage(file: string): string };
+
 const outDir = process.argv[2] ?? join(__dirname, 'out');
 
 const GUILD_ID = '1427000000000000042';
@@ -473,6 +476,7 @@ async function main() {
     writeFileSync(join(outDir, `${name}.html`), html);
     console.log(`${name}.html  ${(html.length / 1024).toFixed(0)} kB`);
   }
+  buildPage(join(outDir, 'editor.html'));
   await client.destroy();
 }
 

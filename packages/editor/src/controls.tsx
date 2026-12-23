@@ -2,6 +2,7 @@
 import React, { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { getPart, getText, TEXT_LIMITS, type Piece, type Problem } from './core/index.js';
 import { useEditorState, useEditorView } from './context.js';
+import { useDraft } from './hooks.js';
 import { Icon, type IconName } from './icons.js';
 import { fill } from './labels.js';
 
@@ -83,7 +84,6 @@ type PartFieldProps = {
   isOptional?: boolean;
 };
 
-/** A text of the piece. */
 export function TextField({
   piece,
   part,
@@ -97,7 +97,7 @@ export function TextField({
   const { editor } = useEditorView();
   const limit = TEXT_LIMITS[piece.kind]?.[part];
   const value = getText(piece, part);
-  const change = (next: string) => editor.update(piece.key, part, next === '' && isOptional ? undefined : next);
+  const change = (next: string) => editor.update(piece.key, part, next === '' && isOptional ? undefined : next, part);
   return (
     <Field piece={piece} part={part} label={label} help={help}>
       {(ids) => (
@@ -137,6 +137,14 @@ export function TextField({
 
 export function NumberField({ piece, part, min, max }: { piece: Piece; part: string; min: number; max: number }) {
   const { editor } = useEditorView();
+  const value = String(Number(getPart(piece, part) ?? 1));
+  const draft = useDraft(value, (text) => {
+    // nothing yet, for someone who is about to write another
+    if (text.trim() === '' || Number.isNaN(Number(text))) return value;
+    const next = Math.round(Number(text));
+    editor.update(piece.key, part, next, part);
+    return String(next);
+  });
   return (
     <Field piece={piece} part={part}>
       {(ids) => (
@@ -145,11 +153,9 @@ export function NumberField({ piece, part, min, max }: { piece: Piece; part: str
           type="number"
           min={min}
           max={max}
-          value={Number(getPart(piece, part) ?? 1)}
-          onChange={(event) => {
-            const value = event.target.valueAsNumber;
-            if (!Number.isNaN(value)) editor.update(piece.key, part, Math.round(value));
-          }}
+          value={draft.text}
+          onChange={(event) => draft.write(event.target.value)}
+          onBlur={draft.end}
           {...ids}
         />
       )}
@@ -197,7 +203,7 @@ export function SwitchField({
   );
 }
 
-export type Choice<T> = { value: T; label: string; icon?: ReactNode; className?: string };
+export type Choice<T> = { value: T; label: string; icon?: ReactNode; className?: string; isDisabled?: boolean };
 
 type ChoicesProps<T> = {
   label: string;
@@ -227,6 +233,7 @@ export function Choices<T extends string | number>({
               name={name}
               className="dmed-hidden"
               checked={choice.value === value}
+              disabled={choice.isDisabled}
               onChange={() => onChange(choice.value)}
             />
             <span className="dmed-choice-face">
@@ -246,12 +253,15 @@ export function ColorField({ piece, part }: { piece: Piece; part: string }) {
   const value = getPart(piece, part);
   const hasColor = typeof value === 'number' && Number.isFinite(value);
   const hex = hasColor ? toHex(value) : '';
-  const [draft, setDraft] = React.useState<string | null>(null);
   const change = (text: string) => {
     const color = /^#?([0-9a-f]{6})$/i.exec(text.trim());
-    if (color) editor.update(piece.key, part, parseInt(color[1], 16));
-    else if (text.trim() === '') editor.update(piece.key, part, undefined);
+    const next = color ? parseInt(color[1], 16) : undefined;
+    // what is typed stays while it is not a color yet
+    if (next === undefined && text.trim() !== '') return hex;
+    editor.update(piece.key, part, next, part);
+    return next === undefined ? '' : toHex(next);
   };
+  const draft = useDraft(hex, change);
   return (
     <Field piece={piece} part={part}>
       {(ids) => (
@@ -270,13 +280,9 @@ export function ColorField({ piece, part }: { piece: Piece; part: string }) {
             spellCheck={false}
             autoComplete="off"
             placeholder={labels.noColor}
-            // what is typed stays while it is not a color yet
-            value={draft ?? hex}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              change(event.target.value);
-            }}
-            onBlur={() => setDraft(null)}
+            value={draft.text}
+            onChange={(event) => draft.write(event.target.value)}
+            onBlur={draft.end}
             {...ids}
           />
           {hasColor && (

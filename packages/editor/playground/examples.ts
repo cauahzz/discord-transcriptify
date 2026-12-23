@@ -6,6 +6,46 @@ export function picture(width: number, height: number, from: string, to: string)
 
 const V2 = 1 << 15;
 
+/** The files that go with the messages, which point at them by their names. */
+export const attachments = [
+  {
+    id: '1',
+    filename: 'picture-1.png',
+    size: 1000,
+    content_type: 'image/png',
+    width: 170,
+    height: 170,
+    url: picture(170, 170, '#35b8a6', '#1d4e89'),
+  },
+  {
+    id: '2',
+    filename: 'picture-2.png',
+    size: 1000,
+    content_type: 'image/png',
+    width: 600,
+    height: 400,
+    url: picture(600, 400, '#f2a65a', '#772f1a'),
+  },
+  {
+    id: '3',
+    filename: 'picture-3.png',
+    size: 1000,
+    content_type: 'image/png',
+    width: 600,
+    height: 400,
+    url: picture(600, 400, '#1d4e89', '#00b2ca'),
+  },
+  {
+    id: '4',
+    filename: 'picture-4.png',
+    size: 1000,
+    content_type: 'image/png',
+    width: 800,
+    height: 300,
+    url: picture(800, 300, '#772f1a', '#f2a65a'),
+  },
+];
+
 export const examples: Record<string, unknown> = {
   empty: { components: [], flags: V2 },
   /** what has a click of its own in Discord, and an image that is not there */
@@ -41,14 +81,14 @@ export const examples: Record<string, unknown> = {
               { type: 10, content: '### Getting started' },
               { type: 10, content: 'Pick your roles and see the [guide](https://example.com/guide) for the rest.' },
             ],
-            accessory: { type: 11, media: { url: picture(170, 170, '#35b8a6', '#1d4e89') } },
+            accessory: { type: 11, media: { url: 'attachment://picture-1.png' } },
           },
           { type: 14, divider: true, spacing: 1 },
           {
             type: 12,
             items: [
-              { media: { url: picture(600, 400, '#f2a65a', '#772f1a') } },
-              { media: { url: picture(600, 400, '#1d4e89', '#00b2ca') } },
+              { media: { url: 'attachment://picture-2.png' } },
+              { media: { url: 'attachment://picture-3.png' } },
               { media: { url: '' } },
             ],
           },
@@ -92,6 +132,8 @@ export const examples: Record<string, unknown> = {
           { name: 'Where', value: 'Main stage', inline: true },
           { name: 'Prize', value: 'A role and a badge' },
         ],
+        image: { url: 'attachment://picture-4.png' },
+        thumbnail: { url: 'attachment://picture-1.png' },
         footer: { text: 'Harbor' },
         timestamp: '2026-12-20T18:00:00.000Z',
       },

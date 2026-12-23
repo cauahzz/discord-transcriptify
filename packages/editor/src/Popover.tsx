@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 
 type PopoverProps = {
   label: string;
@@ -13,12 +13,13 @@ type PopoverProps = {
 export function Popover({ label, style, className, onClose, children }: PopoverProps) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  // before anything in here takes the focus
+  const [opener] = useState(() => document.activeElement);
   useEffect(() => {
     close.current = onClose;
   });
 
   useEffect(() => {
-    const opener = document.activeElement;
     const element = box.current!;
     element.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
     const onPress = (event: PointerEvent) => {
@@ -30,10 +31,11 @@ export function Popover({ label, style, className, onClose, children }: PopoverP
     return () => {
       document.removeEventListener('pointerdown', onPress, true);
       // whoever opened it goes on from where they were, unless they already went elsewhere
+      if (element.isConnected) return;
       if (document.activeElement === document.body && opener instanceof HTMLElement)
         opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [opener]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {

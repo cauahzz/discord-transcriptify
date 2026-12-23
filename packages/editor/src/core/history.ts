@@ -11,7 +11,7 @@ export type History<T> = {
 export const startHistory = <T>(present: T): History<T> => ({ past: [], present, future: [] });
 
 /**
- * A new step.
+ * Adds a step, or goes on with the last one when both have the same tag.
  * @param tag - of a change that goes on, as someone typing in the same text
  */
 export function record<T>(history: History<T>, next: T, tag?: string): History<T> {

@@ -6,4 +6,6 @@ All notable changes to this package are listed here. The format follows
 
 ## [Unreleased]
 
-First version.
+First version: messages with text and embeds, and with Components V2, written on the message itself, with a palette to
+drag from, a panel for the rest, undo, JSON in and out, the limits of Discord, a keyboard and a touch screen, and
+English and Brazilian Portuguese. `discord-message-editor/core` is the same without a screen.

@@ -11,6 +11,7 @@ import {
   MAX_PIECES,
   type Problem,
 } from './core/index.js';
+import { startWriting } from './actions.js';
 import { problemText } from './controls.js';
 import { useEditorState, useEditorView } from './context.js';
 import { Icon } from './icons.js';
@@ -29,7 +30,7 @@ function Meter({ text, count, limit }: { text: string; count: number; limit: num
 
 /** How much of what Discord takes is used, and what is in the way of sending. */
 export function EditorStatus() {
-  const { labels, editor, nameOf, isPreview, setIsPreview } = useEditorView();
+  const { labels, editor, nameOf, isPreview, setIsPreview, openPart } = useEditorView();
   const { root, problems } = useEditorState();
   const [isOpen, setIsOpen] = useState(false);
   const errors = problems.filter(({ level }) => level === 'error');
@@ -41,7 +42,9 @@ export function EditorStatus() {
     setIsOpen(false);
     if (isPreview) setIsPreview(false);
     if (key === root.key && !part) editor.select(null);
-    else editor.select({ key, part, isWriting: isWritten(piece.kind, part) });
+    else if (isWritten(piece.kind, part)) startWriting(editor, piece, part);
+    else if (part) openPart(key, part);
+    else editor.select({ key });
   };
 
   const list = (items: readonly Problem[]) =>

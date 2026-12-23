@@ -39,6 +39,7 @@ export type EditorLabels = {
   notMessage: string;
   modeNotAllowed: string;
   isMixed: string;
+  isCut: string;
 
   drag: string;
   moveUp: string;
@@ -55,6 +56,7 @@ export type EditorLabels = {
   emptyContainer: string;
   unknownPiece: string;
   brokenImage: string;
+  drawingFailed: string;
   writeInMessage: string;
 
   pieces: string;
@@ -78,6 +80,8 @@ export type EditorLabels = {
   emojiHelp: string;
   fileHelp: string;
 
+  /** where a piece is, as in "Row, 1 of 3" */
+  position: string;
   announceSelected: string;
   announceMoved: string;
   announceAdded: string;
@@ -106,7 +110,7 @@ export const en: EditorLabels = {
     container: 'Container',
     unknown: 'Unknown piece',
   },
-  modes: { embeds: 'Embeds', components: 'Components V2' },
+  modes: { embeds: 'Text and embeds', components: 'Components V2' },
   modeSwitch: 'Kind of message',
   formats: {
     bold: 'Bold',
@@ -191,6 +195,8 @@ export const en: EditorLabels = {
     badUrl: 'Not a complete address, as in https://example.com',
     badEmoji: 'Not an emoji Discord knows',
     duplicateId: 'Another piece has the same identifier',
+    duplicateNumber: 'Another piece has the same number in "id"',
+    badValue: 'Discord could not read this value',
     duplicateValue: 'Another option has the same value',
     badRange: 'Does not match the number of options',
     tooMany: '{count}, and Discord takes {limit}',
@@ -228,6 +234,7 @@ export const en: EditorLabels = {
   notMessage: 'This is JSON, but not of a message, an embed or a component.',
   modeNotAllowed: 'This page does not take this kind of message.',
   isMixed: 'Discord does not take embeds and Components V2 in one message, so each went to its own side.',
+  isCut: 'Part of it is of a kind this page does not take, and was left out.',
 
   drag: 'Drag {name}',
   moveUp: 'Move up',
@@ -244,6 +251,7 @@ export const en: EditorLabels = {
   emptyContainer: 'Drop a piece here',
   unknownPiece: 'Unknown piece (type {name})',
   brokenImage: 'This image does not load',
+  drawingFailed: 'This message could not be drawn. Its JSON can still be copied and changed.',
   writeInMessage: 'Write it in the message itself.',
 
   pieces: '{count} of {limit} pieces',
@@ -274,6 +282,7 @@ export const en: EditorLabels = {
   emojiHelp: 'An emoji, or the code of a custom one, as in <:name:123>',
   fileHelp: 'Send a file with this name along with the message.',
 
+  position: '{name}, {count} of {limit}',
   announceSelected: '{name} selected',
   announceMoved: '{name} moved: {place}',
   announceAdded: '{name} added',
@@ -302,7 +311,7 @@ export const ptBR: EditorLabels = {
     container: 'Contêiner',
     unknown: 'Peça desconhecida',
   },
-  modes: { embeds: 'Embeds', components: 'Components V2' },
+  modes: { embeds: 'Texto e embeds', components: 'Components V2' },
   modeSwitch: 'Tipo de mensagem',
   formats: {
     bold: 'Negrito',
@@ -387,6 +396,8 @@ export const ptBR: EditorLabels = {
     badUrl: 'Não é um endereço completo, como https://example.com',
     badEmoji: 'O Discord não conhece esse emoji',
     duplicateId: 'Outra peça tem o mesmo identificador',
+    duplicateNumber: 'Outra peça tem o mesmo número em "id"',
+    badValue: 'O Discord não conseguiria ler este valor',
     duplicateValue: 'Outra opção tem o mesmo valor',
     badRange: 'Não combina com o número de opções',
     tooMany: 'São {count}, e o Discord aceita {limit}',
@@ -424,6 +435,7 @@ export const ptBR: EditorLabels = {
   notMessage: 'Isso é um JSON, mas não de uma mensagem, um embed ou um componente.',
   modeNotAllowed: 'Esta página não aceita esse tipo de mensagem.',
   isMixed: 'O Discord não aceita embeds e Components V2 na mesma mensagem, então cada um foi para o seu lado.',
+  isCut: 'Uma parte é de um tipo que esta página não aceita, e ficou de fora.',
 
   drag: 'Arrastar {name}',
   moveUp: 'Mover para cima',
@@ -440,6 +452,7 @@ export const ptBR: EditorLabels = {
   emptyContainer: 'Solte uma peça aqui',
   unknownPiece: 'Peça desconhecida (tipo {name})',
   brokenImage: 'Esta imagem não carrega',
+  drawingFailed: 'Não foi possível desenhar esta mensagem. O JSON ainda pode ser copiado e alterado.',
   writeInMessage: 'Escreva na própria mensagem.',
 
   pieces: '{count} de {limit} peças',
@@ -476,6 +489,7 @@ export const ptBR: EditorLabels = {
   emojiHelp: 'Um emoji, ou o código de um personalizado, como <:nome:123>',
   fileHelp: 'Envie um arquivo com este nome junto com a mensagem.',
 
+  position: '{name}, {count} de {limit}',
   announceSelected: 'Selecionado: {name}',
   announceMoved: 'Movido: {name}, {place}',
   announceAdded: 'Adicionado: {name}',

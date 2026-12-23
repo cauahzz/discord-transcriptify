@@ -1,11 +1,11 @@
 'use client';
 import React, { useEffect, useRef, type ComponentType } from 'react';
-import { ancestry, findPiece, getPart, getText, isAllowed, type Kind, type Piece } from './core/index.js';
-import { elementOf } from './canvas/measure.js';
-import { IconButton, TextButton } from './controls.js';
+import { ancestry, findPiece, getText, hasContent, type Kind, type Piece } from './core/index.js';
+import { startWriting } from './actions.js';
+import { elementOf, scrollerOf } from './canvas/measure.js';
+import { IconButton } from './controls.js';
 import { useEditorState, useEditorView, type InspectorProps, type Inspectors } from './context.js';
 import { Icon, KindIcon } from './icons.js';
-import { fill } from './labels.js';
 import {
   ButtonInspector,
   ContainerInspector,
@@ -80,33 +80,21 @@ function Outline({ piece, depth = 0 }: { piece: Piece; depth?: number }) {
 
 function MessagePanel({ root }: { root: Piece }) {
   const { editor, labels } = useEditorView();
-  const hasContent = root.kind === 'message' && getPart(root, 'content') !== undefined;
-  const canWrite = root.kind === 'message' && !hasContent && isAllowed('content', editor.allow);
+  const isWritten = hasContent(root);
   const isEmpty = Object.values(root.slots).every((pieces) => pieces.length === 0);
   return (
     <>
       <p className="dmed-help">{labels.nothingSelected}</p>
-      {canWrite && (
-        <TextButton
-          icon="plus"
-          onClick={() => {
-            editor.update(root.key, 'content', '');
-            editor.select({ key: root.key, part: 'content', isWriting: true });
-          }}
-        >
-          {fill(labels.addPiece, { name: labels.parts.content })}
-        </TextButton>
-      )}
-      {(!isEmpty || hasContent) && (
+      {(!isEmpty || isWritten) && (
         <div className="dmed-field">
           <h3 className="dmed-label">{labels.outline}</h3>
-          {hasContent && (
+          {isWritten && (
             <ul className="dmed-outline-list">
               <li>
                 <button
                   type="button"
                   className="dmed-outline-item"
-                  onClick={() => editor.select({ key: root.key, part: 'content', isWriting: true })}
+                  onClick={() => startWriting(editor, root, 'content')}
                 >
                   <KindIcon kind="text" />
                   <span>{labels.parts.content}</span>
@@ -124,23 +112,25 @@ function MessagePanel({ root }: { root: Piece }) {
 
 /** What is selected, and everything about it that is not written in the message. */
 export function EditorInspector() {
-  const { editor, stage, labels, inspectors, nameOf, isPreview } = useEditorView();
+  const { editor, stage, labels, inspectors, nameOf, isPreview, opened } = useEditorView();
   const { root, selection } = useEditorState();
   const panel = useRef<HTMLElement>(null);
   const piece = selection ? findPiece(root, selection.key) : undefined;
   const isMessage = !piece || piece === root;
-  const part = selection?.part;
   const isWriting = selection?.isWriting;
 
-  // someone who chose a part that is changed here finds the cursor in it
+  // as a property, which every version of React leaves alone
   useEffect(() => {
-    if (!part || isWriting || isMessage) return;
-    const field = panel.current?.querySelector(`[data-part="${part}"]`);
+    if (panel.current) panel.current.inert = isPreview;
+  }, [isPreview]);
+
+  // only when someone asked for it: a selection alone leaves the focus where it is
+  useEffect(() => {
+    if (!opened || editor.getState().selection?.key !== opened.key) return;
+    const field = panel.current?.querySelector(`[data-part="${opened.part}"]`);
     field?.closest('details')?.setAttribute('open', '');
-    // what was just being written is not on its way here
-    if (document.activeElement?.closest('.dmed-stage') && !/url$/.test(part)) return;
     field?.querySelector<HTMLElement>('input, textarea')?.focus();
-  }, [selection?.key, part, isWriting, isMessage]);
+  }, [opened, editor]);
 
   // where the panel is a sheet over the page, it does not hide what was just chosen
   useEffect(() => {
@@ -153,9 +143,10 @@ export function EditorInspector() {
     // what is over the piece needs its room too
     const above = box.top - 64;
     const below = box.bottom - sheet + 16;
-    if (below > 0) window.scrollBy({ top: Math.min(below, above) });
-    else if (above < 0) window.scrollBy({ top: above });
-  }, [selection?.key, isMessage]);
+    const scroller = scrollerOf(stage.current);
+    if (below > 0) scroller.scrollBy({ top: Math.min(below, above) });
+    else if (above < 0) scroller.scrollBy({ top: above });
+  }, [selection?.key, isMessage, isWriting]);
 
   const Inspector: ComponentType<InspectorProps> | undefined =
     piece &&
@@ -165,8 +156,8 @@ export function EditorInspector() {
     <aside
       ref={panel}
       className={isMessage ? 'dmed-inspector' : 'dmed-inspector dmed-inspector--piece'}
+      data-writing={isWriting || undefined}
       aria-label={isMessage ? labels.message : nameOf(piece)}
-      inert={isPreview || undefined}
     >
       {!isMessage && (
         <nav className="dmed-trail" aria-label={labels.outline}>

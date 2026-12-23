@@ -19,6 +19,7 @@ import {
   type Mode,
   type SlotRule,
 } from './schema.js';
+import { isDeeperThan, withKnownTypes } from './types.js';
 
 export type ImportErrorCode =
   /** the text is not JSON */
@@ -30,14 +31,14 @@ export type Imported =
   | { ok: true; mode: Mode; drafts: Partial<Record<Mode, Piece>>; /** it had parts of both */ isMixed: boolean }
   | { ok: false; code: ImportErrorCode };
 
-/** Deeper than Discord ever goes. What is below it is kept, and not looked into. */
-const MAX_DEPTH = 8;
+// far deeper than Discord goes, and far from where reading it would run out of stack
+const MAX_DEPTH = 64;
 
 const listOf = (value: unknown): JsonObject[] => (Array.isArray(value) ? value.filter(isObject) : []);
 
-function readPiece(json: JsonObject, kind: Kind, depth: number): Piece {
+function readPiece(json: JsonObject, kind: Kind): Piece {
   const rules = Object.entries(SLOTS[kind]);
-  const slots = rules.map(([slot, rule]) => [slot, readSlot(own(json, slot), slot, rule, kind, depth)] as const);
+  const slots = rules.map(([slot, rule]) => [slot, readSlot(own(json, slot), slot, rule, kind)] as const);
   return createPiece(
     kind,
     without(
@@ -48,17 +49,17 @@ function readPiece(json: JsonObject, kind: Kind, depth: number): Piece {
   );
 }
 
-function readSlot(value: unknown, slot: string, { isSingle }: SlotRule, home: Kind, depth: number): Piece[] {
+function readSlot(value: unknown, slot: string, { isSingle }: SlotRule, home: Kind): Piece[] {
   const items = isSingle ? listOf([value]) : listOf(value);
-  if (slot === 'embeds') return items.map((item) => readPiece(item, 'embed', depth + 1));
-  if (slot === 'fields') return items.map((item) => readPiece(item, 'field', depth + 1));
-  if (slot === 'items') return items.map((item) => readPiece(item, 'media', depth + 1));
-  return items.map((item) => readComponent(item, home, depth + 1));
+  if (slot === 'embeds') return items.map((item) => readPiece(item, 'embed'));
+  if (slot === 'fields') return items.map((item) => readPiece(item, 'field'));
+  if (slot === 'items') return items.map((item) => readPiece(item, 'media'));
+  return items.map((item) => readComponent(item, home));
 }
 
-function readComponent(json: JsonObject, home: Kind, depth: number): Piece {
-  const kind = depth > MAX_DEPTH ? undefined : KIND_OF_TYPE[Number(own(json, 'type'))];
-  return kind ? readPiece(json, kind, depth) : { ...createPiece('unknown', json), home };
+function readComponent(json: JsonObject, home: Kind): Piece {
+  const kind = KIND_OF_TYPE[Number(own(json, 'type'))];
+  return kind ? readPiece(json, kind) : { ...createPiece('unknown', json), home };
 }
 
 const MESSAGE_PARTS = ['content', 'embeds', 'components', 'flags', 'poll', 'attachments', 'sticker_ids'];
@@ -81,11 +82,14 @@ function bodyOf(json: unknown): JsonObject | null {
   return hasAny(json, EMBED_PARTS) ? { embeds: [json] } : null;
 }
 
+// Discord turns these off in a message of Components V2
+const CLASSIC_PARTS = ['content', 'embeds', 'poll', 'sticker_ids'];
+
 const isFilled = (value: unknown) => (Array.isArray(value) ? value.length > 0 : Boolean(value));
 
 /**
- * Opens the JSON of a message. Nothing is put right on the way in: what Discord would refuse is there to be seen and
- * fixed, and what the editor does not know is kept as it came.
+ * Opens the JSON of a message. Only a value of the wrong type is put right on the way in: anything else that Discord
+ * would refuse is there to be seen and fixed, and what the editor does not know is kept as it came.
  * @param json - text, or what was already parsed
  * @param openMode - for what fits either message, as a row of buttons alone
  */
@@ -98,12 +102,13 @@ export function importMessage(json: unknown, openMode: Mode = 'components'): Imp
       return { ok: false, code: 'notJson' };
     }
   }
-  const body = bodyOf(parsed);
-  if (!body) return { ok: false, code: 'notMessage' };
+  const found = isDeeperThan(parsed, MAX_DEPTH) ? null : bodyOf(parsed);
+  if (!found) return { ok: false, code: 'notMessage' };
+  const body = withKnownTypes(found);
 
   const flags = Number(own(body, 'flags')) || 0;
   const components = listOf(own(body, 'components'));
-  const hasClassic = isFilled(own(body, 'content')) || isFilled(own(body, 'embeds'));
+  const hasClassic = CLASSIC_PARTS.some((name) => isFilled(own(body, name)));
   const onlyControls = components.every((component) => [1, 2, 3, 5, 6, 7, 8].includes(Number(own(component, 'type'))));
   const isLayout =
     (flags & COMPONENTS_V2) !== 0 ||
@@ -113,9 +118,9 @@ export function importMessage(json: unknown, openMode: Mode = 'components'): Imp
   const rest = { ...without(body, ['flags']), ...(flags & ~COMPONENTS_V2 ? { flags: flags & ~COMPONENTS_V2 } : {}) };
   if (!isLayout) return { ok: true, mode: 'embeds', drafts: { embeds: readRoot(rest, 'embeds') }, isMixed: false };
 
-  const layout = readRoot(without(rest, ['content', 'embeds']), 'components');
+  const layout = readRoot(without(rest, CLASSIC_PARTS), 'components');
   if (!hasClassic) return { ok: true, mode: 'components', drafts: { components: layout }, isMixed: false };
-  const classic = Object.fromEntries(Object.entries(body).filter(([name]) => name === 'content' || name === 'embeds'));
+  const classic = Object.fromEntries(Object.entries(body).filter(([name]) => CLASSIC_PARTS.includes(name)));
   return {
     ok: true,
     mode: 'components',
@@ -125,7 +130,7 @@ export function importMessage(json: unknown, openMode: Mode = 'components'): Imp
 }
 
 function readRoot(body: JsonObject, mode: Mode): Piece {
-  const root = readPiece(body, ROOT_KIND[mode], 0);
+  const root = readPiece(body, ROOT_KIND[mode]);
   // someone who copied a button alone has it without its row
   const components = root.slots.components.map((piece) =>
     piece.kind === 'unknown' ? piece : (adapt(piece, root.kind, 'components') ?? piece)
@@ -213,7 +218,12 @@ export function exportMessage(root: Piece): JsonObject {
   return without({ ...json, embeds }, empty);
 }
 
+/** Whether a message has a text of its own, which one with embeds or buttons does not need. */
+export function hasContent(root: Piece): boolean {
+  return root.kind === 'message' && getText(root, 'content').trim() !== '';
+}
+
 /** Whether anything was put in a draft yet. */
 export function isEmptyDraft(root: Piece): boolean {
-  return [...walk(root)].length === 1 && getText(root, 'content').trim() === '';
+  return [...walk(root)].length === 1 && !hasContent(root);
 }

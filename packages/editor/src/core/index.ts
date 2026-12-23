@@ -28,6 +28,7 @@ export {
   drawnMessage,
   exportMessage,
   importMessage,
+  hasContent,
   isEmptyDraft,
   type Imported,
   type ImportErrorCode,
@@ -74,4 +75,4 @@ export {
   type SlotRule,
 } from './schema.js';
 export { sourceOffset } from './sourceOffset.js';
-export { newPiece, type NewKind } from './templates.js';
+export { newPiece, newPieceFor, type NewKind } from './templates.js';

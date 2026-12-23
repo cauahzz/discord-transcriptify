@@ -1,6 +1,7 @@
 'use client';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { COMPONENT_TYPES, getPart, OPTION_LIMITS, optionsOf, type JsonObject } from '../core/index.js';
+import { createKey } from '../core/document.js';
 import { useEditorView, type InspectorProps } from '../context.js';
 import {
   Choices,
@@ -30,16 +31,22 @@ export function SelectInspector({ piece, editor }: InspectorProps) {
   const type = Number(getPart(piece, 'type'));
   const options = optionsOf(piece);
   const isOwnList = type === TYPES.string;
-  const save = (next: JsonObject[]) => editor.update(piece.key, 'options', next);
+  const save = (next: JsonObject[], group?: string) => editor.update(piece.key, 'options', next, group);
+  // an option has no name of its own, and one that is open stays so when it changes places
+  const keys = useRef<string[]>([]);
+  while (keys.current.length < options.length) keys.current.push(createKey());
+  keys.current.length = options.length;
   const problems = useProblems(piece, 'options');
 
-  const changeType = (next: number) => {
-    editor.update(piece.key, 'type', next);
-    // each kind of menu starts with values of its own, and Discord refuses those of another
-    editor.update(piece.key, 'default_values', undefined);
-    if (next === TYPES.string && options.length === 0) save([newOption([])]);
-    if (next !== TYPES.string) editor.update(piece.key, 'options', undefined);
-  };
+  const changeType = (next: number) =>
+    editor.batch(() => {
+      editor.update(piece.key, 'type', next);
+      // each kind of menu has parts of its own, and Discord refuses those of another
+      editor.update(piece.key, 'default_values', undefined);
+      if (next !== TYPES.channel) editor.update(piece.key, 'channel_types', undefined);
+      if (next === TYPES.string && options.length === 0) save([newOption([])]);
+      if (next !== TYPES.string) editor.update(piece.key, 'options', undefined);
+    });
 
   return (
     <>
@@ -59,15 +66,24 @@ export function SelectInspector({ piece, editor }: InspectorProps) {
           <h3 className="dmed-label">{labels.options}</h3>
           {options.map((option, i) => (
             <OptionFields
-              key={i}
+              key={keys.current[i]}
               piece={piece}
               option={option}
               index={i}
-              onChange={(next) => save(options.map((old, j) => (j === i ? next : old)))}
-              onRemove={() => save(options.filter((_, j) => j !== i))}
+              onChange={(next, group) =>
+                save(
+                  options.map((old, j) => (j === i ? next : old)),
+                  group && `options.${i}.${group}`
+                )
+              }
+              onRemove={() => {
+                keys.current.splice(i, 1);
+                save(options.filter((_, j) => j !== i));
+              }}
               onMove={(step) => {
                 const next = [...options];
-                [next[i], next[i + step]] = [next[i + step], next[i]];
+                for (const list of [next, keys.current] as unknown[][])
+                  [list[i], list[i + step]] = [list[i + step], list[i]];
                 save(next);
               }}
               isLast={i === options.length - 1}
@@ -108,7 +124,8 @@ type OptionFieldsProps = {
   option: JsonObject;
   index: number;
   isLast: boolean;
-  onChange: (option: JsonObject) => void;
+  /** @param group - of the text that is being typed */
+  onChange: (option: JsonObject, group?: string) => void;
   onRemove: () => void;
   onMove: (step: -1 | 1) => void;
 };
@@ -118,25 +135,29 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 function OptionFields({ piece, option, index, isLast, onChange, onRemove, onMove }: OptionFieldsProps) {
   const { labels } = useEditorView();
   const name = fill(labels.option, { count: index + 1 });
-  const change = (part: string, value: unknown) =>
+  // one that still has nothing opens by itself, and closes only when asked to
+  const [isOpen, setIsOpen] = useState(textOf(option.label) === '');
+  const change = (part: string, value: unknown, group?: string) =>
     onChange(
-      Object.fromEntries(Object.entries({ ...option, [part]: value }).filter(([, inner]) => inner !== undefined))
+      Object.fromEntries(Object.entries({ ...option, [part]: value }).filter(([, inner]) => inner !== undefined)),
+      group
     );
+  const type = (part: string, value: unknown) => change(part, value, part);
   return (
-    <details className="dmed-option" open={textOf(option.label) === '' || undefined}>
+    <details className="dmed-option" open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
       <summary>
         <Icon name="chevron" />
         <span>{textOf(option.label) || name}</span>
       </summary>
       <div className="dmed-option-fields">
-        <OptionText piece={piece} index={index} part="label" value={option.label} onChange={change} />
-        <OptionText piece={piece} index={index} part="value" value={option.value} onChange={change} />
+        <OptionText piece={piece} index={index} part="label" value={option.label} onChange={type} />
+        <OptionText piece={piece} index={index} part="value" value={option.value} onChange={type} />
         <OptionText
           piece={piece}
           index={index}
           part="description"
           value={option.description}
-          onChange={change}
+          onChange={type}
           isOptional
         />
         <OptionText
@@ -144,7 +165,7 @@ function OptionFields({ piece, option, index, isLast, onChange, onRemove, onMove
           index={index}
           part="emoji"
           value={writeEmoji(option.emoji)}
-          onChange={(part, value) => change(part, readEmoji(textOf(value)))}
+          onChange={(part, value) => type(part, readEmoji(textOf(value)))}
         />
         <Switch
           label={labels.isDefault}

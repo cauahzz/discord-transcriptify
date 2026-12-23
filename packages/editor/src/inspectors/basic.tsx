@@ -1,6 +1,15 @@
 'use client';
 import React from 'react';
-import { BUTTON_STYLES, getPart, getText, newPiece, placesFor, type Piece } from '../core/index.js';
+import {
+  BUTTON_STYLES,
+  getPart,
+  getText,
+  newPiece,
+  newPieceFor,
+  placesFor,
+  swapPiece,
+  type Piece,
+} from '../core/index.js';
 import { usePieceActions } from '../actions.js';
 import { useEditorState, useEditorView, type InspectorProps } from '../context.js';
 import { Choices, ColorField, Field, SwitchField, TextButton, TextField } from '../controls.js';
@@ -41,21 +50,26 @@ export function RowInspector({ piece }: InspectorProps) {
 
 export function SectionInspector({ piece }: InspectorProps) {
   const { editor, labels } = useEditorView();
+  const { root } = useEditorState();
   const accessory = piece.slots.accessory[0];
   if (!accessory) return null;
   const kind = accessory.kind === 'button' ? 'button' : 'thumbnail';
+  const isDisabled = (next: 'button' | 'thumbnail') =>
+    next !== kind && !swapPiece(root, accessory.key, newPieceFor(root, next, editor.allow), editor.allow).ok;
   return (
     <>
       <Choices
         label={labels.accessory}
         value={kind}
         choices={[
-          { value: 'thumbnail', label: labels.kinds.thumbnail },
-          { value: 'button', label: labels.kinds.button },
+          { value: 'thumbnail', label: labels.kinds.thumbnail, isDisabled: isDisabled('thumbnail') },
+          { value: 'button', label: labels.kinds.button, isDisabled: isDisabled('button') },
         ]}
         onChange={(next) => {
-          editor.swap(accessory.key, next);
-          editor.select({ key: piece.key });
+          editor.batch(() => {
+            editor.swap(accessory.key, next);
+            editor.select({ key: piece.key });
+          });
         }}
       />
       {kind === 'button' ? (
@@ -116,7 +130,7 @@ export function FileInspector({ piece }: InspectorProps) {
             value={url.startsWith(FILE_SCHEME) ? url.slice(FILE_SCHEME.length) : url}
             // Discord writes a name without spaces
             onChange={(event) =>
-              editor.update(piece.key, 'file.url', FILE_SCHEME + event.target.value.replace(/\s+/g, '_'))
+              editor.update(piece.key, 'file.url', FILE_SCHEME + event.target.value.replace(/\s+/g, '_'), 'file.url')
             }
             {...ids}
           />
@@ -173,7 +187,7 @@ export function EmojiField({ piece }: { piece: Piece }) {
           autoComplete="off"
           spellCheck={false}
           value={writeEmoji(getPart(piece, 'emoji'))}
-          onChange={(event) => editor.update(piece.key, 'emoji', readEmoji(event.target.value))}
+          onChange={(event) => editor.update(piece.key, 'emoji', readEmoji(event.target.value), 'emoji')}
           {...ids}
         />
       )}
@@ -187,12 +201,13 @@ export function ButtonInspector({ piece, editor }: InspectorProps) {
   const { labels } = useEditorView();
   const { root } = useEditorState();
   const style = Number(getPart(piece, 'style'));
-  const change = (next: number) => {
-    editor.update(piece.key, 'style', next);
-    // what the new style asks for, if it was never written; what the old one had stays, in case someone goes back
-    const isClickable = next !== BUTTON_STYLES.link && next !== BUTTON_STYLES.premium;
-    if (isClickable && !getText(piece, 'custom_id')) editor.update(piece.key, 'custom_id', freeId(root));
-  };
+  const change = (next: number) =>
+    editor.batch(() => {
+      editor.update(piece.key, 'style', next);
+      // what the new style asks for, if it was never written; what the old one had stays, in case someone goes back
+      const isClickable = next !== BUTTON_STYLES.link && next !== BUTTON_STYLES.premium;
+      if (isClickable && !getText(piece, 'custom_id')) editor.update(piece.key, 'custom_id', freeId(root));
+    });
   return (
     <>
       <Choices

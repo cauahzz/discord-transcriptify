@@ -10,7 +10,7 @@ import {
   type Format,
   type Selection,
 } from '../core/index.js';
-import { usePieceActions } from '../actions.js';
+import { stopWriting, usePieceActions } from '../actions.js';
 import { useEditorState, useEditorView } from '../context.js';
 import { IconButton } from '../controls.js';
 import { FormatIcon, Grip, Icon } from '../icons.js';
@@ -21,8 +21,15 @@ import { useDrag } from './useDrag.js';
 
 const GAP = 8;
 
+type SelectionBarProps = {
+  selection: Selection;
+  box: Box;
+  /** out of sight and still there, since a finger that drags by it has to go on touching something */
+  isHidden: boolean;
+};
+
 /** Over what is selected: what it is, and what can be done with it, or with the text someone is writing. */
-export function SelectionBar({ selection, box }: { selection: Selection; box: Box }) {
+export function SelectionBar({ selection, box, isHidden }: SelectionBarProps) {
   const { editor, field, stage, labels, nameOf } = useEditorView();
   const { root } = useEditorState();
   const { start } = useDrag();
@@ -60,8 +67,14 @@ export function SelectionBar({ selection, box }: { selection: Selection; box: Bo
       className="dmed-bar"
       role="toolbar"
       aria-label={isRoot ? labels.parts.content : nameOf(piece)}
-      style={{ transform: `translate(${place.x}px, ${place.y}px)` }}
+      style={{ transform: `translate(${place.x}px, ${place.y}px)`, opacity: isHidden ? 0 : undefined }}
       onClick={(event) => event.stopPropagation()}
+      onBlur={({ relatedTarget, target }) => {
+        // from here back to the text, or to another button for it, someone is still writing
+        if (!isWriting || part === undefined || document.activeElement === target || relatedTarget === field.current)
+          return;
+        if (!bar.current?.contains(relatedTarget)) stopWriting(editor, key, part);
+      }}
     >
       {isRoot ? (
         <span className="dmed-bar-name">{labels.parts.content}</span>
@@ -115,6 +128,16 @@ export function SelectionBar({ selection, box }: { selection: Selection; box: Bo
             label={labels.remove}
             icon={<Icon name="trash" />}
             onClick={() => actions.remove(key)}
+          />
+        </span>
+      )}
+      {isRoot && (
+        <span className="dmed-bar-group">
+          <IconButton
+            className="dmed-icon-button--danger"
+            label={labels.remove}
+            icon={<Icon name="trash" />}
+            onClick={actions.removeContent}
           />
         </span>
       )}

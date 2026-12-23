@@ -38,6 +38,7 @@ export type EditorSettings = {
   /** the words of the editor; those of the message are in `messageLabels` */
   labels?: PartialLabels;
   messageLabels?: Partial<DiscordLabels>;
+  /** for the numbers and the dates, `en-US` if not said, which is the same on a server and in any browser */
   locale?: string;
   /** who the message is from, as it will be seen */
   author?: { name: string; avatarUrl?: string };
@@ -59,6 +60,12 @@ export type EditorView = Omit<EditorSettings, 'labels' | 'className' | 'theme'> 
   /** says something to who does not see the screen */
   announce(text: string): void;
   explain(refusal: Refusal): string;
+  /** tells everyone why something could not be done */
+  refuse(refusal: Refusal): void;
+  /** chooses a part that is changed in the panel, and puts the cursor there */
+  openPart(key: string, part: string): void;
+  /** the last part that was opened in this way */
+  opened: { key: string; part: string } | null;
   nameOf(piece: Piece): string;
   /** the element with the whole editor, which what floats over it is placed in */
   root: RefObject<HTMLDivElement | null>;
@@ -95,6 +102,34 @@ export type EditorProviderProps = EditorSettings & {
   children?: ReactNode;
 };
 
+const NOTICE_TIME = 5000;
+
+type FocusKeeperProps = { state: EditorState; stage: RefObject<HTMLElement | null> };
+
+/**
+ * Someone whose field or button went away, as with an undo, goes on from the message, and not from the top of the page.
+ * It is a class because only one can look at the page right before it changes.
+ */
+class FocusKeeper extends React.Component<FocusKeeperProps> {
+  override getSnapshotBeforeUpdate(): Element | null {
+    return document.activeElement;
+  }
+
+  override componentDidUpdate(_props: FocusKeeperProps, _state: unknown, focused: Element | null) {
+    if (focused?.isConnected || document.activeElement !== document.body) return;
+    this.props.stage.current?.focus({ preventScroll: true });
+  }
+
+  override render() {
+    return null;
+  }
+}
+
+function KeptFocus() {
+  const { stage } = useEditorView();
+  return <FocusKeeper state={useEditorState()} stage={stage} />;
+}
+
 /** Holds an editor for the parts inside it, in whatever arrangement a page wants. */
 export function EditorProvider({
   editor,
@@ -103,11 +138,14 @@ export function EditorProvider({
   labels: givenLabels,
   theme = 'dark',
   className,
+  locale = 'en-US',
   ...settings
 }: EditorProviderProps) {
   const labels = useMemo(() => mergeLabels(givenLabels), [givenLabels]);
   const [isPreview, setIsPreview] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const [opened, setOpened] = useState<{ key: string; part: string } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -120,9 +158,11 @@ export function EditorProvider({
     let last = editor.getState();
     return editor.subscribe(() => {
       const state = editor.getState();
-      // a selection is not a change of the message
-      if (state.root !== last.root) listener.current?.(editor.toJSON(), { mode: state.mode, problems: state.problems });
+      const isChanged = state.root !== last.root;
+      // before anyone hears of it, who may change the message again
       last = state;
+      // a selection is not a change of the message
+      if (isChanged) listener.current?.(editor.toJSON(), { mode: state.mode, problems: state.problems });
     });
   }, [editor]);
 
@@ -132,9 +172,16 @@ export function EditorProvider({
     []
   );
 
-  const { messageLabels, locale, author, data, attachments, inspectors } = settings;
-  const view = useMemo<EditorView>(
-    () => ({
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), NOTICE_TIME);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const { messageLabels, author, data, attachments, inspectors } = settings;
+  const view = useMemo<EditorView>(() => {
+    const explain = ({ code, limit }: Refusal) => fill(labels.refusals[code], { limit });
+    return {
       editor,
       labels,
       messageLabels,
@@ -146,14 +193,22 @@ export function EditorProvider({
       isPreview,
       setIsPreview,
       announce,
-      explain: ({ code, limit }) => fill(labels.refusals[code], { limit }),
+      explain,
+      refuse(refusal) {
+        setNotice({ text: explain(refusal) });
+        announce(fill(labels.announceCannot, { name: explain(refusal) }));
+      },
+      openPart(key, part) {
+        editor.select({ key, part });
+        setOpened({ key, part });
+      },
+      opened,
       nameOf: (piece) => labels.kinds[piece.kind],
       root,
       stage,
       field,
-    }),
-    [editor, labels, messageLabels, locale, author, data, attachments, inspectors, isPreview, announce]
-  );
+    };
+  }, [editor, labels, messageLabels, locale, author, data, attachments, inspectors, isPreview, announce, opened]);
 
   return (
     <EditorContext.Provider value={view}>
@@ -172,6 +227,12 @@ export function EditorProvider({
         }}
       >
         {children}
+        <KeptFocus />
+        {notice && (
+          <div className="dmed-notice" aria-hidden="true">
+            <span>{notice.text}</span>
+          </div>
+        )}
         <div className="dmed-announcer" role="status" aria-live="polite">
           {announcement}
         </div>

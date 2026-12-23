@@ -1,6 +1,6 @@
 'use client';
 import React, { useMemo } from 'react';
-import { isAllowed, newPiece, placesFor } from './core/index.js';
+import { isAllowed, newPieceFor, placesFor } from './core/index.js';
 import { usePieceActions } from './actions.js';
 import { useDrag } from './canvas/useDrag.js';
 import { useEditorState, useEditorView } from './context.js';
@@ -13,15 +13,28 @@ export function EditorPalette() {
   const { editor, labels, isPreview } = useEditorView();
   const { mode, root } = useEditorState();
   const { start } = useDrag();
-  const { add } = usePieceActions();
+  const { add, writeContent } = usePieceActions();
   const kinds = PALETTE[mode].filter((kind) => isAllowed(kind, editor.allow));
   const hasRoom = useMemo(
-    () => new Set(kinds.filter((kind) => placesFor(root, newPiece(kind), editor.allow).length > 0)),
+    () =>
+      new Set(kinds.filter((kind) => placesFor(root, newPieceFor(root, kind, editor.allow), editor.allow).length > 0)),
     [root, mode, editor]
   );
 
   return (
     <div className="dmed-palette" role="toolbar" aria-label={labels.add}>
+      {root.kind === 'message' && isAllowed('content', editor.allow) && (
+        <button
+          type="button"
+          className="dmed-palette-item dmed-palette-item--still"
+          disabled={isPreview}
+          title={fill(labels.addPiece, { name: labels.parts.content })}
+          onClick={writeContent}
+        >
+          <KindIcon kind="text" />
+          {labels.parts.content}
+        </button>
+      )}
       {kinds.map((kind) => (
         <button
           key={kind}

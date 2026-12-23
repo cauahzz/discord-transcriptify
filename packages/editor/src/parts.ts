@@ -1,4 +1,4 @@
-import { getText, type Kind, type Mode, type NewKind, type Piece } from './core/index.js';
+import { BUTTON_STYLES, getPart, getText, type Kind, type Mode, type NewKind, type Piece } from './core/index.js';
 
 /** The texts that are written in the message itself. The rest of a piece is changed in its panel. */
 const WRITTEN: Partial<Record<Kind, readonly string[]>> = {
@@ -24,8 +24,11 @@ export const hasMarkdown = (part: string) => !PLAIN.has(part);
 /** The text to start writing in when someone asks for the piece and not for a part of it. */
 export function mainPart(piece: Piece): string | undefined {
   if (piece.kind === 'message') return undefined;
+  // its text comes from what it sells
+  if (piece.kind === 'button' && Number(getPart(piece, 'style')) === BUTTON_STYLES.premium) return undefined;
   const parts = WRITTEN[piece.kind];
-  return parts?.find((part) => getText(piece, part) !== '') ?? parts?.[0];
+  const isThere = (part: string) => getPart(piece, part) !== undefined;
+  return parts?.find((part) => getText(piece, part) !== '') ?? parts?.find(isThere) ?? parts?.[0];
 }
 
 /** What can be added to each kind of message, the most used first. */

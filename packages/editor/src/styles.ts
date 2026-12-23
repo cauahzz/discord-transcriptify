@@ -59,6 +59,11 @@ export const styles = `
 
   .dmed {
     position: relative;
+    /* what floats over the message stays under what floats over the page */
+    isolation: isolate;
+    /* it measures itself, so it has no width of its own to give to a flex or a grid around it */
+    width: 100%;
+    min-width: 0;
     color: var(--dmed-text);
     font-family: var(--dmed-font);
     font-size: 14px;
@@ -141,7 +146,7 @@ export const styles = `
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 4px 16px;
     padding: 8px 12px;
   }
 
@@ -227,6 +232,10 @@ export const styles = `
 
   .dmed-palette-item:not(:disabled) {
     cursor: grab;
+  }
+
+  .dmed-palette-item--still:not(:disabled) {
+    cursor: pointer;
   }
 
   .dmed-palette-item .dmed-icon {
@@ -319,6 +328,11 @@ export const styles = `
   .dmed-blank--line {
     min-height: 40px;
     padding: 8px 12px;
+  }
+
+  /* the source is a block, and the mark under it would push the message down */
+  .dmed-write ~ .dmsg-message-edited {
+    display: none;
   }
 
   .dmed-blank-text {
@@ -428,7 +442,7 @@ export const styles = `
     z-index: 2;
     display: flex;
     align-items: center;
-    max-width: 100%;
+    max-width: calc(100% - 8px);
     border: 1px solid var(--dmed-border-strong);
     border-radius: var(--dmed-radius);
     background: var(--dmed-raised);
@@ -915,6 +929,11 @@ export const styles = `
     background: var(--dmed-swatch, #6d6f78);
   }
 
+  .dmed-choice > :disabled + .dmed-choice-face {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   .dmed-choice--primary,
   .dmed-choice--premium {
     --dmed-swatch: #5865f2;
@@ -1059,10 +1078,6 @@ export const styles = `
     font-variant-numeric: tabular-nums;
   }
 
-  .dmed-meter + .dmed-meter {
-    margin-inline-start: 8px;
-  }
-
   .dmed-meter--over {
     color: var(--dmed-danger);
   }
@@ -1127,8 +1142,38 @@ export const styles = `
     padding: 8px 8px 2px;
   }
 
+  .dmed-notice {
+    position: sticky;
+    bottom: 16px;
+    z-index: 6;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .dmed-notice > span {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 8px 12px;
+    border: 1px solid var(--dmed-border-strong);
+    border-radius: var(--dmed-radius);
+    background: var(--dmed-raised);
+    box-shadow: var(--dmed-shadow);
+    transform: translateX(-50%);
+    transition: opacity 180ms ease-out;
+  }
+
+  @starting-style {
+    .dmed-notice > span {
+      opacity: 0;
+    }
+  }
+
   /* JSON */
   .dmed-dialog {
+    margin: auto;
     width: min(680px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
     padding: 0;
@@ -1207,14 +1252,32 @@ export const styles = `
       overscroll-behavior: contain;
     }
 
+    /* the keyboard of a phone takes the room of the sheet */
+    .dmed-inspector[data-writing] {
+      display: none;
+    }
+
     .dmed .dmed-sheet-close {
       display: inline-flex;
     }
   }
 
   @media (pointer: coarse) {
-    .dmed :is(.dmed-button, .dmed-icon-button, .dmed-palette-item, .dmed-choice-face, .dmed-menu-item) {
+    .dmed
+      :is(
+        .dmed-button,
+        .dmed-icon-button,
+        .dmed-palette-item,
+        .dmed-choice-face,
+        .dmed-menu-item,
+        .dmed-outline-item
+      ) {
       min-height: 40px;
+    }
+
+    .dmed .dmed-icon-button {
+      flex: none;
+      width: 40px;
     }
 
     .dmed .dmed-bar .dmed-icon-button {
@@ -1222,8 +1285,17 @@ export const styles = `
       min-height: 40px;
     }
 
-    .dmed-bar-name {
+    .dmed :is(.dmed-bar-name, .dmed-switch, .dmed-problem-count, .dmed-trail-step) {
       min-height: 40px;
+    }
+
+    .dmed-trail-step {
+      min-width: 40px;
+    }
+
+    .dmed .dmed-color-well {
+      width: 40px;
+      height: 40px;
     }
 
     /* smaller than this, a phone zooms into the field */

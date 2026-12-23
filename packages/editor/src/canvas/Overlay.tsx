@@ -1,10 +1,10 @@
 'use client';
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   canPlace,
   distanceTo,
   findPiece,
-  newPiece,
+  newPieceFor,
   type Box,
   type DropLine,
   type NewKind,
@@ -13,6 +13,7 @@ import {
 } from '../core/index.js';
 import { usePieceActions } from '../actions.js';
 import { useEditorState, useEditorView } from '../context.js';
+import { useScreenEffect } from '../hooks.js';
 import { Icon, KindIcon } from '../icons.js';
 import { PALETTE } from '../parts.js';
 import { Popover } from '../Popover.js';
@@ -40,8 +41,8 @@ function useBox(find: (stage: Element) => Element | null): Box | null {
     setBox((last) => (isSameBox(last, next) ? last : next));
   };
   // on purpose after every render: the message may have moved for any reason
-  useLayoutEffect(measure);
-  useLayoutEffect(() => {
+  useScreenEffect(measure);
+  useScreenEffect(() => {
     if (!stage.current) return undefined;
     // an image that loads moves everything under it
     const observer = new ResizeObserver(measure);
@@ -77,13 +78,15 @@ export function Overlay({ hovered, pointer }: OverlayProps) {
       {hoveredBox && !drag && hovered !== selection?.key && (
         <div className="dmed-outline dmed-outline--hovered" style={styleOf(hoveredBox, 2)} />
       )}
-      {selection && selectedBox && !drag && (
+      {selection && selectedBox && (
         <>
-          <div
-            className={selection.isWriting ? 'dmed-outline dmed-outline--writing' : 'dmed-outline'}
-            style={styleOf(selectedBox, 3)}
-          />
-          <SelectionBar selection={selection} box={selectedBox} />
+          {!drag && (
+            <div
+              className={selection.isWriting ? 'dmed-outline dmed-outline--writing' : 'dmed-outline'}
+              style={styleOf(selectedBox, 3)}
+            />
+          )}
+          <SelectionBar selection={selection} box={selectedBox} isHidden={drag !== null} />
         </>
       )}
       {drag?.line && <DropMark line={drag.line} />}
@@ -118,7 +121,7 @@ function Inserter({ pointer }: { pointer: Point | null }) {
   const [open, setOpen] = useState<DropLine | null>(null);
 
   const kindsFor = (place: Place): NewKind[] =>
-    PALETTE[mode].filter((kind) => canPlace(root, newPiece(kind), place, editor.allow) === null);
+    PALETTE[mode].filter((kind) => canPlace(root, newPieceFor(root, kind, editor.allow), place, editor.allow) === null);
 
   // a menu that is open stays where it is, wherever the mouse goes
   let line = open && findPiece(root, open.place.parent) ? open : null;

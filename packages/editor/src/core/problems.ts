@@ -18,11 +18,11 @@ import {
   OPTION_LIMITS,
   SLOTS,
   TEXT_LIMITS,
+  isComponent,
   type Kind,
 } from './schema.js';
 
 export type ProblemCode =
-  /** has to be written */
   | 'required'
   /** a button with neither a text nor an emoji */
   | 'labelOrEmoji'
@@ -38,6 +38,10 @@ export type ProblemCode =
   | 'tooFew'
   | 'notHere'
   | 'mixedRow'
+  /** a number, a date or a style that Discord could not read */
+  | 'badValue'
+  /** another piece has the same number in `id` */
+  | 'duplicateNumber'
   | 'emptyMessage'
   | 'emptyEmbed'
   | 'emptyContainer'
@@ -71,6 +75,7 @@ export function findProblems(root: Piece, allow?: Allow): Problem[] {
 
   checkTotals(root, allow, report);
   const ids = new Set<string>();
+  const numbers = new Set<number>();
   for (const piece of walk(root)) {
     checkSlots(piece, report);
     checkTexts(piece, report);
@@ -81,6 +86,12 @@ export function findProblems(root: Piece, allow?: Allow): Problem[] {
     if (id && needsId(piece)) {
       if (ids.has(id)) report(piece, 'duplicateId', { part: 'custom_id' });
       ids.add(id);
+    }
+    const number = Number(getPart(piece, 'id') ?? 0);
+    // a zero is the same as none, and Discord gives it one
+    if (isComponent(piece.kind) && number !== 0) {
+      if (numbers.has(number)) report(piece, 'duplicateNumber', { part: 'id' });
+      numbers.add(number);
     }
   }
   return problems;
@@ -96,6 +107,15 @@ function needsId(piece: Piece): boolean {
 }
 
 const isMissing = (piece: Piece, part: string) => getText(piece, part).trim() === '';
+
+const MAX_COLOR = 0xffffff;
+
+function checkColor(piece: Piece, part: string, report: Report) {
+  const color = getPart(piece, part) ?? undefined;
+  if (color === undefined || color === '') return;
+  const value = typeof color === 'string' || typeof color === 'number' ? Number(color) : NaN;
+  if (!(Number.isInteger(value) && value >= 0 && value <= MAX_COLOR)) report(piece, 'badValue', { part });
+}
 
 const EMBED_TEXTS = ['title', 'description', 'author.name', 'footer.text'];
 
@@ -162,7 +182,7 @@ function checkTexts(piece: Piece, report: Report) {
   }
 }
 
-const isWebUrl = (url: string) => /^https?:\/\/[^\s/]+\.?[^\s]*$/i.test(url.trim());
+const isWebUrl = (url: string) => /^https?:\/\/[^\s/]\S*$/i.test(url.trim());
 const isFileUrl = (url: string) => /^attachment:\/\/\S+$/i.test(url.trim());
 
 function checkUrl(piece: Piece, part: string, report: Report, takesFiles = false) {
@@ -190,6 +210,9 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
       if (isMissing(piece, text) && rest.some((part) => !isMissing(piece, part)))
         report(piece, 'required', { part: text });
     }
+    checkColor(piece, 'color', report);
+    const date = getPart(piece, 'timestamp');
+    if (date && Number.isNaN(Date.parse(String(date)))) report(piece, 'badValue', { part: 'timestamp' });
     checkUrl(piece, 'url', report);
     checkUrl(piece, 'author.url', report);
     for (const part of ['author.icon_url', 'footer.icon_url', 'image.url', 'thumbnail.url'])
@@ -204,12 +227,13 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
   },
   button(piece, report) {
     const style = styleOf(piece);
+    if (!(Object.values(BUTTON_STYLES) as number[]).includes(style)) report(piece, 'badValue', { part: 'style' });
     if (style === BUTTON_STYLES.premium) {
       if (isMissing(piece, 'sku_id')) report(piece, 'required', { part: 'sku_id' });
       return;
     }
     if (isMissing(piece, 'label') && !getPart(piece, 'emoji')) report(piece, 'labelOrEmoji', { part: 'label' });
-    checkEmoji(piece, 'emoji', report);
+    checkEmoji(piece, 'emoji', getPart(piece, 'emoji'), report);
     if (style === BUTTON_STYLES.link) {
       if (isMissing(piece, 'url')) report(piece, 'required', { part: 'url' });
       // a button may also open the app itself
@@ -234,6 +258,7 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
     else report(piece, /^(attachment:\/\/)?\s*$/i.test(url) ? 'required' : 'badUrl', { part: 'file.url' });
   },
   container(piece, report) {
+    checkColor(piece, 'accent_color', report);
     if (piece.slots.components.length === 0) report(piece, 'emptyContainer');
   },
   unknown(piece, report) {
@@ -246,8 +271,7 @@ export function optionsOf(menu: Piece): JsonObject[] {
   return Array.isArray(options) ? options.map((option) => (isObject(option) ? option : {})) : [];
 }
 
-function checkEmoji(piece: Piece, part: string, report: Report) {
-  const emoji = getPart(piece, part);
+function checkEmoji(piece: Piece, part: string, emoji: unknown, report: Report) {
   if (emoji === undefined || emoji === null) return;
   const { id, name } = isObject(emoji) ? emoji : {};
   if (!id && !name) report(piece, 'badEmoji', { part });
@@ -269,6 +293,7 @@ function checkOptions(menu: Piece, options: JsonObject[], report: Report) {
       if (length === 0 && name !== 'description') report(menu, 'required', { part });
       if (length > OPTION_LIMITS[name]) report(menu, 'tooLong', { part, limit: OPTION_LIMITS[name], count: length });
     }
+    checkEmoji(menu, `options.${i}.emoji`, option.emoji, report);
     if (option.value && values.has(option.value)) report(menu, 'duplicateValue', { part: `options.${i}.value` });
     values.add(option.value);
   });

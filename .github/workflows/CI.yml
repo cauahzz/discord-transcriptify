@@ -52,6 +52,32 @@ jobs:
       - name: Validate Types
         run: npm run typecheck
 
+  Browser:
+    name: Tests of the editor in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Use Node.js v20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Packages
+        run: npm run build:packages
+
+      # uses the Chrome that is already on the runner
+      - name: Run Tests
+        run: npm run test:browser -w discord-message-editor
+
+      - name: Run Tests on the Production Build
+        run: npm run test:browser -w discord-message-editor -- --production
+
   Tests:
     name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

@@ -14,7 +14,7 @@ import {
 import { canPlace, placesFor, type Allow, type Refusal } from './placement.js';
 import { findProblems, type Problem } from './problems.js';
 import { ROOT_KIND, SLOTS, type Mode } from './schema.js';
-import { newPiece, type NewKind } from './templates.js';
+import { newPieceFor, type NewKind } from './templates.js';
 
 export type Selection = {
   key: string;
@@ -22,6 +22,8 @@ export type Selection = {
   part?: string;
   /** whether someone is writing in that part */
   isWriting?: boolean;
+  /** where the cursor starts, or at the end */
+  caret?: number;
 };
 
 export type EditorState = {
@@ -42,7 +44,15 @@ export type EditorOptions = {
   allow?: Allow;
 };
 
-export type ImportResult = { ok: true; isMixed: boolean } | { ok: false; code: ImportErrorCode | 'modeNotAllowed' };
+export type ImportResult =
+  | {
+      ok: true;
+      /** it had parts of both kinds of message, and each went to its own */
+      isMixed: boolean;
+      /** it had parts of a kind this editor does not take, which are gone */
+      isCut: boolean;
+    }
+  | { ok: false; code: ImportErrorCode | 'modeNotAllowed' };
 
 export type Editor = {
   getState(): EditorState;
@@ -71,8 +81,14 @@ export type Editor = {
   swap(key: string, kind: NewKind): Refusal | null;
   duplicate(key: string): Refusal | null;
   remove(key: string): void;
-  /** changes a part, such as `label` or `author.name`; `undefined` takes it out */
-  update(key: string, part: string, value: unknown): void;
+  /**
+   * Changes a part, such as `label` or `author.name`; `undefined` takes it out.
+   * @param group - of a change that goes on, as someone typing: those of one group, one right after another, are undone
+   * together
+   */
+  update(key: string, part: string, value: unknown, group?: string): void;
+  /** makes one change of all that is done inside, to be undone at once and heard of once */
+  batch(run: () => void): void;
 
   undo(): void;
   redo(): void;
@@ -80,6 +96,9 @@ export type Editor = {
 
 /** The two messages are kept apart, and the history is of both, so that going from one to the other loses nothing. */
 type Drafts = Readonly<{ mode: Mode; roots: Readonly<Record<Mode, Piece>> }>;
+
+// how long someone stops for what comes next to be another step
+const PAUSE = 1000;
 
 const ALL_MODES: readonly Mode[] = ['components', 'embeds'];
 
@@ -95,6 +114,9 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
   });
   let selection: Selection | null = null;
   let state = describe();
+  let batchTag: string | undefined;
+  let batches = 0;
+  let lastChange = 0;
 
   function describe(): EditorState {
     const { mode, roots } = history.present;
@@ -113,13 +135,19 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
     // it may have gone with an undo
     if (selection && !findPiece(root, selection.key)) selection = null;
     state = describe();
-    listeners.forEach((listener) => listener());
+    if (batchTag === undefined) listeners.forEach((listener) => listener());
   }
 
-  function change(root: Piece, tag?: string) {
+  function step(next: Drafts, group?: string) {
+    const now = Date.now();
+    if (batchTag === undefined && now - lastChange > PAUSE) history = seal(history);
+    lastChange = now;
+    history = record(history, next, batchTag ?? group);
+  }
+
+  function change(root: Piece, group?: string) {
     const { mode, roots } = history.present;
-    if (root === roots[mode]) return;
-    history = record(history, { mode, roots: { ...roots, [mode]: root } }, tag);
+    if (root !== roots[mode]) step({ mode, roots: { ...roots, [mode]: root } }, group);
   }
 
   function finish(result: Result): Refusal | null {
@@ -134,12 +162,13 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
     const imported = importMessage(json, history.present.mode);
     if (!imported.ok) return imported;
     if (!modes.includes(imported.mode)) return { ok: false, code: 'modeNotAllowed' };
-    history = record(history, {
-      mode: imported.mode,
-      roots: { ...history.present.roots, ...imported.drafts },
-    });
+    const drafts = Object.fromEntries(
+      Object.entries(imported.drafts).filter(([mode]) => modes.includes(mode as Mode))
+    ) as typeof imported.drafts;
+    step({ mode: imported.mode, roots: { ...history.present.roots, ...drafts } });
     selection = null;
-    return { ok: true, isMixed: imported.isMixed };
+    const isCut = Object.keys(drafts).length < Object.keys(imported.drafts).length;
+    return { ok: true, isMixed: imported.isMixed && !isCut, isCut };
   }
 
   /** Inside what is selected, or right after it, or after what is around it, and only then anywhere. */
@@ -159,7 +188,10 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
     return placesFor(root, piece, allow).pop() ?? null;
   }
 
-  if (value !== undefined && value !== null && replace(value).ok) {
+  if (value !== undefined && value !== null) {
+    const result = replace(value);
+    // nobody gets the answer of this one, and an empty editor alone would not say why
+    if (!result.ok) console.warn(`discord-message-editor: could not open the message to start with (${result.code})`);
     // what it starts with is not something to undo
     history = startHistory(history.present);
     state = describe();
@@ -183,12 +215,12 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
         Boolean(next?.isWriting) === Boolean(selection?.isWriting);
       if (isSame) return;
       selection = next;
-      history = seal(history);
+      if (batchTag === undefined) history = seal(history);
       publish();
     },
     setMode(mode) {
       if (mode === history.present.mode || !modes.includes(mode)) return;
-      history = record(history, { ...history.present, mode });
+      step({ ...history.present, mode });
       selection = null;
       publish();
     },
@@ -205,7 +237,7 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
     },
 
     insert(kind, place) {
-      const piece = typeof kind === 'string' ? newPiece(kind) : kind;
+      const piece = typeof kind === 'string' ? newPieceFor(state.root, kind, allow) : kind;
       const target = place ?? placeNear(piece);
       if (target) return finish(insertPiece(state.root, piece, target, allow));
       // nowhere at all: a list that takes it says more than one that never would
@@ -220,7 +252,7 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
       const place = placeBeside(state.root, key, step, allow);
       return place !== null && finish(movePiece(state.root, key, place, allow)) === null;
     },
-    swap: (key, kind) => finish(swapPiece(state.root, key, newPiece(kind), allow)),
+    swap: (key, kind) => finish(swapPiece(state.root, key, newPieceFor(state.root, kind, allow), allow)),
     duplicate: (key) => finish(duplicatePiece(state.root, key, allow)),
     remove(key) {
       const from = locate(state.root, key);
@@ -231,9 +263,21 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
       selection = next.key === state.root.key ? null : { key: next.key };
       publish();
     },
-    update(key, part, next) {
-      change(updatePiece(state.root, key, part, next), `${key}:${part}`);
+    update(key, part, next, group) {
+      change(updatePiece(state.root, key, part, next), group === undefined ? undefined : `${key}:${group}`);
       publish();
+    },
+    batch(run) {
+      if (batchTag !== undefined) return run();
+      const before = state;
+      batchTag = `batch ${++batches}`;
+      try {
+        run();
+      } finally {
+        batchTag = undefined;
+        history = seal(history);
+        if (state !== before) publish();
+      }
     },
 
     undo() {

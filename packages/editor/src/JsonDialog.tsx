@@ -8,7 +8,7 @@ import { Icon } from './icons.js';
 export function JsonDialog({ onClose }: { onClose: () => void }) {
   const { editor, labels, announce, setIsPreview } = useEditorView();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [text, setText] = useState(() => JSON.stringify(editor.toJSON(), null, 2));
+  const [json, setJson] = useState(() => JSON.stringify(editor.toJSON(), null, 2));
   const [note, setNote] = useState<{ text: string; isError: boolean } | null>(null);
   const id = useId();
 
@@ -19,16 +19,17 @@ export function JsonDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   const open = () => {
-    const result = editor.open(text);
+    const result = editor.open(json);
     if (!result.ok) {
       setNote({ text: labels[result.code], isError: true });
       return;
     }
     setIsPreview(false);
-    if (result.isMixed) {
+    const text = result.isCut ? labels.isCut : result.isMixed ? labels.isMixed : undefined;
+    if (text) {
       // it is open already, and this is worth reading before going back to it
-      setNote({ text: labels.isMixed, isError: false });
-      announce(labels.isMixed);
+      setNote({ text, isError: false });
+      announce(text);
       return;
     }
     dialog.current!.close();
@@ -60,9 +61,9 @@ export function JsonDialog({ onClose }: { onClose: () => void }) {
           aria-describedby={`${id}-help ${id}-note`}
           aria-invalid={note?.isError || undefined}
           spellCheck={false}
-          value={text}
+          value={json}
           onChange={(event) => {
-            setText(event.target.value);
+            setJson(event.target.value);
             setNote(null);
           }}
         />

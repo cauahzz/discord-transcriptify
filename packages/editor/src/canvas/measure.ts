@@ -22,6 +22,15 @@ export function elementOf(stage: Element, root: Piece, key: string): Element | n
   return path ? elementAt(stage, path) : null;
 }
 
+/** What scrolls around an element: a box of the page, or the page itself. */
+export function scrollerOf(element: Element): Element {
+  for (let around = element.parentElement; around; around = around.parentElement) {
+    const { overflowY } = getComputedStyle(around);
+    if (/auto|scroll/.test(overflowY) && around.scrollHeight > around.clientHeight) return around;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
 /** Where an element is inside another, which stays right while the page scrolls. */
 export function boxOf(element: Element, stage: Element): Box {
   const box = element.getBoundingClientRect();

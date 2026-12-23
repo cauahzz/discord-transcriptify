@@ -1,21 +1,46 @@
 import { useCallback, useMemo } from 'react';
-import { findPiece, pathOf, type Editor, type NewKind, type Place } from './core/index.js';
-import { useEditorView } from './context.js';
+import {
+  findPiece,
+  getPart,
+  hasContent,
+  locate,
+  type Editor,
+  type NewKind,
+  type Piece,
+  type Place,
+} from './core/index.js';
+import { useEditorView, type EditorView } from './context.js';
 import { fill } from './labels.js';
 
+/** Starts writing in a text of the message, which is there from now on if it was not. */
+export function startWriting(editor: Editor, piece: Piece, part: string, caret?: number) {
+  editor.batch(() => {
+    // the text of a message has its place while it is written, and opening it alone changes nothing
+    if (piece.kind !== 'message' && typeof getPart(piece, part) !== 'string') editor.update(piece.key, part, '');
+    editor.select({ key: piece.key, part, isWriting: true, caret });
+  });
+}
+
+/** Leaves a text chosen, unless it is the one of a message and was left blank: a message does not need one. */
+export function stopWriting(editor: Editor, key: string, part: string) {
+  const { root } = editor.getState();
+  const isGone = key === root.key && !hasContent(root);
+  editor.select(isGone ? null : { key, part });
+}
+
 /** What someone does next with a piece that was just added: a text is there to be written. */
-export function openNew(editor: Editor) {
+export function openNew({ editor, openPart }: Pick<EditorView, 'editor' | 'openPart'>) {
   const { root, selection } = editor.getState();
   const piece = selection && findPiece(root, selection.key);
   if (!piece) return;
   const part = { text: 'content', field: 'name', embed: 'title', button: 'label' }[piece.kind as string];
-  if (part) editor.select({ key: piece.key, part, isWriting: true });
-  else if (piece.kind === 'media') editor.select({ key: piece.key, part: 'media.url' });
+  if (part) startWriting(editor, piece, part);
+  else if (piece.kind === 'media') openPart(piece.key, 'media.url');
 }
 
 /** What the buttons and the keys do, each of them said out loud. */
 export function usePieceActions() {
-  const { editor, labels, explain, announce, nameOf } = useEditorView();
+  const { editor, labels, refuse, openPart, announce, nameOf } = useEditorView();
 
   const nameAt = useCallback(
     (key: string) => {
@@ -25,27 +50,25 @@ export function usePieceActions() {
     [editor, nameOf]
   );
 
-  /** `1.2` for the second piece inside the first, which is how a list would count them. */
   const placeOf = useCallback(
-    (key: string) =>
-      (pathOf(editor.getState().root, key) ?? '')
-        .split('.')
-        .filter((step) => /^\d+$/.test(step))
-        .map((step) => Number(step) + 1)
-        .join('.'),
-    [editor]
+    (key: string) => {
+      const place = locate(editor.getState().root, key);
+      if (!place) return '';
+      const { parent, slot, index } = place;
+      return fill(labels.position, { name: nameOf(parent), count: index + 1, limit: parent.slots[slot].length });
+    },
+    [editor, labels, nameOf]
   );
 
   return useMemo(
     () => ({
       add(kind: NewKind, place?: Place) {
         const refusal = editor.insert(kind, place);
-        if (!refusal) openNew(editor);
-        announce(
-          refusal
-            ? fill(labels.announceCannot, { name: explain(refusal) })
-            : fill(labels.announceAdded, { name: labels.kinds[kind] })
-        );
+        if (refusal) refuse(refusal);
+        else {
+          openNew({ editor, openPart });
+          announce(fill(labels.announceAdded, { name: labels.kinds[kind] }));
+        }
         return refusal;
       },
       moveBy(key: string, step: -1 | 1) {
@@ -55,9 +78,20 @@ export function usePieceActions() {
       duplicate(key: string) {
         const name = nameAt(key);
         const refusal = editor.duplicate(key);
-        announce(
-          refusal ? fill(labels.announceCannot, { name: explain(refusal) }) : fill(labels.announceAdded, { name })
-        );
+        if (refusal) refuse(refusal);
+        else announce(fill(labels.announceAdded, { name }));
+      },
+      /** goes to the text of the message, which there is only one of, and always first */
+      writeContent() {
+        startWriting(editor, editor.getState().root, 'content');
+      },
+      /** takes out the text of the message, which is a part of it and not a piece */
+      removeContent() {
+        editor.batch(() => {
+          editor.update(editor.getState().root.key, 'content', undefined);
+          editor.select(null);
+        });
+        announce(fill(labels.announceRemoved, { name: labels.parts.content }));
       },
       remove(key: string) {
         const name = nameAt(key);
@@ -65,6 +99,6 @@ export function usePieceActions() {
         announce(fill(labels.announceRemoved, { name }));
       },
     }),
-    [editor, labels, explain, announce, nameAt, placeOf]
+    [editor, labels, refuse, openPart, announce, nameAt, placeOf]
   );
 }

@@ -7,20 +7,24 @@ import {
   findPiece,
   getPart,
   getText,
+  hasContent,
+  isEmptyDraft,
   locate,
   resolvePath,
   sourceOffset,
   walk,
+  type JsonObject,
   type Piece,
   type Point,
 } from '../core/index.js';
-import { usePieceActions } from '../actions.js';
+import { startWriting, usePieceActions } from '../actions.js';
 import { useEditorState, useEditorView } from '../context.js';
 import { Icon } from '../icons.js';
 import { fill } from '../labels.js';
 import { isWritten, mainPart } from '../parts.js';
-import { EditableText, nextCaret } from './InlineText.js';
-import { elementOf, textBefore } from './measure.js';
+import { EditableText } from './InlineText.js';
+import { DrawingBoundary } from './DrawingBoundary.js';
+import { elementAt, elementOf, textBefore } from './measure.js';
 import { Overlay } from './Overlay.js';
 import { useDrag } from './useDrag.js';
 
@@ -47,6 +51,12 @@ function BlankPart({ path, kind }: Blank) {
   );
 }
 
+// a message that was received has more, such as reactions and the reply it was, which are not of the one to send
+const DRAWN = ['content', 'embeds', 'components', 'flags', 'poll', 'sticker_items', 'edited_timestamp'];
+
+const onlyDrawn = (json: JsonObject) =>
+  Object.fromEntries(Object.entries(json).filter(([name]) => DRAWN.includes(name)));
+
 // the same for as long as the page is open, so that the message is not drawn again for it
 const EDITING = {
   renderText: (text: { path: string; value: string; drawn: React.ReactNode }) => <EditableText {...text} />,
@@ -57,8 +67,20 @@ const pathAt = (target: EventTarget | null) => (target instanceof Element ? targ
 
 /** The message, where it is changed. */
 export function EditorCanvas() {
-  const { stage, author, data, attachments, messageLabels, locale, isPreview, labels, editor, announce, nameOf } =
-    useEditorView();
+  const {
+    stage,
+    author,
+    data,
+    attachments,
+    messageLabels,
+    locale,
+    isPreview,
+    labels,
+    editor,
+    announce,
+    nameOf,
+    openPart,
+  } = useEditorView();
   const { root, selection } = useEditorState();
   const { drag, start } = useDrag();
   const actions = usePieceActions();
@@ -75,32 +97,43 @@ export function EditorCanvas() {
     () => ({ ...data, users: { ...data?.users, [AUTHOR_ID]: { name, avatarUrl: author?.avatarUrl } } }),
     [data, name, author?.avatarUrl]
   );
-  const message = {
-    ...(isPreview ? exportMessage(root) : drawnMessage(root)),
-    author: { id: AUTHOR_ID, username: name, bot: true },
-    timestamp: now,
+  const isContentChosen = selection?.key === root.key && selection.part === 'content';
+  const hasBlankContent = root.kind === 'message' && !hasContent(root);
+  // apart from the pointer, which moves much more often than the message changes
+  const drawn = useMemo(() => {
+    const message = {
+      ...onlyDrawn(isPreview ? exportMessage(root) : drawnMessage(root)),
+      // a text nobody wrote has a place only while someone is there to write it
+      ...(hasBlankContent && { content: isContentChosen && !isPreview ? getText(root, 'content') : undefined }),
+      author: { id: AUTHOR_ID, username: name, bot: true },
+      timestamp: now,
+      attachments,
+    } as unknown as DrawnMessage;
+    return (
+      <DrawingBoundary message={message} fallback={<div className="dmed-empty">{labels.drawingFailed}</div>}>
+        <DiscordProvider data={names} labels={messageLabels} locale={locale}>
+          {/* with a key, or a spoiler opened in the preview would still be open in the next one */}
+          <EditingProvider key={isPreview ? 'preview' : 'editing'} value={isPreview ? null : EDITING}>
+            <Message message={message} />
+          </EditingProvider>
+        </DiscordProvider>
+      </DrawingBoundary>
+    );
+  }, [
+    isPreview,
+    root,
+    isContentChosen && hasBlankContent,
+    name,
+    now,
     attachments,
-  } as unknown as DrawnMessage;
-
-  const drawn = (
-    <DiscordProvider data={names} labels={messageLabels} locale={locale}>
-      {isPreview ? (
-        <Message message={message} />
-      ) : (
-        <EditingProvider value={EDITING}>
-          <Message message={message} />
-        </EditingProvider>
-      )}
-    </DiscordProvider>
-  );
+    names,
+    messageLabels,
+    locale,
+    labels,
+  ]);
   if (isPreview) return <div className="dmed-stage dmed-stage--preview">{drawn}</div>;
 
-  const isEmpty = Object.values(root.slots).every((pieces) => pieces.length === 0) && root.kind === 'layout';
-
-  const write = (piece: Piece, part: string, offset?: number) => {
-    nextCaret.offset = offset ?? null;
-    editor.select({ key: piece.key, part, isWriting: true });
-  };
+  const isEmpty = isEmptyDraft(root) && !isContentChosen;
 
   const onClick = (event: MouseEvent) => {
     if (event.target instanceof HTMLTextAreaElement) return;
@@ -118,10 +151,13 @@ export function EditorCanvas() {
     if (isWritten(piece.kind, part) && (!waits || isSelected)) {
       const before = textBefore(element, event.clientX, event.clientY);
       const value = getText(piece, part);
-      return write(piece, part, value ? sourceOffset(value, before) : 0);
+      return startWriting(editor, piece, part, value ? sourceOffset(value, before) : 0);
     }
-    if (piece.kind === 'button' && isSelected && getPart(piece, 'style') !== 6) return write(piece, 'label');
-    editor.select({ key: piece.key, ...(found ? { part: found } : blankPartOf(piece)) });
+    if (piece.kind === 'button' && isSelected && mainPart(piece)) return startWriting(editor, piece, 'label');
+    const isImage = piece.kind === 'media' || piece.kind === 'thumbnail';
+    // an image without an address opens where the address goes
+    if (!found && isImage && getText(piece, 'media.url') === '') openPart(piece.key, 'media.url');
+    else editor.select({ key: piece.key, part: found || undefined });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -129,33 +165,39 @@ export function EditorCanvas() {
     if (event.target !== event.currentTarget) return;
     const { key, altKey } = event;
     const hasCommand = event.ctrlKey || event.metaKey;
-    const pieces = [...walk(root)].slice(1);
+    // the text of the message goes before its pieces, and is a part of the message itself
+    const pieces = [...walk(root)].slice(hasContent(root) ? 0 : 1);
     const current = selection ? findPiece(root, selection.key) : undefined;
     const index = current ? pieces.indexOf(current) : -1;
+    const isContent = current === root;
     const choose = (piece: Piece | undefined) => {
       if (!piece) return;
-      editor.select({ key: piece.key });
-      announce(fill(labels.announceSelected, { name: nameOf(piece) }));
-      elementOf(stage.current!, root, piece.key)?.scrollIntoView({ block: 'nearest' });
+      const isRoot = piece === root;
+      editor.select({ key: piece.key, part: isRoot ? 'content' : undefined });
+      announce(fill(labels.announceSelected, { name: isRoot ? labels.parts.content : nameOf(piece) }));
+      const element = isRoot ? elementAt(stage.current!, 'content') : elementOf(stage.current!, root, piece.key);
+      element?.scrollIntoView({ block: 'nearest' });
     };
 
     if (key === 'ArrowDown' || key === 'ArrowUp') {
       const step = key === 'ArrowDown' ? 1 : -1;
-      if (altKey && current) actions.moveBy(current.key, step);
+      if (altKey && current && !isContent) actions.moveBy(current.key, step);
       else if (!hasCommand && !altKey)
         choose(index < 0 ? pieces[step > 0 ? 0 : pieces.length - 1] : pieces[index + step]);
       else return;
     } else if (!current) return;
     else if (key === 'Enter' && !hasCommand) {
-      const part = mainPart(current);
+      const part = isContent ? 'content' : mainPart(current);
       if (!part) return;
-      write(current, part);
+      startWriting(editor, current, part);
     } else if (key === 'Escape') {
       const around = locate(root, current.key)?.parent;
       if (around && around !== root) choose(around);
       else editor.select(null);
-    } else if (key === 'Delete' || key === 'Backspace') actions.remove(current.key);
-    else if (hasCommand && key.toLowerCase() === 'd') actions.duplicate(current.key);
+    } else if (key === 'Delete' || key === 'Backspace') {
+      if (isContent) actions.removeContent();
+      else actions.remove(current.key);
+    } else if (!isContent && hasCommand && key.toLowerCase() === 'd') actions.duplicate(current.key);
     else return;
     event.preventDefault();
   };
@@ -211,10 +253,4 @@ export function EditorCanvas() {
       <Overlay hovered={hovered} pointer={pointer} />
     </div>
   );
-}
-
-/** For an image without an address, the panel opens where the address goes. */
-function blankPartOf(piece: Piece): { part?: string } {
-  const isImage = piece.kind === 'media' || piece.kind === 'thumbnail';
-  return isImage && getText(piece, 'media.url') === '' ? { part: 'media.url' } : {};
 }

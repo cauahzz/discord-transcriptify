@@ -3,7 +3,8 @@ const { buildSync } = require('esbuild');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-exports.buildPage = function buildPage(file) {
+/** @param mode - `development` is where React says what is wrong, and runs every effect twice */
+exports.buildPage = function buildPage(file, mode = 'production') {
   const { outputFiles } = buildSync({
     entryPoints: [join(__dirname, 'page.tsx')],
     bundle: true,
@@ -11,7 +12,7 @@ exports.buildPage = function buildPage(file) {
     format: 'iife',
     target: 'es2020',
     jsx: 'transform',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': JSON.stringify(mode) },
     minify: true,
   });
   // an end of script inside of a text would end the page's own

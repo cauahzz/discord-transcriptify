@@ -12,6 +12,8 @@ import {
   exportMessage,
   findPiece,
   findProblems,
+  getPart,
+  getText,
   importMessage,
   insertPiece,
   linesOf,
@@ -38,6 +40,10 @@ import {
   type Piece,
   type ProblemCode,
 } from 'discord-message-editor/core';
+import { MessageEditor } from 'discord-message-editor';
+import { Message, type DrawnMessage } from 'discord-message-react';
+import React from 'react';
+import { renderToString } from 'react-dom/server';
 
 let failures = 0;
 
@@ -435,7 +441,42 @@ console.log('in and out');
   );
   let deep: unknown = text('a');
   for (let i = 0; i < 3000; i++) deep = container(deep);
-  check('one inside another without end', [...walk(open({ components: [deep] }))].length < 20, true);
+  check('one inside another without end', mode({ components: [deep] }), 'notMessage');
+  let author: unknown = {};
+  for (let i = 0; i < 3000; i++) author = { author };
+  check('or a part inside another', mode({ embeds: [{ title: 'a', author }] }), 'notMessage');
+
+  check(
+    'a value of the wrong type becomes a text, or goes',
+    exportMessage(
+      open({
+        content: 5,
+        embeds: [{ title: { x: 1 }, description: 'a', author: 'me', fields: [null, { name: true, value: 'v' }] }],
+        components: [row({ type: 3, custom_id: 'x', placeholder: {}, options: { a: 1 } }), row(button('a'))],
+      })
+    ),
+    {
+      content: '5',
+      embeds: [{ description: 'a', fields: [{ name: 'true', value: 'v' }] }],
+      components: [row({ type: 3, custom_id: 'x' }), row(button('a'))],
+    }
+  );
+  const newKind = { type: 99, label: { something: 'new' }, components: 5 };
+  check('and a component of a new kind is as it came', exportMessage(open([container(text('a'), newKind)])), {
+    components: [container(text('a'), newKind)],
+    flags: V2,
+  });
+  const poll = { question: { text: 'a?' }, answers: [{ poll_media: { text: 'yes' } }] };
+  const withPoll = importMessage({ flags: V2, components: [text('b')], poll, sticker_ids: ['1'] });
+  check(
+    'a poll and the stickers go to the side that takes them',
+    withPoll.ok && [
+      withPoll.isMixed,
+      exportMessage(withPoll.drafts.embeds!),
+      exportMessage(withPoll.drafts.components!),
+    ],
+    [true, { poll, sticker_ids: ['1'] }, { components: [text('b')], flags: V2 }]
+  );
 }
 
 console.log('problems');
@@ -459,6 +500,9 @@ console.log('problems');
   check('V2 too long together', codes([text('a'.repeat(2001)), text('a'.repeat(2000))]), ['tooMuchText']);
   check('a link without its address', codes([row({ type: 2, style: 5, label: 'a' })]), ['required url']);
   check('an address that is not one', codes([row({ type: 2, style: 5, label: 'a', url: 'example' })]), ['badUrl url']);
+  const before = performance.now();
+  codes({ embeds: [{ title: 'a', url: `https://${'a'.repeat(100_000)} x` }] });
+  check('an address without end takes no time', performance.now() - before < 500, true);
   check('a script as an address', codes({ embeds: [{ title: 'a', url: 'javascript:alert(1)' }] }), ['badUrl url']);
   check('a button that opens the app', codes([row({ type: 2, style: 5, label: 'a', url: 'discord://-/x' })]), []);
   check('a button without a face', codes([row({ type: 2, style: 1, custom_id: 'a' })]), ['labelOrEmoji label']);
@@ -510,8 +554,8 @@ console.log('the editor');
   const editor = createEditor({ value: { embeds: [{ title: 'a' }] } });
   check('starts with a message', [editor.getState().mode, editor.getState().canUndo], ['embeds', false]);
   const embed = first(editor.getState().root, 'embed');
-  for (const title of ['ab', 'abc']) editor.update(embed.key, 'title', title);
-  for (const name of ['x', 'xy']) editor.update(embed.key, 'author.name', name);
+  for (const title of ['ab', 'abc']) editor.update(embed.key, 'title', title, 'title');
+  for (const name of ['x', 'xy']) editor.update(embed.key, 'author.name', name, 'author.name');
   check('writes', editor.toJSON(), { embeds: [{ title: 'abc', author: { name: 'xy' } }] });
   editor.undo();
   check('undoes one text', editor.toJSON(), { embeds: [{ title: 'abc' }] });
@@ -575,6 +619,133 @@ console.log('the editor');
     'says why it did not add',
     [narrow.insert('embed'), narrow.insert('embed')],
     [null, { code: 'tooManyOfKind', limit: 1 }]
+  );
+}
+
+console.log('one step at a time');
+{
+  const editor = createEditor({ value: { embeds: [{ title: 'a' }] } });
+  const { key } = first(editor.getState().root, 'embed');
+  const title = () => getText(first(editor.getState().root, 'embed'), 'title');
+  const clock = Date.now;
+  let now = clock();
+  Date.now = () => now;
+  for (const text of ['ab', 'abc']) editor.update(key, 'title', text, 'title');
+  now += 1500;
+  for (const text of ['abcd', 'abcde']) editor.update(key, 'title', text, 'title');
+  editor.update(key, 'title', '**abcde**');
+  const seen = [];
+  for (; editor.getState().canUndo; editor.undo()) seen.push(title());
+  Date.now = clock;
+  check('a pause and a button are where a step ends', seen, ['**abcde**', 'abcde', 'abc']);
+
+  for (const color of [1, 2]) editor.update(key, 'color', color);
+  editor.undo();
+  check('a choice after another is another step', getPart(first(editor.getState().root, 'embed'), 'color'), 1);
+  editor.undo();
+
+  let calls = 0;
+  editor.subscribe(() => calls++);
+  editor.batch(() => {
+    editor.update(key, 'title', 'x');
+    editor.batch(() => editor.insert('field'));
+    editor.select({ key });
+    editor.update(key, 'color', 3);
+  });
+  check('a batch is heard of once', calls, 1);
+  editor.undo();
+  check('and undone at once', [editor.toJSON(), editor.getState().canUndo], [{ embeds: [{ title: 'a' }] }, false]);
+  calls = 0;
+  editor.batch(() => {});
+  check('one with nothing in it is nothing', calls, 0);
+}
+
+console.log('what a page leaves out');
+{
+  const insertAll = (allow: Allow, mode: Mode = 'components') => {
+    const editor = createEditor({ modes: [mode], allow });
+    const refusals = Object.keys(allow).map((kind) => editor.insert(kind as NewKind));
+    return [refusals.every((refusal) => refusal === null), shape(editor.getState().root)];
+  };
+  check('a section without images', insertAll({ section: true, text: 2, button: true }), [
+    true,
+    'layout(section(text text button) row(button))',
+  ]);
+  check('a container without texts', insertAll({ container: true, button: true }), [
+    true,
+    'layout(container(row(button)))',
+  ]);
+  const editor = createEditor({ modes: ['components'], allow: { container: true, text: 1 } });
+  editor.insert('text');
+  editor.select(null);
+  check('or with no room for another text', editor.insert('container'), null);
+
+  const mixed = { content: 'hi', flags: V2, components: [text('a')] };
+  const one = createEditor({ modes: ['components'] });
+  check('says that part of the JSON is gone', one.open(mixed), { ok: true, isMixed: false, isCut: true });
+  check('and not when it is on the other side', createEditor().open(mixed), { ok: true, isMixed: true, isCut: false });
+
+  const warn = console.warn;
+  const warnings: string[] = [];
+  console.warn = (message: string) => warnings.push(message);
+  createEditor({ value: '{' });
+  createEditor({ value: { content: 'a' } });
+  console.warn = warn;
+  check('a start that does not open is not silent', [warnings.length, warnings[0]?.includes('notJson')], [1, true]);
+}
+
+console.log('values Discord could not read');
+{
+  const codes = (json: unknown) =>
+    createEditor({ value: json })
+      .getState()
+      .problems.map(({ code, part }) => `${code} ${part}`);
+  const menu = (option: JsonObject) => ({
+    content: 'a',
+    components: [
+      { type: 1, components: [{ type: 3, custom_id: 'm', options: [{ label: 'a', value: 'a', ...option }] }] },
+    ],
+  });
+  check('a color in words', codes({ embeds: [{ title: 'a', color: '#ff0000' }] }), ['badValue color']);
+  check('a color that is too high', codes({ embeds: [{ title: 'a', color: 0x1000000 }] }), ['badValue color']);
+  check(
+    'colors that are fine',
+    codes({
+      embeds: [
+        { title: 'a', color: 0 },
+        { title: 'b', color: 0xffffff },
+      ],
+    }),
+    []
+  );
+  check('a date', codes({ embeds: [{ title: 'a', timestamp: 'yesterday' }] }), ['badValue timestamp']);
+  const button = { type: 2, label: 'a', custom_id: 'a' };
+  check('a button without a style', codes({ content: 'a', components: [{ type: 1, components: [button] }] }), [
+    'badValue style',
+  ]);
+  check('the emoji of an option', codes(menu({ emoji: { name: 'smile' } })), ['badEmoji options.0.emoji']);
+  check('and a real one', codes(menu({ emoji: { name: '\u{1F600}' } })), []);
+  check(
+    'two pieces with one number',
+    codes({
+      flags: V2,
+      components: [
+        { ...text('a'), id: 1 },
+        { ...text('b'), id: 1 },
+      ],
+    }),
+    ['duplicateNumber id']
+  );
+  check(
+    'a zero is no number',
+    codes({
+      flags: V2,
+      components: [
+        { ...text('a'), id: 0 },
+        { ...text('b'), id: 0 },
+      ],
+    }),
+    []
   );
 }
 
@@ -670,6 +841,111 @@ check(
   updatePiece(open({ embeds: [{ title: 'a', url: 'b' }] }), 'none', 'url', undefined).kind,
   'message'
 );
+
+{
+  const image = { url: 'https://a.b/old.png', proxy_url: 'https://c.d/old.png', width: 40, height: 10 };
+  const author = { name: 'a', icon_url: 'https://a.b/old.png', proxy_icon_url: 'https://c.d/old.png' };
+  const file = { type: 13, file: { ...image, url: 'attachment://old.txt' }, name: 'old.txt', size: 3 };
+  const change = (json: unknown, find: (root: Piece) => Piece, part: string, value: unknown) => {
+    const root = open(json);
+    return exportMessage(updatePiece(root, find(root).key, part, value));
+  };
+  const embed = (root: Piece) => root.slots.embeds[0];
+  check(
+    'another image leaves nothing of the old one',
+    change({ embeds: [{ image, author }] }, embed, 'image.url', 'https://a.b/new.png').embeds,
+    [{ image: { url: 'https://a.b/new.png' }, author }]
+  );
+  check(
+    'nor another icon',
+    change({ embeds: [{ image, author }] }, embed, 'author.icon_url', 'https://a.b/new.png').embeds,
+    [{ image, author: { name: 'a', icon_url: 'https://a.b/new.png' } }]
+  );
+  check(
+    'nor another file',
+    change([file], (root) => root.slots.components[0], 'file.url', 'attachment://new.txt').components,
+    [{ type: 13, file: { url: 'attachment://new.txt' } }]
+  );
+  check('the same address changes nothing', change({ embeds: [{ image }] }, embed, 'image.url', image.url).embeds, [
+    { image },
+  ]);
+}
+
+console.log('on a server');
+{
+  const html = renderToString(React.createElement(MessageEditor, { defaultValue: { content: '**hi**' } }));
+  check('draws the message', /<strong>hi<\/strong>/.test(html) || html.includes('>hi<'), true);
+  check('and nothing of where it was made', /undefined|NaN|\[object/.test(html), false);
+
+  const url = 'https://a.b/c.png';
+  const media = { url, proxy_url: url, width: 4, height: 4 };
+  const emoji = { id: null, name: '👍' };
+  const everything: JsonObject[] = [
+    {
+      content: '**hi** <@1>',
+      edited_timestamp: '2026-01-01T00:00:00Z',
+      embeds: [
+        {
+          ...{ type: 'rich', title: 'a', description: 'b', url, color: 1, timestamp: '2026-01-01T00:00:00Z' },
+          ...{ image: media, thumbnail: media, video: media, provider: { name: 'a', url } },
+          ...{ author: { name: 'a', url, icon_url: url }, footer: { text: 'a', icon_url: url } },
+          fields: [{ name: 'a', value: 'b', inline: true }],
+        },
+      ],
+      components: [row({ type: 2, style: 1, label: 'a', emoji, custom_id: 'x' })],
+      poll: {
+        ...{ question: { text: 'a' }, expiry: '2026-01-01T00:00:00Z' },
+        answers: [{ answer_id: 1, poll_media: { text: 'a', emoji } }],
+        results: { is_finalized: true, answer_counts: [{ id: 1, count: 2 }] },
+      },
+      sticker_items: [{ id: '1', name: 'a', format_type: 1 }],
+    },
+    {
+      flags: V2,
+      components: [
+        container(text('a'), { type: 14, divider: true, spacing: 1 }),
+        { type: 9, components: [text('a')], accessory: { type: 11, media, description: 'a', spoiler: true } },
+        { type: 12, items: [{ media, description: 'a' }] },
+        { type: 13, file: media, name: 'a', size: 4 },
+        row({
+          ...{ type: 3, custom_id: 'y', placeholder: 'a', min_values: 1, max_values: 2 },
+          options: [{ label: 'a', value: 'b', description: 'c', emoji, default: true }],
+        }),
+        row({ type: 5, custom_id: 'z', default_values: [{ id: '1', type: 'user' }] }),
+      ],
+    },
+  ];
+  const pathsIn = (value: unknown): string[][] =>
+    typeof value !== 'object' || value === null
+      ? []
+      : Object.entries(value).flatMap(([name, inner]) => [[name], ...pathsIn(inner).map((path) => [name, ...path])]);
+  const withValue = (json: unknown, [name, ...rest]: string[], value: unknown): unknown => {
+    const copy = (Array.isArray(json) ? [...json] : { ...(json as JsonObject) }) as JsonObject;
+    copy[name] = rest.length ? withValue(copy[name], rest, value) : value;
+    return copy;
+  };
+  const broken: string[] = [];
+  let drawings = 0;
+  for (const json of everything) {
+    for (const path of pathsIn(json)) {
+      for (const value of [null, 5, true, 'text', {}, { x: 1 }, [], [null], [5]]) {
+        const changed = withValue(json, path, value);
+        const opened = createEditor();
+        if (!opened.open(changed).ok) continue;
+        try {
+          const message = { author: { id: '1', username: 'a' }, ...opened.toJSON() } as DrawnMessage;
+          renderToString(React.createElement(MessageEditor, { defaultValue: changed }));
+          renderToString(React.createElement(Message, { message }));
+          drawings++;
+        } catch (error) {
+          broken.push(`${path.join('.')} = ${JSON.stringify(value)}: ${String(error).slice(0, 90)}`);
+        }
+      }
+    }
+  }
+  check('any part may have any value', broken, []);
+  check('and all of them were drawn', drawings > 1000, true);
+}
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 if (failures) process.exitCode = 1;
