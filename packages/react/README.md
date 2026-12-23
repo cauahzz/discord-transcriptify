@@ -1,0 +1,114 @@
+# discord-message-react
+
+React components that draw Discord messages the way the client does, from the JSON of the API. They ask for nothing
+over the network and do not need discord.js, so they work in a browser, on a server and in a static page.
+
+They draw the messages of [discord-transcriptify](https://github.com/cauahzz/discord-transcriptify).
+
+```shell
+npm install discord-message-react
+```
+
+React 18 or 19.
+
+## Usage
+
+```tsx
+import { Embed, Markdown } from 'discord-message-react';
+import 'discord-message-react/styles.css';
+
+export function Preview() {
+  return (
+    <>
+      <Markdown content="**Hi** there, see `/help`" />
+      <Embed embed={{ title: 'Order received', description: 'It ships tomorrow.', color: 0x5865f2 }} />
+    </>
+  );
+}
+```
+
+`Embed` takes an embed as the API writes it, which is also what `EmbedBuilder#toJSON()` and `message.embeds[0].data` of
+discord.js give.
+
+| Component   | Props                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `Markdown`  | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads |
+| `Embed`     | `embed`                                                                                 |
+| `CodeBlock` | `code`, `language`                                                                      |
+| `Timestamp` | `timestamp` in seconds, `format`                                                        |
+| `Spoiler`   | `children`                                                                              |
+
+## Names and images
+
+A message only has the ids of who it mentions. Give the names to a `DiscordProvider`, as plain data that a server can
+make and hand to the browser:
+
+```tsx
+<DiscordProvider
+  data={{
+    users: { '123456789012345678': { name: 'Mia' } },
+    roles: { '223456789012345678': { name: 'Staff', color: 0x2ecc71 } },
+    channels: { '323456789012345678': { name: 'general', type: 0 } },
+    media: { 'https://cdn.discordapp.com/…/photo.png': '/saved/photo.png' },
+  }}
+>
+  <Markdown content="<@123456789012345678>" />
+</DiscordProvider>
+```
+
+What is missing is drawn as its code, `<@123456789012345678>`. An address in `media` takes the place of the one in the
+JSON, and `null` leaves the image out.
+
+`findReferences({ content, embeds })` says what there is to look up: the `users`, `roles` and `channels` by id, the
+`media` with their sizes, and the `emojis`. It can be called on a server.
+
+The provider also takes:
+
+- `locale` and `timeZone` for the dates. Without them, a date is in those of whoever reads the page.
+- `labels` to replace the words of the client, which are in English.
+- `highlight` to color the code, below.
+
+## Colored code
+
+The colors come from [highlight.js](https://highlightjs.org), which is only needed if you want them:
+
+```tsx
+import { highlight } from 'discord-message-react/highlight';
+
+<DiscordProvider highlight={highlight}>…</DiscordProvider>;
+```
+
+Any function that takes the code and the language works, as long as the HTML it returns is escaped.
+
+## Styles
+
+Everything starts with `dmsg-`, so the stylesheet does not touch the rest of the page. The colors are variables:
+
+```css
+:root {
+  --dmsg-surface: #1e1f22;
+  --dmsg-link: #00a8fc;
+}
+```
+
+The dark theme is the only one for now. The stylesheet is also exported as text, in `styles`, for a page that is built
+as a string.
+
+## Pages without React in the browser
+
+A page that is only rendered on the server has no one to reveal a spoiler or to know the time zone of the reader. Put
+`browserScript` in it:
+
+```tsx
+<script dangerouslySetInnerHTML={{ __html: browserScript }} />
+```
+
+## Versions
+
+Until 1.0, a minor version can change the components and their classes. The changes are in the
+[changelog](https://github.com/cauahzz/discord-transcriptify/blob/main/packages/react/CHANGELOG.md).
+
+## License
+
+Apache-2.0. The first styles started from discord-components; see
+[NOTICE](https://github.com/cauahzz/discord-transcriptify/blob/main/packages/react/NOTICE).

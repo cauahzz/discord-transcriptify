@@ -1,0 +1,84 @@
+{
+  "name": "discord-message-react",
+  "version": "0.1.0",
+  "description": "React components that draw Discord messages the way the client does, from the JSON of the API.",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./highlight": {
+      "import": {
+        "types": "./dist/esm/highlight.d.ts",
+        "default": "./dist/esm/highlight.js"
+      },
+      "require": {
+        "types": "./dist/cjs/highlight.d.ts",
+        "default": "./dist/cjs/highlight.js"
+      }
+    },
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/finish-build.cjs",
+    "test": "ts-node tests/render.tsx",
+    "prepack": "npm run build"
+  },
+  "homepage": "https://github.com/cauahzz/discord-transcriptify/tree/main/packages/react#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cauahzz/discord-transcriptify.git",
+    "directory": "packages/react"
+  },
+  "keywords": [
+    "discord",
+    "react",
+    "discord-message",
+    "discord-embed",
+    "discord-components",
+    "discord-markdown",
+    "discord-preview"
+  ],
+  "author": {
+    "name": "cauahzz",
+    "url": "https://github.com/cauahzz"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/*/package.json",
+    "dist/styles.css",
+    "CHANGELOG.md",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "discord-api-types": "^0.38.50",
+    "discord-message-markdown": "^0.1.0"
+  },
+  "peerDependencies": {
+    "highlight.js": "^11.6.0",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "highlight.js": {
+      "optional": true
+    }
+  }
+}

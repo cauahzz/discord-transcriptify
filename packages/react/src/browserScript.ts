@@ -1,0 +1,39 @@
+import { formatTimestamp } from './formatTimestamp.js';
+
+/**
+ * A script for a page made only on the server, where no React answers to the reader: it reveals the spoilers and writes
+ * the dates in the language and the time zone of the browser. A page that is hydrated does not need it.
+ */
+export const browserScript = `(() => {
+  const format = ${formatTimestamp.toString()};
+  const HIDDEN = 'dmsg-spoiler--hidden';
+
+  const reveal = (event) => {
+    const spoiler = event.target instanceof Element ? event.target.closest('.' + HIDDEN) : null;
+    if (!spoiler) return;
+    event.preventDefault();
+    event.stopPropagation();
+    spoiler.classList.remove(HIDDEN);
+    ['role', 'tabindex', 'aria-label', 'aria-expanded'].forEach((name) => spoiler.removeAttribute(name));
+  };
+  document.addEventListener('click', reveal, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') reveal(event);
+  }, true);
+
+  const writeTimes = (selector) =>
+    document.querySelectorAll(selector).forEach((time) => {
+      const seconds = Date.parse(time.getAttribute('datetime')) / 1000;
+      if (Number.isNaN(seconds)) return;
+      time.textContent = format(seconds, time.getAttribute('data-dmsg-format'));
+      time.setAttribute('title', format(seconds, 'F'));
+    });
+  const start = () => {
+    writeTimes('[data-dmsg-format]');
+    if (document.querySelector('[data-dmsg-format="R"]')) {
+      setInterval(() => writeTimes('[data-dmsg-format="R"]'), 30000);
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();`;

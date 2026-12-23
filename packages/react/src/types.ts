@@ -1,0 +1,36 @@
+import type { ChannelType } from 'discord-api-types/v10';
+
+export type DiscordUserData = { name: string; avatarUrl?: string };
+
+export type DiscordRoleData = {
+  name: string;
+  /** as the API gives it; 0 is a role without a color */
+  color?: number;
+};
+
+export type DiscordChannelData = { name: string; type?: ChannelType };
+
+/**
+ * What the JSON of a message only has the id of. Plain data, so it can be made on a server and handed to the browser.
+ * What is missing is drawn as the client draws what it cannot find: by its code.
+ */
+export type DiscordData = {
+  users?: Record<string, DiscordUserData>;
+  roles?: Record<string, DiscordRoleData>;
+  channels?: Record<string, DiscordChannelData>;
+  /** the address to use for each one in the JSON; null leaves the image out */
+  media?: Record<string, string | null>;
+};
+
+/** The words of the client that are not in the message. */
+export type DiscordLabels = {
+  spoiler: string;
+  customizeChannels: string;
+  browseChannels: string;
+  serverGuide: string;
+  linkedRoles: string;
+  watchVideo: string;
+};
+
+/** The HTML of a colored code, or null to leave it plain. It goes into the page as it is, so it has to be escaped. */
+export type Highlight = (code: string, language: string) => string | null;
