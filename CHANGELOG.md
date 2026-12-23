@@ -17,6 +17,8 @@ All notable changes to this project are listed here. The format follows
 
 - A crafted message could hold the process: a block of code that never closes, with thousands of line
   breaks, took up to sixteen seconds.
+- A message of Components V2 is at most 600px wide, as in the client. A container with a gallery took the
+  whole page.
 - A number emoji, such as 1️⃣, after a text is an image.
 - A heading right after a quote is a heading.
 - The date styles `s` and `S` are dates.

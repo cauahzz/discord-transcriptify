@@ -191,7 +191,7 @@ export const globalStyles = `
     box-sizing: border-box;
     width: fit-content;
     min-width: 0;
-    max-width: min(100%, 600px);
+    max-width: 100%;
     padding: 16px;
     background-color: var(--dt-surface);
     border: 1px solid var(--dt-border-subtle);
@@ -234,7 +234,11 @@ export const globalStyles = `
       :has(> .discord-media-gallery)
     ) {
     width: fit-content;
-    max-width: 100%;
+  }
+
+  /* the client caps the whole message, whatever its components are */
+  discord-messages .discord-components-v2 {
+    max-width: min(100%, 600px);
   }
 
   .discord-attachments > .discord-text-display {

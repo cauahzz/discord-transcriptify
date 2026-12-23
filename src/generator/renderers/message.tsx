@@ -50,6 +50,7 @@ async function MessageBody({
   inline?: boolean;
 }) {
   const isComponentsV2 = hasFlag(source.flags, MessageFlags.IsComponentsV2);
+  const column = isComponentsV2 ? 'discord-components-v2' : undefined;
   // the client shows the image in the place of its link; the stylesheet does it, so an image that was left out keeps the link
   const isOnlyMedia =
     source.embeds.length === 1 && isBareEmbed(source.embeds[0]) && ONLY_LINK.test(source.content.trim());
@@ -98,7 +99,13 @@ async function MessageBody({
         ))}
 
       {components.length > 0 &&
-        (inline ? <div>{components}</div> : <DiscordAttachments slot="components">{components}</DiscordAttachments>)}
+        (inline ? (
+          <div className={column}>{components}</div>
+        ) : (
+          <DiscordAttachments slot="components" className={column}>
+            {components}
+          </DiscordAttachments>
+        ))}
     </>
   );
 }

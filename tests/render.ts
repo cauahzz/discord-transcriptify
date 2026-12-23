@@ -2338,6 +2338,12 @@ async function main() {
   const leadCells = async (count: number) => (await render([galleryOf(count)])).split('max-height:280px').length - 1;
   const capped = await render([galleryOf(2)]);
   check(
+    'a message of Components V2 is in the column the client caps at 600px',
+    /<discord-attachments\b[^>]*class="discord-components-v2"/.test(capped) &&
+      /\.discord-components-v2 \{\s*max-width: min\(100%, 600px\)/.test(capped),
+    true
+  );
+  check(
     'a media gallery is at most 600px wide',
     /> \.discord-media-gallery \{\s*max-width: min\(100%, 600px\)/.test(capped),
     true
