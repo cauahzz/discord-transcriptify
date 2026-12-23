@@ -821,6 +821,19 @@ check(
   ),
   false
 );
+{
+  const warnings: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => warnings.push(args[0]);
+  const answers = ['yes', 'no'].map((answer) => ({ poll_media: { text: answer } }));
+  const drawn = said({ poll: { question: { text: 'a?' }, answers } } as unknown as DrawnMessage);
+  console.error = original;
+  check(
+    'a poll that is still to be sent, whose answers have no id',
+    `${drawn.includes('yes')} ${drawn.includes('no')} ${warnings.length}`,
+    'true true 0'
+  );
+}
 const forwarded = said({
   message_reference: { type: 1 },
   message_snapshots: [
