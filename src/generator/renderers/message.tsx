@@ -4,7 +4,6 @@ import React from 'react';
 import type { RenderMessageContext } from '..';
 import { authorOf, displayName } from '../../utils/buildProfiles';
 import { commandInvocation } from '../../utils/commandInvocation';
-import { continuesGroup } from '../../utils/messageGroups';
 import { hasFlag } from '../../utils/utils';
 import { MessageAttachments, VoiceAttachment } from './attachment';
 import { MessageComponents } from './components';
@@ -76,12 +75,12 @@ function bodyOf(source: MessageBodySource, message: MessageType, context: Render
 export default function DiscordMessage({
   message,
   context,
-  previous,
+  isContinuation,
 }: {
   message: MessageType;
   context: RenderMessageContext;
-  /** the message drawn right above this one in the same sequence, which decides whether they group */
-  previous?: MessageType;
+  /** whether it belongs to the message above it, and has no header of its own */
+  isContinuation?: boolean;
 }) {
   if (message.system) return <DiscordSystemMessage message={message} context={context} />;
 
@@ -151,7 +150,7 @@ export default function DiscordMessage({
       }}
       timestamp={message.createdAt.toISOString()}
       isEdited={message.editedAt !== null}
-      isContinuation={continuesGroup(message, previous)}
+      isContinuation={isContinuation}
       isHighlighted={message.mentions.everyone}
       above={
         <>

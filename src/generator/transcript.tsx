@@ -6,6 +6,7 @@ import MessageContent from './renderers/content';
 import DiscordMessage from './renderers/message';
 import { globalStyles } from './renderers/components/styles';
 import { buildMemberGroups } from '../utils/memberGroups';
+import { findContinuations } from '../utils/messageGroups';
 import { buildProfileCards } from '../utils/profileCards';
 import { buildSearchIndex } from '../utils/searchIndex';
 import { serializeForScript } from '../utils/utils';
@@ -107,6 +108,7 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
   // the list of threads opens them in the dialog, so it needs both the script and something saved
   const showThreads = uiThreadModal.enabled && (options.threads?.size ?? 0) > 0;
   const savedThreads = options.features.threadMessages.enabled ? options.threads : undefined;
+  const continuations = findContinuations(messages);
   const name = channelName(channel);
 
   return (
@@ -198,11 +200,11 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
           }}
         />
       )}
-      {messages.map((message, index) => (
+      {messages.map((message) => (
         <DiscordMessage
           message={message}
           context={{ messages, channel, callbacks, ...options }}
-          previous={messages[index - 1]}
+          isContinuation={continuations.has(message)}
           key={message.id}
         />
       ))}

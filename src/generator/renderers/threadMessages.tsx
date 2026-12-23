@@ -2,6 +2,7 @@ import type { GuildMember, Message, User } from 'discord.js';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
+import { findContinuations } from '../../utils/messageGroups';
 import DiscordMessage from './message';
 
 // the total is only comparable when nothing was filtered out; a thread reports it as null when unknown
@@ -35,6 +36,7 @@ export function ThreadMessages({
   context: RenderMessageContext;
 }) {
   const last = messages[messages.length - 1];
+  const continuations = findContinuations(messages);
   const lastText = last.content || (last.attachments.size > 0 ? 'Attachment' : 'Message');
 
   // the page scripts read these to head the thread panel and to fill the list of threads
@@ -54,8 +56,13 @@ export function ThreadMessages({
     >
       <summary>{threadSummary(messages.length, total, context.filtered)}</summary>
       <div className="discord-thread-message-list">
-        {messages.map((message, index) => (
-          <DiscordMessage key={message.id} message={message} context={context} previous={messages[index - 1]} />
+        {messages.map((message) => (
+          <DiscordMessage
+            key={message.id}
+            message={message}
+            context={context}
+            isContinuation={continuations.has(message)}
+          />
         ))}
       </div>
     </details>

@@ -18,6 +18,7 @@ All notable changes to this project are listed here. The format follows
   today and yesterday by their name. Beside a name, a message of today only has the hour.
 - A mention of a user, a role or a channel that no longer exists reads `@unknown-user`, `@unknown role` or
   `# unknown`, and not its code.
+- A message gets a header of its own again when the first of its group is seven minutes old, and not the one before it.
 - In a section, a line of text is in the middle of the button beside it, and the options chosen in advance in a menu
   that takes several are a chip each.
 - In a container, small text and the lines of a paragraph have the smaller size the client gives them. A container

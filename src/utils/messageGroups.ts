@@ -1,16 +1,28 @@
 import type { Message } from 'discord.js';
 
-// Discord starts a new group once the previous message is this old
-export const GROUP_WINDOW_MS = 7 * 60 * 1000;
+// Discord starts a new group once the first message of the last one is this old
+const GROUP_WINDOW_MS = 7 * 60 * 1000;
 
 /**
- * Whether the message is drawn as a continuation of the group that `previous`
- * belongs to: no avatar, name or timestamp of its own. Only the messages of one
- * sequence compare with each other, so the thread messages of a thread are
- * passed their own neighbour, never the main channel's.
+ * The messages that are drawn as a continuation of the one above: no avatar,
+ * name or timestamp of their own. Only the messages of one sequence compare
+ * with each other, so a thread is a call of its own.
  */
-export function continuesGroup(message: Message, previous: Message | undefined): boolean {
-  if (!previous || message.system || previous.system) return false;
+export function findContinuations(messages: Message[]): Set<Message> {
+  const continuations = new Set<Message>();
+  let first: Message | undefined;
+  messages.forEach((message, i) => {
+    if (first && canFollow(message, messages[i - 1]) && isWithinWindow(message, first)) continuations.add(message);
+    else first = message;
+  });
+  return continuations;
+}
+
+const isWithinWindow = (message: Message, first: Message) =>
+  Math.abs(message.createdTimestamp - first.createdTimestamp) < GROUP_WINDOW_MS;
+
+function canFollow(message: Message, previous: Message): boolean {
+  if (message.system || previous.system) return false;
   if (message.author.id !== previous.author.id) return false;
   // the line to a thread's card starts at the avatar, so the message has to have one
   if (message.hasThread) return false;
@@ -23,5 +35,5 @@ export function continuesGroup(message: Message, previous: Message | undefined):
     }
   }
 
-  return Math.abs(message.createdTimestamp - previous.createdTimestamp) < GROUP_WINDOW_MS;
+  return true;
 }

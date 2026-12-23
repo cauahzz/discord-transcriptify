@@ -4184,22 +4184,24 @@ async function main() {
   const grouped = await render([
     sentAt(0, { content: 'first' }),
     sentAt(3, { content: 'second' }),
-    sentAt(9, { content: 'third' }),
+    sentAt(6, { content: 'third' }),
+    sentAt(9, { content: 'far from the first, and not from the third' }),
+    sentAt(12, { content: 'near that one' }),
     sentAt(30, { content: 'after a gap' }),
     sentAt(31, { content: 'by bob', author: bobAuthor }),
     sentAt(32, { content: 'alice again' }),
   ]);
   check(
-    'same author within the window continues the group, a gap or another author starts one',
+    'same author within the window of the first continues the group, a gap or another author starts one',
     continuations(grouped).join(),
-    'false,true,true,false,false,false'
+    'false,true,true,false,true,false,false,false'
   );
   check(
     'every message keeps the attributes the page scripts read',
     (grouped.match(/<article [^>]*data-author-id="[^"]+"[^>]*data-author-name="[^"]+"/g) ?? []).length,
-    6
+    8
   );
-  check('and its id', (grouped.match(/<article id="m-\d+"/g) ?? []).length, 6);
+  check('and its id', (grouped.match(/<article id="m-\d+"/g) ?? []).length, 8);
 
   const threadStart = messageWithThread(1);
   const nearThread = (content: string) =>
