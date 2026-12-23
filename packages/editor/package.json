@@ -26,6 +26,7 @@
         "default": "./dist/cjs/core/index.js"
       }
     },
+    "./styles.css": "./dist/styles.css",
     "./package.json": "./package.json"
   },
   "sideEffects": [
@@ -34,6 +35,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/finish-build.cjs",
     "test": "ts-node tests/core.ts",
+    "test:browser": "ts-node -T tests/browser.ts",
+    "playground": "node playground/build.cjs",
     "prepack": "npm run build"
   },
   "homepage": "https://github.com/cauahzz/discord-transcriptify/tree/main/packages/editor#readme",

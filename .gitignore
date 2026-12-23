@@ -27,5 +27,6 @@ desktop.ini
 .playwright-mcp/
 skills-lock.json
 
-# built by npm run demo
+# built by npm run demo, and for the tests of the editor
 demo/out/
+packages/editor/playground/out/

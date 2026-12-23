@@ -9,3 +9,6 @@ for (const [folder, type] of [
 ]) {
   writeFileSync(join(dist, folder, 'package.json'), `${JSON.stringify({ type })}\n`);
 }
+
+// the stylesheet is written once, in the source, and reaches a page as a file or as text
+writeFileSync(join(dist, 'styles.css'), `${require('../dist/cjs/styles.js').styles.trim()}\n`);

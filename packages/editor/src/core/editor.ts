@@ -7,6 +7,7 @@ import {
   movePiece,
   placeBeside,
   removePiece,
+  swapPiece,
   updatePiece,
   type Result,
 } from './operations.js';
@@ -66,6 +67,8 @@ export type Editor = {
   move(key: string, place: Place): Refusal | null;
   /** one place up or down, in and out of the pieces that can hold it; `false` when there is nowhere to go */
   moveBy(key: string, step: -1 | 1): boolean;
+  /** puts a new piece in the place of one */
+  swap(key: string, kind: NewKind): Refusal | null;
   duplicate(key: string): Refusal | null;
   remove(key: string): void;
   /** changes a part, such as `label` or `author.name`; `undefined` takes it out */
@@ -217,6 +220,7 @@ export function createEditor({ value, modes: givenModes, allow }: EditorOptions 
       const place = placeBeside(state.root, key, step, allow);
       return place !== null && finish(movePiece(state.root, key, place, allow)) === null;
     },
+    swap: (key, kind) => finish(swapPiece(state.root, key, newPiece(kind), allow)),
     duplicate: (key) => finish(duplicatePiece(state.root, key, allow)),
     remove(key) {
       const from = locate(state.root, key);

@@ -76,6 +76,19 @@ export function updatePiece(root: Piece, key: string, part: string, value: unkno
   return replacePiece(root, key, (piece) => ({ ...piece, data: setPart(piece.data, part, value) }));
 }
 
+/** Puts another piece in the place of one, as a button where the image of a section was. */
+export function swapPiece(root: Piece, key: string, piece: Piece, allow?: Allow): Result {
+  const from = locate(root, key);
+  if (!from) return refuse({ code: 'gone' });
+  const { parent, slot, index } = from;
+  // without the old one, a list that was full has room again
+  const rest = withoutPiece(root, key);
+  const refusal = canPlace(rest, piece, { parent: parent.key, slot, index }, allow);
+  if (refusal) return refuse(refusal);
+  const fresh = withUniqueIds(rest, piece);
+  return { ok: true, root: put(rest, fresh, { parent: parent.key, slot, index }), key: fresh.key };
+}
+
 /** The place a step up or down from where a piece is, through the pieces that can hold it. */
 export function placeBeside(root: Piece, key: string, step: -1 | 1, allow?: Allow): Place | null {
   const from = locate(root, key);
@@ -109,13 +122,24 @@ function put(root: Piece, piece: Piece, { parent, slot, index }: Place): Piece {
   });
 }
 
+/** Only the piece, whatever that leaves around it. */
+function withoutPiece(root: Piece, key: string): Piece {
+  const { parent, slot } = locate(root, key)!;
+  return replacePiece(root, parent.key, (around) =>
+    withSlot(
+      around,
+      slot,
+      around.slots[slot].filter((piece) => piece.key !== key)
+    )
+  );
+}
+
 function takeOut(root: Piece, key: string): Piece {
   const from = locate(root, key);
   if (!from) return root;
   const { parent, slot } = from;
-  const left = parent.slots[slot].filter((piece) => piece.key !== key);
-  const without = replacePiece(root, parent.key, (piece) => withSlot(piece, slot, left));
-  if (left.length >= SLOTS[parent.kind][slot].min) return without;
+  const without = withoutPiece(root, key);
+  if (parent.slots[slot].length - 1 >= SLOTS[parent.kind][slot].min) return without;
   if (parent.kind === 'section') return dissolve(without, parent.key);
   return takeOut(without, parent.key);
 }

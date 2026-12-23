@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 // by its own name, so what is tested is what the package exports once built
 import {
   allPlaces,
+  applyFormat,
   canPlace,
   countComponents,
   createEditor,
@@ -25,9 +26,11 @@ import {
   resolvePath,
   SLOTS,
   sourceOffset,
+  swapPiece,
   updatePiece,
   walk,
   type Allow,
+  type Format,
   type JsonObject,
   type Kind,
   type Mode,
@@ -619,6 +622,46 @@ console.log('a click in a drawn text');
   check('in a heading', at('# Title\ntext', 'Titlete'), '# Title\nte|xt');
   check('past a name that is not in it', at('<@123> hi', '@Zoë h'), '<@123> h|i');
   check('at the start', at('**a**', ''), '|**a**');
+}
+
+console.log('formats');
+{
+  // the selection is between the bars
+  const format = (text: string, name: Format) => {
+    const [before, selected, after] = text.split('|');
+    const { value, start, end } = applyFormat(
+      { value: before + selected + after, start: before.length, end: before.length + selected.length },
+      name
+    );
+    return `${value.slice(0, start)}|${value.slice(start, end)}|${value.slice(end)}`;
+  };
+  check('bold', format('a |b| c', 'bold'), 'a **|b|** c');
+  check('bold, taken out', format('a **|b|** c', 'bold'), 'a |b| c');
+  check('taken out with the marks in the selection', format('a |**b**| c', 'bold'), 'a |b| c');
+  check('nothing selected', format('a || c', 'bold'), 'a **||** c');
+  check('the spaces stay outside', format('a| b |c', 'italic'), 'a *|b|* c');
+  check('italic of a bold', format('**|b|**', 'italic'), '***|b|***');
+  check('italic taken from a bold', format('***|b|***', 'italic'), '**|b|**');
+  check('code of one line', format('|a|', 'code'), '`|a|`');
+  check('code of some lines', format('|a\nb|', 'code'), '```\n|a\nb|\n```');
+  check('the address is left to write', format('see |this|', 'link'), 'see [this](|https://|)');
+  check('the text is left to write', format('|https://a.b|', 'link'), '[||](https://a.b)');
+  check('heading', format('x\na|b|', 'heading'), 'x\n# a|b|');
+  check('the last heading', format('### a|b|', 'heading'), 'a|b|');
+  check('list', format('|a\nb|', 'list'), '- |a\n- b|');
+  check('list, taken out', format('|- a\n- b|', 'list'), '|a\nb|');
+  check('quote of the line it is in', format('a\nb||c\nd', 'quote'), 'a\n> b||c\nd');
+}
+
+console.log('one piece for another');
+{
+  const root = open([
+    { type: 9, components: [text('a')], accessory: { type: 11, media: { url: 'https://a.b/c.png' } } },
+  ]);
+  const accessory = root.slots.components[0].slots.accessory[0];
+  const swapped = swapPiece(root, accessory.key, newPiece('button'));
+  check('swapped', swapped.ok && swapped.root.slots.components[0].slots.accessory[0].kind, 'button');
+  check('only for what fits', swapPiece(root, accessory.key, newPiece('text')).ok, false);
 }
 
 check('places for a piece', placesFor(open([text('a')]), newPiece('text')).length, 2);

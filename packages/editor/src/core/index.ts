@@ -23,6 +23,7 @@ export {
   type ImportResult,
   type Selection,
 } from './editor.js';
+export { applyFormat, FORMATS, type Edited, type Format } from './format.js';
 export {
   drawnMessage,
   exportMessage,
@@ -37,6 +38,7 @@ export {
   movePiece,
   placeBeside,
   removePiece,
+  swapPiece,
   updatePiece,
   type Result,
 } from './operations.js';
