@@ -3,6 +3,7 @@ import { isSafeLinkTarget, parseMarkdown, type MarkdownMode, type MarkdownNode }
 import React, { useMemo } from 'react';
 import { CodeBlock } from './CodeBlock.js';
 import { mediaSource, useDiscord } from './context.js';
+import { useEditing } from './editing.js';
 import { emojiUrl } from './emoji.js';
 import { ChannelMention, GuildNavigation, Mention, RoleMention, UserMention } from './Mention.js';
 import { Spoiler } from './Spoiler.js';
@@ -72,6 +73,7 @@ type NodeProps = Omit<Required<NodesProps>, 'nodes'> & { node: MarkdownNode; isF
 
 function Node({ node, isInline, isInHeading, isFirst, isLast }: NodeProps) {
   const { data } = useDiscord();
+  const editing = useEditing();
 
   switch (node.type) {
     case 'text':
@@ -118,6 +120,8 @@ function Node({ node, isInline, isInHeading, isFirst, isLast }: NodeProps) {
     case 'link': {
       const content = <Nodes nodes={node.content} isInline={isInline} isInHeading={isInHeading} />;
       if (!isSafeLinkTarget(node.target)) return content;
+      // without an address it looks the same and leads nowhere
+      if (editing) return <a className="dmsg-link">{content}</a>;
       return (
         <a className="dmsg-link" href={node.target} title={node.title} target="_blank" rel="noopener noreferrer">
           {content}

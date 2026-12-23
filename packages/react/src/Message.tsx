@@ -6,6 +6,7 @@ import { Attachments } from './AttachmentList.js';
 import { placeFiles } from './attachments.js';
 import { Components } from './Components.js';
 import { entryOf, useDiscord } from './context.js';
+import { EditingProvider, isShown, PartText, pathProps, useEditing, type Editing } from './editing.js';
 import { Embed } from './Embed.js';
 import { isBareEmbed } from './embedLayout.js';
 import { COMPONENTS_V2, VOICE_MESSAGE } from './flags.js';
@@ -13,7 +14,7 @@ import { Forwarded } from './Forwarded.js';
 import { InvalidInvite, InviteCard } from './InviteCard.js';
 import { findInviteCodes } from './invites.js';
 import { Markdown } from './Markdown.js';
-import { MessageFrame } from './MessageFrame.js';
+import { EditedMark, MessageFrame } from './MessageFrame.js';
 import { Poll } from './Poll.js';
 import { Reactions } from './Reactions.js';
 import { CommandLine, Reply } from './Reply.js';
@@ -57,7 +58,7 @@ export function Invites({ content }: { content: string }) {
 type Body = DrawnMessage | APIMessageSnapshotFields;
 
 /** The text and what is under it, which a message has of its own or of the one it forwards. */
-function partsOf(body: Body): { text: ReactNode; accessories: ReactNode[] } {
+function partsOf(body: Body, editing: Editing | null = null): { text: ReactNode; accessories: ReactNode[] } {
   const { content, flags = 0 } = body;
   const attachments = body.attachments ?? [];
   const { embeds, rest } = placeFiles(body.embeds ?? [], attachments);
@@ -78,12 +79,25 @@ function partsOf(body: Body): { text: ReactNode; accessories: ReactNode[] } {
   } else if (rest.length > 0) {
     accessories.push(<Attachments key="attachments" attachments={rest} />);
   }
-  embeds.forEach((embed, i) => accessories.push(<Embed key={`embed-${i}`} embed={embed} />));
+  embeds.forEach((embed, i) => accessories.push(<Embed key={`embed-${i}`} embed={embed} path={`embeds.${i}`} />));
   body.sticker_items?.forEach((sticker) =>
     accessories.push(<Sticker key={`sticker-${sticker.id}`} sticker={sticker} />)
   );
   if (components.length > 0) {
     accessories.push(<Components key="components" components={components} attachments={attachments} />);
+  }
+  if (editing) {
+    if (!isShown(editing, content)) return { text: undefined, accessories };
+    const text = (
+      <div {...pathProps(editing, 'content')}>
+        <PartText path="content" value={content}>
+          <Markdown content={content} />
+        </PartText>
+        {/* inside, or it would be on a line of its own */}
+        {body.edited_timestamp && <EditedMark />}
+      </div>
+    );
+    return { text, accessories };
   }
   return { text: content && !isOnlyMedia(body) ? <Markdown content={content} /> : undefined, accessories };
 }
@@ -135,16 +149,20 @@ function Above({ message }: { message: DrawnMessage }) {
  */
 export function Message({ message, isContinuation }: MessageProps) {
   const { data } = useDiscord();
+  const editing = useEditing();
   const { poll, thread, reactions } = message;
   const snapshots = message.message_snapshots ?? [];
-  const { text, accessories } = snapshots.length > 0 ? { text: undefined, accessories: [] } : partsOf(message);
+  const { text, accessories } = snapshots.length > 0 ? { text: undefined, accessories: [] } : partsOf(message, editing);
 
   snapshots.forEach(({ message: snapshot }, i) => {
     const forwarded = partsOf(snapshot);
     accessories.push(
       <Forwarded key={`forwarded-${i}`} timestamp={snapshot.timestamp}>
-        {forwarded.text}
-        {forwarded.accessories}
+        {/* its paths would be read as those of the message that forwards it */}
+        <EditingProvider value={null}>
+          {forwarded.text}
+          {forwarded.accessories}
+        </EditingProvider>
       </Forwarded>
     );
   });
@@ -161,7 +179,7 @@ export function Message({ message, isContinuation }: MessageProps) {
       timestamp={message.timestamp}
       above={<Above message={message} />}
       accessories={accessories.length > 0 ? accessories : undefined}
-      isEdited={Boolean(message.edited_timestamp)}
+      isEdited={Boolean(message.edited_timestamp) && !(editing && text)}
       isContinuation={isContinuation}
       isHighlighted={message.mention_everyone}
     >

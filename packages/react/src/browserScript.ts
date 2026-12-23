@@ -6,7 +6,7 @@ import { formatTimestamp } from './formatTimestamp.js';
  */
 export const browserScript = `(() => {
   const format = ${formatTimestamp.toString()};
-  // one without a role is a copy that something else answers for
+  // a spoiler without a role is in a copy of the message, where a click belongs to the card around it
   const HIDDEN = 'dmsg-spoiler--hidden';
 
   const reveal = (event) => {

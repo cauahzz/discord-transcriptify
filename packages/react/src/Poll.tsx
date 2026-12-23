@@ -21,7 +21,8 @@ export function Poll({ poll }: { poll: APIPoll }) {
       <div className="dmsg-poll-question">{poll.question?.text}</div>
       <div className="dmsg-poll-hint">{poll.allow_multiselect ? labels.selectAnswers : labels.selectAnswer}</div>
       <div className="dmsg-poll-answers">
-        {answers.map(({ answer_id: id, poll_media: { text, emoji } = {}, votes }) => {
+        {answers.map(({ answer_id: id, poll_media: media, votes }) => {
+          const { text, emoji } = media ?? {};
           const share = total > 0 ? Math.round((votes / total) * 100) : 0;
           const isWinner = isFinal && votes > 0 && votes === most;
           const source = emoji?.name || emoji?.id ? mediaSource(data, emojiUrl(emoji)) : null;

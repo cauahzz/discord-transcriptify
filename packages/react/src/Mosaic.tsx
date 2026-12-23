@@ -1,4 +1,5 @@
-import React, { type CSSProperties } from 'react';
+import React, { type CSSProperties, type ReactNode } from 'react';
+import { useEditing, type PathProps } from './editing.js';
 import { isSize } from './embedLayout.js';
 import { Spoiler } from './Spoiler.js';
 
@@ -9,6 +10,10 @@ export type MosaicItem = {
   isSpoiler?: boolean;
   width?: number | null;
   height?: number | null;
+  /** of the element around it */
+  attributes?: PathProps;
+  /** drawn in the place of the media */
+  blank?: ReactNode;
 };
 
 const MAX_WIDTH = 550;
@@ -32,20 +37,25 @@ function layoutOf(count: number): { name: string; leading: number } {
   return { name: 'rows', leading: count === 2 ? 2 : count % 3 };
 }
 
+type MosaicProps = { items: MosaicItem[]; className?: string; attributes?: PathProps };
+
 /** Images and videos side by side, in a gallery or as the files of a message. */
-export function Mosaic({ items, className }: { items: MosaicItem[]; className?: string }) {
+export function Mosaic({ items, className, attributes }: MosaicProps) {
+  const editing = useEditing();
   if (items.length === 0) return null;
   const { name, leading } = layoutOf(items.length);
   return (
-    <div className={`dmsg-gallery dmsg-gallery--${name}${className ? ` ${className}` : ''}`}>
+    <div className={`dmsg-gallery dmsg-gallery--${name}${className ? ` ${className}` : ''}`} {...attributes}>
       {items.map((item, i) => {
         const { source, isVideo, description, isSpoiler } = item;
         const style = items.length === 1 ? frameOf(item) : undefined;
-        const media = isVideo ? (
+        const media = item.blank ? (
+          item.blank
+        ) : isVideo ? (
           <video
             className="dmsg-gallery-media dmsg-gallery-video"
             src={source}
-            controls
+            controls={!editing}
             preload="metadata"
             style={style}
             aria-label={description ?? undefined}
@@ -56,7 +66,7 @@ export function Mosaic({ items, className }: { items: MosaicItem[]; className?: 
         const classes = ['dmsg-gallery-item'];
         if (i < leading) classes.push(leading === 1 ? 'dmsg-gallery-item--full' : 'dmsg-gallery-item--half');
         return (
-          <div key={i} className={classes.join(' ')}>
+          <div key={i} className={classes.join(' ')} {...item.attributes}>
             {isSpoiler ? <Spoiler isBlock>{media}</Spoiler> : media}
           </div>
         );

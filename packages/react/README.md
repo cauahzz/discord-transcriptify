@@ -45,24 +45,24 @@ A whole message, with its author, takes the JSON you would send:
 Both kinds of components work, the rows of buttons and menus and Components V2. A button that is not a link does
 nothing, and a menu opens to show its options.
 
-| Component      | Props                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `Message`      | `message` as the API gives it, or only the parts you have; `isContinuation` groups it   |
-| `Attachments`  | `attachments`                                                                           |
-| `Poll`         | `poll`                                                                                  |
-| `Sticker`      | `sticker`                                                                               |
-| `Reactions`    | `reactions`: the `emoji` and the `count` of each                                        |
-| `InviteCard`   | `code`, and `invite` as `GET /invites/{code}` gives it                                  |
-| `Components`   | `components`, the `attachments` they point at, and `isV2`                               |
-| `Markdown`     | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads |
-| `Embed`        | `embed`                                                                                 |
-| `Button`       | `component`                                                                             |
-| `SelectMenu`   | `component`                                                                             |
-| `MediaGallery` | `items`, `attachments`                                                                  |
-| `FileCard`     | `name`, `url`, `size` in bytes                                                          |
-| `CodeBlock`    | `code`, `language`                                                                      |
-| `Timestamp`    | `timestamp` in seconds, `format`                                                        |
-| `Spoiler`      | `children`, and `isBlock` for anything that is not text                                 |
+| Component      | Props                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `Message`      | `message` as the API gives it, where only `author` is required; `isContinuation` groups it |
+| `Attachments`  | `attachments`                                                                              |
+| `Poll`         | `poll`                                                                                     |
+| `Sticker`      | `sticker`                                                                                  |
+| `Reactions`    | `reactions`: the `emoji` and the `count` of each                                           |
+| `InviteCard`   | `code`, and `invite` as `GET /invites/{code}` gives it                                     |
+| `Components`   | `components`, the `attachments` they point at, and `isV2`                                  |
+| `Markdown`     | `content`, and `mode`: `message` _(default)_, `reply` or `title`, for how much it reads    |
+| `Embed`        | `embed`                                                                                    |
+| `Button`       | `component`                                                                                |
+| `SelectMenu`   | `component`                                                                                |
+| `MediaGallery` | `items`, `attachments`                                                                     |
+| `FileCard`     | `name`, `url`, `size` in bytes                                                             |
+| `CodeBlock`    | `code`, `language`                                                                         |
+| `Timestamp`    | `timestamp` in seconds, `format`                                                           |
+| `Spoiler`      | `children`, and `isBlock` for anything that is not text                                    |
 
 A message shows the one it answers, what it forwards, its poll, stickers, reactions and thread when the JSON has them.
 The parts are there too, for a message that comes from somewhere else: `MessageFrame` is the author, the time and the
@@ -89,8 +89,8 @@ make and hand to the browser:
 </DiscordProvider>
 ```
 
-What is missing is drawn as the client draws who it does not know, `@unknown-user`. An address in `media` takes the place of the one in the
-JSON, and `null` leaves the image out.
+What is missing is drawn as the client draws who it does not know, `@unknown-user`. An address in `media` takes the
+place of the one in the JSON, and `null` leaves the image out.
 
 The data also takes `invites`, by code, for the cards of invite links, and `textFiles`, by address, with the start of
 each text file. Without them, the link stays alone and the file has the card of any other.
@@ -132,6 +132,14 @@ Everything starts with `dmsg-`, so the stylesheet does not touch the rest of the
 
 The dark theme is the only one for now. The stylesheet is also exported as text, in `styles`, for a page that is built
 as a string.
+
+## An editor over the message
+
+`EditingProvider` is for a page where someone changes the message by clicking on it. Inside it, each part has the place
+it has in the JSON in `data-dmsg-path`, such as `components.0.accessory`; `renderText` draws each text, or something to
+write in; `renderBlank` draws what has no image or content yet; and links and menus do nothing, so that a click is
+yours. [discord-message-editor](https://github.com/cauahzz/discord-transcriptify/tree/main/packages/editor) is made
+with it.
 
 ## Pages without React in the browser
 

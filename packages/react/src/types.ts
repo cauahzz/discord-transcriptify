@@ -21,7 +21,7 @@ export type DiscordChannelData = { name: string; type?: ChannelType };
 
 /**
  * What the JSON of a message only has the id of. Plain data, so it can be made on a server and handed to the browser.
- * What is missing is drawn as the client draws what it cannot find: by its code.
+ * What is missing is drawn as the client draws what it cannot find, such as `@unknown-user`.
  */
 export type DiscordData = {
   users?: Record<string, DiscordUserData>;

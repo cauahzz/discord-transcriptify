@@ -57,7 +57,7 @@ export function mediaStyle(media: { width?: number; height?: number } | undefine
   } as CSSProperties;
 }
 
-/** The address of a file as Discord serves it, which it does for longer than the page it came from. */
+/** The copy of a file that Discord serves, which outlives the original. */
 export function servedUrl(media: { url?: string; proxy_url?: string } | undefined): string | undefined {
   return media?.proxy_url || media?.url || undefined;
 }

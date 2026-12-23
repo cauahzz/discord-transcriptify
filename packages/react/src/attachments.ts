@@ -1,6 +1,5 @@
 import type { APIAttachment, APIEmbed, APIMediaGalleryItem, APIUnfurledMediaItem } from 'discord-api-types/v10';
 
-/** How many files a gallery shows. */
 export const GALLERY_LIMIT = 10;
 
 export const ATTACHMENT_SCHEME = 'attachment://';

@@ -5,6 +5,7 @@ import { hexColor } from './color.js';
 import { ComponentEmoji } from './Button.js';
 import { CHANNEL_SELECT, MENTIONABLE_SELECT, ROLE_SELECT, STRING_SELECT, USER_SELECT } from './componentTypes.js';
 import { entryOf, mediaSource, useDiscord } from './context.js';
+import { pathProps, useEditing } from './editing.js';
 import { channelIcon, CHEVRON_ICON, CLOSE_ICON, Icon, ROLE_ICON } from './icons.js';
 import type { DiscordData, DiscordLabels } from './types.js';
 
@@ -66,8 +67,15 @@ function optionsOf(component: APISelectMenuComponent, data: DiscordData): Option
   });
 }
 
+export type SelectMenuProps = {
+  component: APISelectMenuComponent;
+  /** where it is in the JSON of the message, for an editor */
+  path?: string;
+};
+
 /** A menu that opens, so that its options can be read, and where nothing can be chosen. */
-export function SelectMenu({ component }: { component: APISelectMenuComponent }) {
+export function SelectMenu({ component, path = '' }: SelectMenuProps) {
+  const editing = useEditing();
   const { data, labels } = useDiscord();
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -134,9 +142,12 @@ export function SelectMenu({ component }: { component: APISelectMenuComponent })
     </>
   );
 
-  if (options.length === 0 || component.disabled) {
+  if (options.length === 0 || component.disabled || editing) {
     return (
-      <div className={component.disabled ? 'dmsg-select dmsg-select--disabled' : 'dmsg-select'}>
+      <div
+        className={component.disabled ? 'dmsg-select dmsg-select--disabled' : 'dmsg-select'}
+        {...pathProps(editing, path)}
+      >
         <div className={controlClass}>{control}</div>
       </div>
     );

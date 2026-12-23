@@ -4,6 +4,7 @@ import { isSafeLinkTarget } from 'discord-message-markdown';
 import React from 'react';
 import { PREMIUM_BUTTON } from './componentTypes.js';
 import { mediaSource, useDiscord } from './context.js';
+import { isShown, PartText, pathProps, useEditing } from './editing.js';
 import { emojiUrl } from './emoji.js';
 import { Icon, LAUNCH_ICON, SHOP_ICON } from './icons.js';
 
@@ -23,12 +24,19 @@ export function ComponentEmoji({ emoji, className }: { emoji: APIMessageComponen
   return source && <img className={className} src={source} alt="" draggable={false} />;
 }
 
-export function Button({ component }: { component: APIButtonComponent }) {
+export type ButtonProps = {
+  component: APIButtonComponent;
+  /** where it is in the JSON of the message, for an editor */
+  path?: string;
+};
+
+export function Button({ component, path = '' }: ButtonProps) {
   const { labels } = useDiscord();
+  const editing = useEditing();
   const emoji = 'emoji' in component ? component.emoji : undefined;
   const label = 'label' in component ? component.label : undefined;
   const target = 'url' in component && isSafeLinkTarget(component.url) ? component.url : undefined;
-  // it only brings the id of what it sells
+  // the API only gives the id of the product, without its name or price
   const isPremium = component.style === PREMIUM_BUTTON;
   // a style Discord adds later is still a button
   const classes = ['dmsg-button', `dmsg-button--${STYLES[component.style] ?? 'secondary'}`];
@@ -38,13 +46,27 @@ export function Button({ component }: { component: APIButtonComponent }) {
     <>
       {emoji && <ComponentEmoji className="dmsg-button-icon" emoji={emoji} />}
       {isPremium && !emoji && <Icon className="dmsg-button-icon" paths={SHOP_ICON} />}
-      <span className="dmsg-button-label">{label ?? (isPremium ? labels.shop : null)}</span>
+      <span className="dmsg-button-label">
+        {editing && !isPremium && isShown(editing, label ?? (emoji ? undefined : '')) ? (
+          <PartText path={`${path}.label`} value={label ?? ''}>
+            {label}
+          </PartText>
+        ) : (
+          (label ?? (isPremium ? labels.shop : null))
+        )}
+      </span>
       {target && <Icon className="dmsg-button-launch" paths={LAUNCH_ICON} />}
     </>
   );
 
   // nothing happens on a click here, so only a link is a control
-  if (!target || component.disabled) return <span className={classes.join(' ')}>{content}</span>;
+  if (!target || component.disabled || editing) {
+    return (
+      <span className={classes.join(' ')} {...pathProps(editing, path)}>
+        {content}
+      </span>
+    );
+  }
   return (
     <a className={classes.join(' ')} href={target} target="_blank" rel="noopener noreferrer">
       {content}

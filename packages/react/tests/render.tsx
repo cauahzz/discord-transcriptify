@@ -10,6 +10,7 @@ import {
   menuScript,
   Components,
   DiscordProvider,
+  EditingProvider,
   Embed,
   FileCard,
   emojiUrl,
@@ -967,6 +968,114 @@ async function main() {
     renderToString(<esm.Markdown content={sample} />),
     renderToString(<Markdown content={sample} />)
   );
+
+  console.log('for an editor');
+  {
+    const message = {
+      author: { id: '1', username: 'a' },
+      content: 'hi [x](https://a.b)',
+      embeds: [
+        {
+          title: '',
+          description: 'd ||s||',
+          url: 'https://a.b',
+          author: { name: 'n' },
+          image: { url: '' },
+          thumbnail: { url: '' },
+          fields: [{ name: 'f', value: 'v' }],
+          footer: { text: 't' },
+        },
+      ],
+      components: [
+        { type: 1, components: [{ type: 2, style: 5, label: '', url: 'https://a.b' }] },
+        {
+          type: 17,
+          spoiler: true,
+          components: [
+            { type: 9, components: [{ type: 10, content: '' }], accessory: { type: 11, media: { url: '' } } },
+            { type: 12, items: [{ media: { url: 'https://a.b/1.png' } }, { media: { url: '' } }] },
+            { type: 13, file: { url: 'attachment://a.pdf' } },
+            { type: 14 },
+            { type: 1, components: [{ type: 3, custom_id: 'm', options: [{ label: 'o', value: 'o' }] }] },
+            { type: 99 },
+          ],
+        },
+        { type: 17, components: [] },
+      ],
+    } as unknown as DrawnMessage;
+    const texts: string[] = [];
+    const blanks: string[] = [];
+    const edited = draw(
+      <EditingProvider
+        value={{
+          renderText: ({ path, value, drawn }) => (texts.push(`${path}=${value}`), drawn),
+          renderBlank: ({ path, kind }) => (blanks.push(`${path}=${kind}`), (<i>{kind}</i>)),
+        }}
+      >
+        <Message message={message} />
+      </EditingProvider>
+    );
+    check(
+      'every part says where it is',
+      [...edited.matchAll(/data-dmsg-path="([^"]*)"/g)].map(([, path]) => path).join(' '),
+      'content embeds.0 embeds.0.author.name embeds.0.title embeds.0.description embeds.0.fields.0 embeds.0.fields.0.name ' +
+        'embeds.0.fields.0.value embeds.0.image.url embeds.0.thumbnail.url embeds.0.footer.text components.0 ' +
+        'components.0.components.0 components.1 components.1.components.0 components.1.components.0.components.0 ' +
+        'components.1.components.0.accessory components.1.components.1 components.1.components.1.items.0 ' +
+        'components.1.components.1.items.1 components.1.components.2 components.1.components.3 components.1.components.4 ' +
+        'components.1.components.4.components.0 components.1.components.5 components.2'
+    );
+    check(
+      'and each text, the empty ones too',
+      texts.join(' | '),
+      'content=hi [x](https://a.b) | embeds.0.author.name=n | embeds.0.title= | embeds.0.description=d ||s|| | ' +
+        'embeds.0.fields.0.name=f | embeds.0.fields.0.value=v | embeds.0.footer.text=t | ' +
+        'components.0.components.0.label= | components.1.components.0.components.0.content='
+    );
+    check(
+      'and what is blank',
+      blanks.join(' '),
+      'embeds.0.image.url=image embeds.0.thumbnail.url=thumbnail components.1.components.0.accessory=thumbnail ' +
+        'components.1.components.1.items.1=media components.1.components.5=unknown components.2=container'
+    );
+    check(
+      'nothing answers to a click',
+      /href=|role="button"|tabindex|<details/.test(edited.replace(/<link [^>]*>/g, '')),
+      false
+    );
+    const once = (html: string, part: string) => html.split(part).length - 1;
+    const preview = {
+      author: { id: '1', username: 'a' },
+      content: 'hi',
+      edited_timestamp: '2026-01-01T00:00:00Z',
+      embeds: [{ type: 'article', title: 't', thumbnail: { url: 'https://a.b/large.png' } }],
+    } as unknown as DrawnMessage;
+    const drawn = draw(
+      <EditingProvider value={{ renderText: ({ drawn }) => drawn, renderBlank: ({ kind }) => <i>{kind}</i> }}>
+        <Message message={preview} />
+      </EditingProvider>
+    );
+    check('the image of the preview of a page has no second place', once(drawn, 'dmsg-embed-thumbnail"'), 0);
+    check('it was edited, said once', once(drawn, '"dmsg-message-edited"'), 1);
+    check(
+      'in the line of the text',
+      /<\/span><\/div><\/div>/.test(drawn.slice(drawn.indexOf('"dmsg-message-edited"'))),
+      true
+    );
+    check('without one, no trace of it', draw(<Message message={message} />).includes('data-dmsg-path'), false);
+    const snapshot = { content: 'there', embeds: [{ title: 'x' }], timestamp: '2024-01-01T00:00:00Z' };
+    const forward = { ...preview, message_snapshots: [{ message: snapshot }] } as unknown as DrawnMessage;
+    const editedForward = draw(
+      <EditingProvider value={{ renderText: ({ path }) => <i>{path}</i>, renderBlank: () => null }}>
+        <Message message={forward} />
+      </EditingProvider>
+    );
+    check(
+      'what is forwarded is not a part of this message',
+      `${/data-dmsg-path|<i>/.test(editedForward)} ${editedForward.includes('there')}`,
+      'false true'
+    );
+  }
 
   console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`);
   process.exit(failures === 0 ? 0 : 1);

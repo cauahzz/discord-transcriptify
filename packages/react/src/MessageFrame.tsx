@@ -30,6 +30,10 @@ export function MessageTime({ timestamp }: { timestamp: string | undefined }) {
   return <DateText className="dmsg-message-time" timestamp={seconds} format="message" />;
 }
 
+export function EditedMark() {
+  return <span className="dmsg-message-edited">{useDiscord().labels.edited}</span>;
+}
+
 /** What is around any message: who sent it, when, and the places for the rest. */
 export function MessageFrame({
   author,
@@ -43,7 +47,7 @@ export function MessageFrame({
   className,
   ...attributes
 }: MessageFrameProps) {
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   const avatar = mediaSource(data, author.avatarUrl);
   const roleIcon = mediaSource(data, author.roleIcon?.url);
   const classes = ['dmsg-message'];
@@ -66,7 +70,7 @@ export function MessageFrame({
         {(hasText || isEdited) && (
           <div className="dmsg-message-content">
             {children}
-            {isEdited && <span className="dmsg-message-edited">{labels.edited}</span>}
+            {isEdited && <EditedMark />}
           </div>
         )}
       </div>

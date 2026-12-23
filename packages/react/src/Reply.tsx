@@ -4,6 +4,7 @@ import type { MessageAuthor } from './author.js';
 import { AppTag, AuthorName } from './AuthorParts.js';
 import { mediaSource, useDiscord } from './context.js';
 import { COMMAND_ICON, Icon, IMAGE_ICON } from './icons.js';
+import { EditedMark } from './MessageFrame.js';
 
 function LineAvatar({ author }: { author: MessageAuthor }) {
   const avatar = mediaSource(useDiscord().data, author.avatarUrl);
@@ -24,7 +25,6 @@ export type ReplyProps = {
 
 /** The line over a reply, with the message it answers. */
 export function Reply({ author, isPinged = false, isEdited = false, hasAttachment = false, children }: ReplyProps) {
-  const { labels } = useDiscord();
   return (
     <div className="dmsg-reply">
       {author && (
@@ -35,7 +35,7 @@ export function Reply({ author, isPinged = false, isEdited = false, hasAttachmen
         </>
       )}
       <div className="dmsg-reply-text">{children}</div>
-      {isEdited && <span className="dmsg-message-edited">{labels.edited}</span>}
+      {isEdited && <EditedMark />}
       {hasAttachment && <Icon className="dmsg-reply-icon" paths={IMAGE_ICON} />}
     </div>
   );
