@@ -1,46 +1,7 @@
 'use client';
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { DEFAULT_LABELS } from './labels.js';
 import type { DiscordData, DiscordLabels, Highlight } from './types.js';
-
-export const DEFAULT_LABELS: DiscordLabels = {
-  spoiler: 'Spoiler',
-  customizeChannels: 'Channels & Roles',
-  browseChannels: 'Browse Channels',
-  serverGuide: 'Server Guide',
-  linkedRoles: 'Linked Roles',
-  unknownUser: 'unknown-user',
-  unknownRole: 'unknown role',
-  unknownChannel: 'unknown',
-  watchVideo: 'Watch the video',
-  app: 'APP',
-  edited: '(edited)',
-  shop: 'Shop',
-  file: 'file',
-  download: 'Download',
-  selectOption: 'Make a Selection',
-  selectUser: 'Select User',
-  selectRole: 'Select Role',
-  selectMentionable: 'Select Mentionable',
-  selectChannel: 'Select Channel',
-  moreActions: 'More actions',
-  used: 'used',
-  aCommand: 'a command',
-  notLoaded: 'Message could not be loaded.',
-  seeAttachment: 'Click to see attachment',
-  seeSticker: 'Click to see sticker',
-  animatedSticker: 'Animated sticker',
-  selectAnswer: 'Select one answer',
-  selectAnswers: 'Select one or more answers',
-  vote: 'vote',
-  votes: 'votes',
-  pollCloses: 'Closes',
-  pollOpen: 'Open',
-  finalResults: 'Final results',
-  forwarded: 'Forwarded',
-  message: 'Message',
-  messages: 'Messages',
-  seeThread: 'See Thread',
-};
 
 export type DiscordSettings = {
   data: DiscordData;
@@ -49,6 +10,8 @@ export type DiscordSettings = {
   locale?: string;
   timeZone?: string;
   highlight?: Highlight;
+  /** says in the HTML which label each text is, so that `labelScript` can write it in the language of the reader */
+  markLabels?: boolean;
 };
 
 const DiscordContext = createContext<DiscordSettings>({ data: {}, labels: DEFAULT_LABELS });
@@ -59,7 +22,15 @@ export type DiscordProviderProps = Partial<Omit<DiscordSettings, 'labels'>> & {
 };
 
 /** What the components below share. Optional, and one inside another only replaces what it is given. */
-export function DiscordProvider({ data, labels, locale, timeZone, highlight, children }: DiscordProviderProps) {
+export function DiscordProvider({
+  data,
+  labels,
+  locale,
+  timeZone,
+  highlight,
+  markLabels,
+  children,
+}: DiscordProviderProps) {
   const parent = useContext(DiscordContext);
   const value = useMemo(
     () => ({
@@ -68,8 +39,9 @@ export function DiscordProvider({ data, labels, locale, timeZone, highlight, chi
       locale: locale ?? parent.locale,
       timeZone: timeZone ?? parent.timeZone,
       highlight: highlight ?? parent.highlight,
+      markLabels: markLabels ?? parent.markLabels,
     }),
-    [parent, data, labels, locale, timeZone, highlight]
+    [parent, data, labels, locale, timeZone, highlight, markLabels]
   );
   return <DiscordContext.Provider value={value}>{children}</DiscordContext.Provider>;
 }

@@ -4,6 +4,7 @@ import type { MessageAuthor } from './author.js';
 import { AppTag, AuthorName } from './AuthorParts.js';
 import { mediaSource, useDiscord } from './context.js';
 import { COMMAND_ICON, Icon, IMAGE_ICON } from './icons.js';
+import { Label } from './Label.js';
 import { EditedMark } from './MessageFrame.js';
 
 function LineAvatar({ author }: { author: MessageAuthor }) {
@@ -43,15 +44,18 @@ export function Reply({ author, isPinged = false, isEdited = false, hasAttachmen
 
 /** The line over the answer to a command, with who used it. */
 export function CommandLine({ user, command }: { user: MessageAuthor; command?: string }) {
-  const { labels } = useDiscord();
   return (
     <div className="dmsg-reply dmsg-reply--command">
       <LineAvatar author={user} />
       <AuthorName author={user} className="dmsg-reply-author" />
-      {` ${labels.used} `}
+      {/* between two parts of a flex line, a space alone is not drawn */}
+      <span>
+        {' '}
+        <Label name="used" />{' '}
+      </span>
       <span className="dmsg-command">
         <Icon className="dmsg-command-icon" paths={COMMAND_ICON} />
-        {command ?? labels.aCommand}
+        {command ?? <Label name="aCommand" />}
       </span>
     </div>
   );

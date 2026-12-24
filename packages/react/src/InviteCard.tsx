@@ -3,6 +3,8 @@ import React from 'react';
 import { mediaSource, useDiscord } from './context.js';
 import { emojiUrl } from './emoji.js';
 import { MAX_GAMES, type InviteData } from './invites.js';
+import { Label, useLabelAttributes } from './Label.js';
+import { DateText } from './Timestamp.js';
 
 const CDN = 'https://cdn.discordapp.com';
 /** The `activity_level` of the games that the client marks with a flame. */
@@ -92,18 +94,25 @@ export function InviteCard({ code, invite }: InviteCardProps) {
         <div className="dmsg-invite-counts">
           {invite.approximate_presence_count !== undefined && (
             <span className="dmsg-invite-count dmsg-invite-count--online">
-              {invite.approximate_presence_count.toLocaleString('en-US')} Online
+              <Label name="online" values={{ count: invite.approximate_presence_count }} />
             </span>
           )}
           {invite.approximate_member_count !== undefined && (
             <span className="dmsg-invite-count">
-              {invite.approximate_member_count.toLocaleString('en-US')}{' '}
-              {invite.approximate_member_count === 1 ? 'Member' : 'Members'}
+              <Label
+                name={invite.approximate_member_count === 1 ? 'member' : 'members'}
+                values={{ count: invite.approximate_member_count }}
+              />
             </span>
           )}
         </div>
         {created && (
-          <div>Est. {created.toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</div>
+          <div>
+            <Label
+              name="serverCreated"
+              values={{ date: <DateText timestamp={created.getTime() / 1000} format="month" /> }}
+            />
+          </div>
         )}
       </div>
       {(guild.description || games.length > 0 || traits.length > 0) && (
@@ -154,7 +163,7 @@ export function InviteCard({ code, invite }: InviteCardProps) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        {guild.features.includes('MEMBER_VERIFICATION_MANUAL_APPROVAL') ? 'Apply to Join' : 'Join'}
+        <Label name={guild.features.includes('MEMBER_VERIFICATION_MANUAL_APPROVAL') ? 'applyToJoin' : 'join'} />
       </a>
     </div>
   );
@@ -164,24 +173,25 @@ export function InviteCard({ code, invite }: InviteCardProps) {
 function badgeOf(features: string[], boosted: boolean) {
   const verified = features.includes('VERIFIED');
   const partnered = features.includes('PARTNERED');
-  if (verified) return { kind: 'verified', title: partnered ? 'Verified & Partnered' : 'Verified' } as const;
-  if (partnered) return { kind: 'partnered', title: 'Discord Partner' } as const;
-  if (features.includes('DISCOVERABLE')) return { kind: 'discoverable', title: 'Discoverable Server' } as const;
+  if (verified) return { kind: 'verified', title: partnered ? 'verifiedPartner' : 'verified' } as const;
+  if (partnered) return { kind: 'partnered', title: 'partner' } as const;
+  if (features.includes('DISCOVERABLE')) return { kind: 'discoverable', title: 'discoverableServer' } as const;
   if (features.includes('COMMUNITY')) {
-    return { kind: boosted ? 'boosted' : 'community', title: 'Community Server' } as const;
+    return { kind: boosted ? 'boosted' : 'community', title: 'communityServer' } as const;
   }
   return null;
 }
 
 function ServerBadge({ guild, boosted }: { guild: Guild; boosted: boolean }) {
   const badge = badgeOf(guild.features, boosted);
+  const title = useLabelAttributes({ title: badge?.title });
   if (!badge) return null;
-  const { kind, title } = badge;
+  const { kind } = badge;
   const className = `dmsg-invite-badge dmsg-invite-badge--${kind}`;
 
   if (kind === 'discoverable') {
     return (
-      <span className={className} title={title}>
+      <span className={className} {...title}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path fill="currentColor" d={GLOBE_BADGE} />
           {GLOBE.map((path) => (
@@ -195,7 +205,7 @@ function ServerBadge({ guild, boosted }: { guild: Guild; boosted: boolean }) {
   const size = kind === 'verified' || kind === 'partnered' ? 13 : 11;
   const glyph = kind === 'verified' ? [CHECK] : kind === 'partnered' ? HANDSHAKE : [HOME];
   return (
-    <span className={className} title={title}>
+    <span className={className} {...title}>
       <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
         {kind === 'boosted' && (
           <linearGradient id="boosted-badge" gradientTransform="rotate(45)">
@@ -218,7 +228,9 @@ function ServerBadge({ guild, boosted }: { guild: Guild; boosted: boolean }) {
 export function InvalidInvite() {
   return (
     <div className="dmsg-invite-invalid">
-      <div className="dmsg-invite-invalid-header">You&apos;ve been invited, but</div>
+      <div className="dmsg-invite-invalid-header">
+        <Label name="invited" />
+      </div>
       <div className="dmsg-invite-invalid-body">
         <span className="dmsg-invite-invalid-icon">
           <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
@@ -228,8 +240,12 @@ export function InvalidInvite() {
           </svg>
         </span>
         <div>
-          <div className="dmsg-invite-invalid-title">Invalid Invite</div>
-          <div className="dmsg-invite-invalid-hint">Ask for a new invite</div>
+          <div className="dmsg-invite-invalid-title">
+            <Label name="invalidInvite" />
+          </div>
+          <div className="dmsg-invite-invalid-hint">
+            <Label name="askForInvite" />
+          </div>
         </div>
       </div>
     </div>

@@ -4,9 +4,9 @@ import { isSafeLinkTarget } from 'discord-message-markdown';
 import React from 'react';
 import { ComponentEmoji } from './Button.js';
 import { DANGER_ITEM } from './componentTypes.js';
-import { useDiscord } from './context.js';
 import { pathProps, useEditing } from './editing.js';
 import { Icon, LEAVE_ICON, MORE_ICON } from './icons.js';
+import { useLabelAttributes } from './Label.js';
 import { alignMenu, useMenu } from './useMenu.js';
 
 const BUTTON_CLASS = 'dmsg-button dmsg-button--secondary dmsg-overflow-button';
@@ -51,7 +51,7 @@ export type OverflowMenuProps = {
 /** The button of three dots, which opens a list of actions, so that they can be read. */
 export function OverflowMenu({ component, path = '' }: OverflowMenuProps) {
   const editing = useEditing();
-  const { labels } = useDiscord();
+  const labels = useLabelAttributes({ 'aria-label': 'moreActions' });
   const menu = useMenu();
   const dots = <Icon className="dmsg-overflow-dots" paths={MORE_ICON} />;
   // null while it is being written
@@ -59,17 +59,17 @@ export function OverflowMenu({ component, path = '' }: OverflowMenuProps) {
 
   if (editing || groups.length === 0) {
     return (
-      <span className={BUTTON_CLASS} role="img" aria-label={labels.moreActions} {...pathProps(editing, path)}>
+      <span className={BUTTON_CLASS} role="img" {...labels} {...pathProps(editing, path)}>
         {dots}
       </span>
     );
   }
   return (
     <details ref={menu} className="dmsg-overflow" onToggle={(event) => alignMenu(event.currentTarget)}>
-      <summary className={BUTTON_CLASS} aria-label={labels.moreActions}>
+      <summary className={BUTTON_CLASS} {...labels}>
         {dots}
       </summary>
-      <div className="dmsg-overflow-list" role="menu" aria-label={labels.moreActions}>
+      <div className="dmsg-overflow-list" role="menu" {...labels}>
         {groups.map((group, i) => (
           <div key={i} className="dmsg-overflow-group" role="group" aria-label={group.label}>
             {group.label && <div className="dmsg-overflow-heading">{group.label}</div>}

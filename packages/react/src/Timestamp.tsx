@@ -42,7 +42,9 @@ export function DateText({
       className={className}
       dateTime={Number.isNaN(date.getTime()) ? undefined : date.toISOString()}
       data-dmsg-format={format}
-      title={write('F')}
+      data-dmsg-locale={locale}
+      data-dmsg-zone={timeZone}
+      title={format === 'month' ? undefined : write('F')}
     >
       {write(format)}
     </time>

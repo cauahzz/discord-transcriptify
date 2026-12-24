@@ -3,6 +3,7 @@ import React, { type HTMLAttributes, type ReactNode } from 'react';
 import type { MessageAuthor } from './author.js';
 import { AppTag, AuthorName } from './AuthorParts.js';
 import { mediaSource, useDiscord } from './context.js';
+import { Label } from './Label.js';
 
 export type ThreadCardProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   /** for the scripts of a page */
@@ -19,14 +20,21 @@ export type ThreadCardProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
 
 /** The way into a thread, under the message it started from. */
 export function ThreadCard({ name, messageCount, author, time, children, className, ...attributes }: ThreadCardProps) {
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   const avatar = mediaSource(data, author?.avatarUrl);
   return (
     <div {...attributes} className={className ? `dmsg-thread ${className}` : 'dmsg-thread'}>
       <div className="dmsg-thread-header">
         <span className="dmsg-thread-name">{name}</span>
         <span className="dmsg-thread-count">
-          {messageCount ? `${messageCount} ${messageCount === 1 ? labels.message : labels.messages}` : labels.seeThread}
+          {messageCount ? (
+            <>
+              {`${messageCount} `}
+              <Label name={messageCount === 1 ? 'message' : 'messages'} />
+            </>
+          ) : (
+            <Label name="seeThread" />
+          )}
           {' ›'}
         </span>
       </div>

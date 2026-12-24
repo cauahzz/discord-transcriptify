@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { useDiscord } from './context.js';
 import { useEditing } from './editing.js';
+import { useLabelAttributes } from './Label.js';
 
 export type SpoilerProps = {
   children?: ReactNode;
@@ -11,7 +11,8 @@ export type SpoilerProps = {
 
 /** What is behind a bar until someone asks for it. */
 export function Spoiler({ children, isBlock = false }: SpoilerProps) {
-  const { labels } = useDiscord();
+  // the one over a block is drawn by the stylesheet, so that it is not part of the text
+  const labels = useLabelAttributes({ 'data-label': isBlock ? 'spoiler' : undefined, 'aria-label': 'spoiler' });
   const editing = useEditing();
   const [isRevealed, setIsRevealed] = useState(false);
   const Tag = isBlock ? 'div' : 'span';
@@ -24,11 +25,9 @@ export function Spoiler({ children, isBlock = false }: SpoilerProps) {
   return (
     <Tag
       className={`${className} dmsg-spoiler--hidden`}
-      // drawn by the stylesheet, so that it is not part of the text
-      data-label={isBlock ? labels.spoiler : undefined}
       role="button"
       tabIndex={0}
-      aria-label={labels.spoiler}
+      {...labels}
       aria-expanded={false}
       onClick={(event: MouseEvent) => {
         // what is behind the bar does not answer to the click that removes it

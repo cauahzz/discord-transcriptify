@@ -13,6 +13,7 @@ import { COMPONENTS_V2, VOICE_MESSAGE } from './flags.js';
 import { Forwarded } from './Forwarded.js';
 import { InvalidInvite, InviteCard } from './InviteCard.js';
 import { findInviteCodes } from './invites.js';
+import { Label } from './Label.js';
 import { Markdown } from './Markdown.js';
 import { EditedMark, MessageFrame } from './MessageFrame.js';
 import { Poll } from './Poll.js';
@@ -108,7 +109,7 @@ const isWebhook = ({ webhook_id, interaction_metadata, interaction }: DrawnMessa
 
 /** What the message is about: the command it answers, or the message it replies to. */
 function Above({ message }: { message: DrawnMessage }) {
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   // the newer of the two does not say which command it was
   const user = message.interaction?.user ?? message.interaction_metadata?.user;
   const isCommand = message.interaction || Number(message.interaction_metadata?.type) === 2;
@@ -124,7 +125,9 @@ function Above({ message }: { message: DrawnMessage }) {
   if (replied === null)
     return (
       <Reply>
-        <em>{labels.notLoaded}</em>
+        <em>
+          <Label name="notLoaded" />
+        </em>
       </Reply>
     );
   return (
@@ -137,7 +140,9 @@ function Above({ message }: { message: DrawnMessage }) {
       {replied.content ? (
         <Markdown content={replied.content} mode="reply" />
       ) : (
-        <em>{replied.sticker_items?.length ? labels.seeSticker : labels.seeAttachment}</em>
+        <em>
+          <Label name={replied.sticker_items?.length ? 'seeSticker' : 'seeAttachment'} />
+        </em>
       )}
     </Reply>
   );

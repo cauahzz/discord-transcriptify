@@ -7,6 +7,7 @@ import { mediaSource, useDiscord } from './context.js';
 import { isShown, PartText, pathProps, useEditing } from './editing.js';
 import { emojiUrl } from './emoji.js';
 import { Icon, LAUNCH_ICON, SHOP_ICON } from './icons.js';
+import { Label } from './Label.js';
 
 const STYLES: Partial<Record<ButtonStyle, string>> = {
   1: 'primary',
@@ -31,7 +32,6 @@ export type ButtonProps = {
 };
 
 export function Button({ component, path = '' }: ButtonProps) {
-  const { labels } = useDiscord();
   const editing = useEditing();
   const emoji = 'emoji' in component ? component.emoji : undefined;
   const label = 'label' in component ? component.label : undefined;
@@ -52,7 +52,7 @@ export function Button({ component, path = '' }: ButtonProps) {
             {label}
           </PartText>
         ) : (
-          (label ?? (isPremium ? labels.shop : null))
+          (label ?? (isPremium ? <Label name="shop" /> : null))
         )}
       </span>
       {target && <Icon className="dmsg-button-launch" paths={LAUNCH_ICON} />}

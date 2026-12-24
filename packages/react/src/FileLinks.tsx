@@ -3,6 +3,7 @@ import { isSafeLinkTarget } from 'discord-message-markdown';
 import React from 'react';
 import { entryOf, useDiscord } from './context.js';
 import { DOWNLOAD_ICON, Icon } from './icons.js';
+import { Label, useLabelAttributes } from './Label.js';
 
 /** The address of a file, or the one it was saved at. */
 export function useFileAddress(url: string | undefined): string | undefined {
@@ -16,24 +17,24 @@ export function useFileAddress(url: string | undefined): string | undefined {
 type FileLinkProps = { href: string | undefined; name: string | null | undefined };
 
 export function FileName({ href, name }: FileLinkProps) {
-  const { labels } = useDiscord();
-  if (!href) return <span className="dmsg-file-name">{name || labels.file}</span>;
+  const shown = name || <Label name="file" />;
+  if (!href) return <span className="dmsg-file-name">{shown}</span>;
   // a browser does not open a data url as a page
   const opening = href.startsWith('data:')
     ? { download: name ?? true }
     : { target: '_blank', rel: 'noopener noreferrer' };
   return (
     <a className="dmsg-file-name dmsg-file-link" href={href} {...opening}>
-      {name || labels.file}
+      {shown}
     </a>
   );
 }
 
 export function FileDownload({ href, name }: FileLinkProps) {
-  const { labels } = useDiscord();
+  const labels = useLabelAttributes({ 'aria-label': 'download' });
   if (!href) return null;
   return (
-    <a className="dmsg-file-download" href={href} download={name ?? true} aria-label={labels.download}>
+    <a className="dmsg-file-download" href={href} download={name ?? true} {...labels}>
       <Icon className="dmsg-file-download-icon" paths={DOWNLOAD_ICON} />
     </a>
   );

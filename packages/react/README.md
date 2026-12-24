@@ -102,8 +102,39 @@ their sizes, the `emojis` and the `invites`. It can be called on a server.
 The provider also takes:
 
 - `locale` and `timeZone` for the dates. Without them, a date is in those of whoever reads the page.
-- `labels` to replace the words of the client, which are in English.
+- `labels` to replace the words of the client, which are in English. `ptBR` has them in Brazilian Portuguese. See
+  [Languages](#languages).
 - `highlight` to color the code, below.
+
+## Languages
+
+In a page that React runs, give the provider the words and the dates of whoever reads it:
+
+```tsx
+import { ptBR } from 'discord-message-react';
+
+<DiscordProvider labels={ptBR} locale="pt-BR">
+  …
+</DiscordProvider>;
+```
+
+For any other language, `labels` takes the names in `DEFAULT_LABELS`, and what is left out is in English. What is in
+braces, as in `{count}`, is replaced and can go anywhere in the sentence.
+
+A page made only on the server does not know who will read it. With `markLabels`, every text carries the name of its
+label, and `labelScript` gives the script that writes them again in the language of the browser. It goes before
+`browserScript`, which takes the dates from it:
+
+```tsx
+import { browserScript, DEFAULT_LABELS, DiscordProvider, labelScript, ptBR } from 'discord-message-react';
+
+<script dangerouslySetInnerHTML={{ __html: labelScript({ en: DEFAULT_LABELS, pt: ptBR }) }} />
+<script dangerouslySetInnerHTML={{ __html: browserScript }} />
+<DiscordProvider markLabels>…</DiscordProvider>
+```
+
+The scripts of the page find the choice in `window.$discordLabels`, with `language`, `locale`, `labels` and
+`write(name, values)`. `Label` and `useLabelAttributes` do the same for texts of your own.
 
 ## Colored code
 

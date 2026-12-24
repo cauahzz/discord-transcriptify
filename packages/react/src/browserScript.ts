@@ -27,8 +27,10 @@ export const browserScript = `(() => {
     document.querySelectorAll(selector).forEach((time) => {
       const seconds = Date.parse(time.getAttribute('datetime')) / 1000;
       if (Number.isNaN(seconds)) return;
-      time.textContent = format(seconds, time.getAttribute('data-dmsg-format'));
-      time.setAttribute('title', format(seconds, 'F'));
+      const locale = time.getAttribute('data-dmsg-locale') || (window.$discordLabels || {}).locale;
+      const zone = time.getAttribute('data-dmsg-zone') || undefined;
+      time.textContent = format(seconds, time.getAttribute('data-dmsg-format'), locale, zone);
+      if (time.hasAttribute('title')) time.setAttribute('title', format(seconds, 'F', locale, zone));
     });
   const start = () => {
     writeTimes('[data-dmsg-format]');

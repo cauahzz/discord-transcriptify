@@ -1,10 +1,10 @@
 import type { TimestampStyle } from 'discord-message-markdown';
 
 /**
- * The styles of the markdown, and two of the client. `message` is beside a name, where today is only the hour, and
- * `calendar`, as under an embed, says that it is today.
+ * The styles of the markdown, and three of the client. `message` is beside a name, where today is only the hour,
+ * `calendar`, as under an embed, says that it is today, and `month` is when a server was made.
  */
-export type DateStyle = TimestampStyle | 'message' | 'calendar';
+export type DateStyle = TimestampStyle | 'message' | 'calendar' | 'month';
 
 /**
  * A date as the client writes it. `browserScript` puts the source of this function in a page, so it can only use what
@@ -26,6 +26,7 @@ export function formatTimestamp(
     F: { dateStyle: 'full', timeStyle: 'short' },
     s: { dateStyle: 'short', timeStyle: 'short' },
     S: { dateStyle: 'short', timeStyle: 'medium' },
+    month: { month: 'short', year: 'numeric' },
   };
 
   const relative = (language?: string) => {

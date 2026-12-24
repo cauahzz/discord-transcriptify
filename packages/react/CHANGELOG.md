@@ -4,6 +4,29 @@ All notable changes to this package are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `ptBR`, the words of the client in Brazilian Portuguese, and `DEFAULT_LABELS`, the ones in English.
+- `markLabels` and `labelScript`, for a page made only on the server to be in the language of the browser.
+- `Label` and `useLabelAttributes`, for texts of your own in the same languages.
+- Labels for what was fixed in English: the invite card, the check of a verified app and the lines left of a text file.
+
+### Changed
+
+- The invite card writes the month a server was created in the language of the reader.
+- `notLoaded` has no period at the end, as in the client.
+- `browserScript` writes a date in the `locale` and the `timeZone` of the provider, where it has them, instead of always
+  in the ones of the browser. The HTML says them in `data-dmsg-locale` and `data-dmsg-zone`.
+- The word between a person and the command they used is in an element of its own.
+- `appLabel` of an author is a `ReactNode`, and `DiscordLabels` has the names of the new labels. The provider still takes
+  only the ones you give it.
+
+### Fixed
+
+- A text file with one line left says "1 line left".
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

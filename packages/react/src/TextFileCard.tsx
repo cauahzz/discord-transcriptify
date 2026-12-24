@@ -4,6 +4,7 @@ import { formatBytes } from './attachments.js';
 import { CodeBlock } from './CodeBlock.js';
 import { FileDownload, FileName, useFileAddress } from './FileLinks.js';
 import { CHEVRON_ICON, Icon } from './icons.js';
+import { Label, useLabelAttributes } from './Label.js';
 import { previewOf, type TextFileData } from './textFile.js';
 
 export type TextFileCardProps = {
@@ -18,19 +19,26 @@ export type TextFileCardProps = {
 export function TextFileCard({ url, name, size, file }: TextFileCardProps) {
   const href = useFileAddress(url);
   const { text, rest, expand } = previewOf(file);
+  const title = useLabelAttributes({ title: expand });
+  const label = useLabelAttributes({ 'aria-label': expand });
   const extension = /\.([^.]+)$/.exec(name ?? '')?.[1].toLowerCase() ?? '';
 
   return (
     <div className="dmsg-text-file">
       <div className="dmsg-text-file-content">
         <CodeBlock language={extension} code={text} />
-        {rest && <div className="dmsg-text-file-rest">{rest}</div>}
+        {rest && (
+          <div className="dmsg-text-file-rest">
+            {'... '}
+            <Label name={rest[0]} values={rest[1]} />
+          </div>
+        )}
       </div>
       <div className="dmsg-text-file-footer">
         {/* a checkbox and not a script, so that it works on any page */}
         {expand && (
-          <label className="dmsg-text-file-expand" title={expand}>
-            <input type="checkbox" className="dmsg-text-file-toggle" aria-label={expand} />
+          <label className="dmsg-text-file-expand" {...title}>
+            <input type="checkbox" className="dmsg-text-file-toggle" {...label} />
             <Icon className="dmsg-text-file-expand-icon" paths={CHEVRON_ICON} />
           </label>
         )}

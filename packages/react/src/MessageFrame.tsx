@@ -3,6 +3,7 @@ import React, { type HTMLAttributes, type ReactNode } from 'react';
 import type { MessageAuthor } from './author.js';
 import { AppTag, AuthorName } from './AuthorParts.js';
 import { mediaSource, useDiscord } from './context.js';
+import { Label } from './Label.js';
 import { DateText } from './Timestamp.js';
 
 export type MessageFrameProps = Omit<HTMLAttributes<HTMLElement>, 'children' | 'content'> & {
@@ -31,7 +32,11 @@ export function MessageTime({ timestamp }: { timestamp: string | undefined }) {
 }
 
 export function EditedMark() {
-  return <span className="dmsg-message-edited">{useDiscord().labels.edited}</span>;
+  return (
+    <span className="dmsg-message-edited">
+      <Label name="edited" />
+    </span>
+  );
 }
 
 /** What is around any message: who sent it, when, and the places for the rest. */

@@ -1,4 +1,5 @@
 import type { APIUser } from 'discord-api-types/v10';
+import type { ReactNode } from 'react';
 import { entryOf } from './context.js';
 import type { DiscordData } from './types.js';
 
@@ -13,7 +14,7 @@ export type MessageAuthor = {
   isApp?: boolean;
   isVerified?: boolean;
   /** in the place of the word for an app */
-  appLabel?: string;
+  appLabel?: ReactNode;
   serverTag?: { text: string; badgeUrl?: string };
   roleIcon?: { url: string; name?: string };
 };

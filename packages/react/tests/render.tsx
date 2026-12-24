@@ -17,6 +17,11 @@ import {
   findReferences,
   formatTimestamp,
   isBareEmbed,
+  DEFAULT_LABELS,
+  Label,
+  labelScript,
+  ptBR,
+  useLabelAttributes,
   Markdown,
   Message,
   styles,
@@ -47,6 +52,92 @@ function text(content: string, settings?: DiscordProviderProps, mode?: 'message'
     .replace(/^(<link [^>]*>)+/, '') // React asks for the images before
     .replace(/^<span class="[^"]*">/, '')
     .replace(/<\/span>$/, '');
+}
+
+console.log('labels');
+{
+  const names = (labels: object) => Object.keys(labels).sort().join();
+  const places = (labels: object) =>
+    Object.entries(labels).map(([name, words]) => name + ((words as string).match(/\{\w+\}/g) ?? []).sort().join('')).sort().join(); // prettier-ignore
+  check('Portuguese has all of them', names(ptBR), names(DEFAULT_LABELS));
+  check('with the same places for a value', places(ptBR), places(DEFAULT_LABELS));
+
+  const labels = { greet: 'Hi {who}, {count} times' } as DiscordProviderProps['labels'];
+  const Greeting = () => <Label name="greet" values={{ who: <b>{'<you>'}</b>, count: 1234 }} />;
+  check('a value goes in its place', draw(<Greeting />, { labels }), 'Hi <b>&lt;you&gt;</b>, 1,234 times');
+  check(
+    'a number is written in the language',
+    draw(<Greeting />, { labels, locale: 'pt-BR' }),
+    'Hi <b>&lt;you&gt;</b>, 1.234 times'
+  );
+  check('a locale that is not one does not break the message', draw(<Greeting />, { labels, locale: 'pt_BR' }), draw(<Greeting />, { labels })); // prettier-ignore
+  check('one without its value shows the place', draw(<Label name="greet" />, { labels }), 'Hi {who}, {count} times');
+  check(
+    'marked, for the script to write it again',
+    draw(<Greeting />, { labels, markLabels: true }),
+    '<span data-dmsg-label="greet">Hi <span data-dmsg-slot="who"><b>&lt;you&gt;</b></span>, ' +
+      '<span data-dmsg-slot="count" data-dmsg-number="1234">1,234</span> times</span>'
+  );
+  const Titled = () => <i {...useLabelAttributes({ title: ['greet', { who: '"x"', count: 2 }], lang: undefined })} />;
+  check('in an attribute', draw(<Titled />, { labels }), '<i title="Hi &quot;x&quot;, 2 times"></i>');
+  check(
+    'marked as well',
+    draw(<Titled />, { labels, markLabels: true }),
+    '<i title="Hi &quot;x&quot;, 2 times" ' +
+      'data-dmsg-attributes="{&quot;title&quot;:[&quot;greet&quot;,{&quot;who&quot;:&quot;\\&quot;x\\&quot;&quot;,&quot;count&quot;:2}]}"></i>'
+  );
+  check('nothing is marked unless asked', draw(<Label name="edited" />), '(edited)'); // prettier-ignore
+
+  type Chosen = { language: string; locale?: string; write: (name: string, values?: object) => string };
+  const choose = (script: string, languages: string[] | undefined): Chosen => {
+    const page: { $discordLabels?: Chosen } = {};
+    const doc = { readyState: 'loading', addEventListener() {} };
+    new Function('window', 'document', 'navigator', script)(page, doc, { languages, language: languages?.[0] });
+    return page.$discordLabels!;
+  };
+  const script = labelScript({ en: { a: 'en', b: '{n} b' }, pt: { a: 'pt' }, 'pt-PT': { a: 'pt-PT' } });
+  const told = (languages: string[] | undefined) => {
+    const { language, locale, write } = choose(script, languages);
+    return [language, locale, write('a'), write('b', { n: 1234.5 })].join(' ');
+  };
+  check('the language of the browser', told(['pt-BR', 'en']), 'pt pt-BR pt 1.234,5 b');
+  check('a longer tag wins', told(['pt-PT']), 'pt-pt pt-PT pt-PT 1234,5 b');
+  check('one without labels keeps its dates and numbers', told(['de-DE']), 'en de-DE en 1.234,5 b');
+  check('a browser that says none', told(undefined).split(' ')[0], 'en');
+  check('or an empty list', choose(script, []).language, 'en');
+  const dated = draw(<Markdown content="<t:0:D>" />, { locale: 'pt-BR', timeZone: 'UTC' });
+  const written = (attributes: Record<string, string>, reader?: string) => {
+    const given: Record<string, string> = {
+      datetime: '1970-01-01T00:00:00.000Z',
+      'data-dmsg-format': 'D',
+      ...attributes,
+    };
+    const time = { textContent: '', getAttribute: (name: string) => given[name] ?? null, hasAttribute: () => false };
+    const doc = {
+      readyState: 'complete',
+      addEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [time],
+    };
+    new Function('window', 'document', browserScript)({ $discordLabels: { locale: reader } }, doc);
+    return time.textContent;
+  };
+  const inTokyo = { 'data-dmsg-locale': 'pt-BR', 'data-dmsg-zone': 'Asia/Tokyo' };
+  check('the script writes a date in the language it says', written(inTokyo, 'de'), '1 de janeiro de 1970');
+  const inNewYork = { 'data-dmsg-locale': 'en', 'data-dmsg-zone': 'America/New_York' };
+  check('and in its time zone', written(inNewYork), 'December 31, 1969');
+  check('without a language, in the one of the reader', written({ 'data-dmsg-zone': 'UTC' }, 'de'), '1. Januar 1970');
+  check(
+    'a date says its language and its time zone',
+    /data-dmsg-locale="pt-BR" data-dmsg-zone="UTC"/.test(dated),
+    true
+  );
+  check(
+    'one that is asked for does not follow it',
+    choose(labelScript({ pt: { a: 'x' } }, 'pt'), ['de']).write('a'),
+    'x'
+  );
+  check('a label cannot end the script', labelScript({ en: { a: '</script>' } }).includes('</script>'), false);
 }
 
 console.log('text');
@@ -1086,8 +1177,8 @@ check(
 );
 check(
   'the scripts of a page are some',
-  [browserScript, menuScript].map((script) => typeof new Function(script)).join(),
-  'function,function'
+  [browserScript, menuScript, labelScript({ en: DEFAULT_LABELS })].map((script) => typeof new Function(script)).join(),
+  'function,function,function'
 );
 
 async function main() {

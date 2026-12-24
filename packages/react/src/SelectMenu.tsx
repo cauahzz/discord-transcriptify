@@ -7,6 +7,7 @@ import { CHANNEL_SELECT, MENTIONABLE_SELECT, ROLE_SELECT, STRING_SELECT, USER_SE
 import { entryOf, mediaSource, useDiscord } from './context.js';
 import { pathProps, useEditing } from './editing.js';
 import { channelIcon, CHEVRON_ICON, CLOSE_ICON, Icon, ROLE_ICON } from './icons.js';
+import { Label, useLabelAttributes } from './Label.js';
 import type { DiscordData, DiscordLabels } from './types.js';
 import { useMenu } from './useMenu.js';
 
@@ -77,10 +78,11 @@ export type SelectMenuProps = {
 /** A menu that opens, so that its options can be read, and where nothing can be chosen. */
 export function SelectMenu({ component, path = '' }: SelectMenuProps) {
   const editing = useEditing();
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   const menu = useMenu();
 
-  const placeholder = component.placeholder || labels[PLACEHOLDERS[component.type] ?? 'selectOption'];
+  const label = PLACEHOLDERS[component.type] ?? 'selectOption';
+  const labels = useLabelAttributes({ 'aria-label': component.placeholder ? undefined : label });
   const options = optionsOf(component, data);
   const chosen = options.filter((option) => option.isSelected);
   const isString = component.type === STRING_SELECT;
@@ -106,7 +108,9 @@ export function SelectMenu({ component, path = '' }: SelectMenuProps) {
           ))}
         </ul>
       ) : chosen.length === 0 ? (
-        <span className="dmsg-select-value dmsg-select-value--empty">{placeholder}</span>
+        <span className="dmsg-select-value dmsg-select-value--empty">
+          {component.placeholder || <Label name={label} />}
+        </span>
       ) : (
         <span className={isString ? 'dmsg-select-value' : 'dmsg-select-value dmsg-select-value--pictured'}>
           {chosen.map((option, i) => (
@@ -140,7 +144,7 @@ export function SelectMenu({ component, path = '' }: SelectMenuProps) {
   return (
     <details ref={menu} className="dmsg-select">
       <summary className={controlClass}>{control}</summary>
-      <div className="dmsg-select-options" role="listbox" aria-label={placeholder}>
+      <div className="dmsg-select-options" role="listbox" aria-label={component.placeholder || undefined} {...labels}>
         {options.map((option, i) => (
           <div
             key={i}

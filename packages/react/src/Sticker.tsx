@@ -2,6 +2,7 @@
 import type { APIStickerItem } from 'discord-api-types/v10';
 import React from 'react';
 import { mediaSource, useDiscord } from './context.js';
+import { Label } from './Label.js';
 
 const SIZE = 160;
 const LOTTIE = 3;
@@ -15,13 +16,15 @@ export function stickerUrl({ id, format_type: format }: Pick<APIStickerItem, 'id
 }
 
 export function Sticker({ sticker }: { sticker: APIStickerItem }) {
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   const url = stickerUrl(sticker);
   if (!url) {
     return (
       <div className="dmsg-sticker dmsg-sticker--unshown">
         <span className="dmsg-sticker-name">{sticker.name}</span>
-        <span className="dmsg-sticker-hint">{labels.animatedSticker}</span>
+        <span className="dmsg-sticker-hint">
+          <Label name="animatedSticker" />
+        </span>
       </div>
     );
   }

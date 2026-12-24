@@ -4,11 +4,12 @@ import React from 'react';
 import { mediaSource, useDiscord } from './context.js';
 import { emojiUrl } from './emoji.js';
 import { CHECK_ICON, Icon } from './icons.js';
+import { Label } from './Label.js';
 import { DateText } from './Timestamp.js';
 
 /** A poll with its results, which the client hides until who reads it votes. While it is open they are approximate. */
 export function Poll({ poll }: { poll: APIPoll }) {
-  const { data, labels } = useDiscord();
+  const { data } = useDiscord();
   const counts = new Map((poll.results?.answer_counts ?? []).map(({ id, count }) => [id, count]));
   const answers = (poll.answers ?? []).map((answer) => ({ ...answer, votes: counts.get(answer.answer_id) ?? 0 }));
   const total = answers.reduce((sum, { votes }) => sum + votes, 0);
@@ -19,7 +20,9 @@ export function Poll({ poll }: { poll: APIPoll }) {
   return (
     <div className="dmsg-poll">
       <div className="dmsg-poll-question">{poll.question?.text}</div>
-      <div className="dmsg-poll-hint">{poll.allow_multiselect ? labels.selectAnswers : labels.selectAnswer}</div>
+      <div className="dmsg-poll-hint">
+        <Label name={poll.allow_multiselect ? 'selectAnswers' : 'selectAnswer'} />
+      </div>
       <div className="dmsg-poll-answers">
         {answers.map(({ poll_media: media, votes }, i) => {
           const { text, emoji } = media ?? {};
@@ -41,16 +44,16 @@ export function Poll({ poll }: { poll: APIPoll }) {
       </div>
       <div className="dmsg-poll-footer">
         <span className="dmsg-poll-total">
-          {total} {total === 1 ? labels.vote : labels.votes}
+          {total} <Label name={total === 1 ? 'vote' : 'votes'} />
         </span>
         <span>
           {isFinal ? (
-            labels.finalResults
+            <Label name="finalResults" />
           ) : Number.isNaN(closes) ? (
-            labels.pollOpen
+            <Label name="pollOpen" />
           ) : (
             <>
-              {labels.pollCloses} <DateText timestamp={closes} format="f" />
+              <Label name="pollCloses" /> <DateText timestamp={closes} format="f" />
             </>
           )}
         </span>

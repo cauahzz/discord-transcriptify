@@ -8,6 +8,7 @@ import { mediaSource, useDiscord } from './context.js';
 import { isShown, PartText, pathProps, useEditing } from './editing.js';
 import { embedImages, embedParts, fieldColumns, isBareEmbed, mediaStyle, servedUrl } from './embedLayout.js';
 import { Icon, PLAY_ICON } from './icons.js';
+import { useLabelAttributes } from './Label.js';
 import { Markdown } from './Markdown.js';
 import { DateText } from './Timestamp.js';
 
@@ -36,7 +37,7 @@ function MaybeLink({ href, className, children }: { href?: string; className?: s
 
 /** The media of a video: a player for a file, and for a site that only plays on its own page the way there. */
 function EmbedVideo({ video, poster, link }: { video: APIEmbedVideo; poster?: string; link?: string }) {
-  const { labels } = useDiscord();
+  const labels = useLabelAttributes({ 'aria-label': 'watchVideo' });
   // only what Discord serves itself is a file; the address of any other video is a page to put in a frame
   if (video.proxy_url) {
     return <video className="dmsg-embed-image" src={video.proxy_url} poster={poster} controls preload="none" />;
@@ -53,13 +54,7 @@ function EmbedVideo({ video, poster, link }: { video: APIEmbedVideo; poster?: st
   );
   if (!target) return <span className="dmsg-embed-video">{picture}</span>;
   return (
-    <a
-      className="dmsg-embed-video"
-      href={target}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={labels.watchVideo}
-    >
+    <a className="dmsg-embed-video" href={target} target="_blank" rel="noopener noreferrer" {...labels}>
       {picture}
     </a>
   );

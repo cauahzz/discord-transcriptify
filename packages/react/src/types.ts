@@ -74,6 +74,26 @@ export type DiscordLabels = {
   message: string;
   messages: string;
   seeThread: string;
+  /** the ones below have the place of a value in braces */
+  online: string;
+  member: string;
+  members: string;
+  serverCreated: string;
+  join: string;
+  applyToJoin: string;
+  verified: string;
+  verifiedPartner: string;
+  partner: string;
+  discoverableServer: string;
+  communityServer: string;
+  invited: string;
+  invalidInvite: string;
+  askForInvite: string;
+  sizeLeft: string;
+  lineLeft: string;
+  linesLeft: string;
+  expandLines: string;
+  expandMoreLines: string;
 };
 
 /** The HTML of a colored code, or null to leave it plain. It goes into the page as it is, so it has to be escaped. */

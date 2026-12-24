@@ -4,14 +4,14 @@ import type { MessageAuthor } from './author.js';
 import { hexColor } from './color.js';
 import { mediaSource, useDiscord } from './context.js';
 import { Icon, VERIFIED_ICON } from './icons.js';
+import { Label } from './Label.js';
 
 export function AppTag({ author }: { author: MessageAuthor }) {
-  const { labels } = useDiscord();
   if (!author.isApp && !author.appLabel) return null;
   return (
     <span className="dmsg-app-tag">
       {author.isVerified && <Icon className="dmsg-app-tag-icon" paths={VERIFIED_ICON} viewBox="0 0 16 15.2" />}
-      {author.appLabel ?? labels.app}
+      {author.appLabel ?? <Label name="app" />}
     </span>
   );
 }
