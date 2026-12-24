@@ -1,6 +1,6 @@
 {
   "name": "discord-message-react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "React components that draw Discord messages the way the client does, from the JSON of the API.",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
