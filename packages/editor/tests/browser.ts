@@ -385,7 +385,8 @@ test('the keyboard does everything', '?example=components', async (page) => {
 });
 
 test('the panel', '?example=components', async (page) => {
-  await page.locator(at('components.1.components.1')).click();
+  // the + shows up over the middle of a line as soon as the mouse is there
+  await page.locator(at('components.1.components.1')).click({ position: { x: 60, y: 0 } });
   await page.getByRole('switch', { name: 'Line' }).click();
   await page.locator('.dmed-inspector').getByText('Large', { exact: true }).click();
   const separator = ((await components(page))[1].components as JsonObject[])[1];
