@@ -69,7 +69,7 @@
     "NOTICE"
   ],
   "dependencies": {
-    "discord-api-types": "^0.38.50",
+    "discord-api-types": "^0.38.63",
     "discord-message-markdown": "^0.1.2"
   },
   "peerDependencies": {

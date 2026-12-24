@@ -71,7 +71,7 @@
     "CHANGELOG.md"
   ],
   "dependencies": {
-    "discord-api-types": "^0.38.50",
+    "discord-api-types": "^0.38.63",
     "discord-message-react": "^0.1.0"
   },
   "peerDependencies": {
