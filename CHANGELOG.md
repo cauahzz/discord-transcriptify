@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
 ### Added
 
 - The page is in the language of the browser: English or Brazilian Portuguese, with the words Discord uses in each.
