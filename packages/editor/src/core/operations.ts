@@ -1,10 +1,12 @@
 import {
+  actionsOf,
   createKey,
   createPiece,
   findPiece,
   getPart,
   getText,
   locate,
+  mapActions,
   replacePiece,
   setPart,
   walk,
@@ -183,16 +185,39 @@ function dissolve(root: Piece, key: string): Piece {
 
 /** Discord refuses a message where two controls have the same `custom_id`. */
 function withUniqueIds(root: Piece, piece: Piece): Piece {
-  const taken = new Set([...walk(root)].map((other) => getText(other, 'custom_id')));
-  const rename = (inner: Piece): Piece => {
-    const slots = Object.fromEntries(Object.entries(inner.slots).map(([slot, pieces]) => [slot, pieces.map(rename)]));
-    const id = getText(inner, 'custom_id');
-    if (!id) return { ...inner, slots };
+  const taken = new Set([...walk(root)].flatMap(idsOf));
+  const take = (id: string) => {
     const unique = uniqueId(id, taken);
     taken.add(unique);
-    return { ...inner, slots, data: setPart(inner.data, 'custom_id', unique) };
+    return unique;
+  };
+  const rename = (inner: Piece): Piece => {
+    const slots = Object.fromEntries(Object.entries(inner.slots).map(([slot, pieces]) => [slot, pieces.map(rename)]));
+    if (inner.kind === 'overflowMenu') {
+      const { data } = mapActions(inner, (action) =>
+        typeof action.custom_id === 'string' && action.custom_id
+          ? setPart(action, 'custom_id', take(action.custom_id))
+          : action
+      );
+      return { ...inner, slots, data };
+    }
+    const id = getText(inner, 'custom_id');
+    return id ? { ...inner, slots, data: setPart(inner.data, 'custom_id', take(id)) } : { ...inner, slots };
   };
   return rename(piece);
+}
+
+/** Every `custom_id` of a piece, with the ones of its actions. */
+function idsOf(piece: Piece): string[] {
+  return [
+    getText(piece, 'custom_id'),
+    ...actionsOf(piece).map(({ path }) => getText(piece, `${path}.custom_id`)),
+  ].filter((id) => id !== '');
+}
+
+/** A `custom_id` that nothing in the message has yet. */
+export function freeId(root: Piece, name: string): string {
+  return uniqueId(`${name}_1`, new Set([...walk(root)].flatMap(idsOf)));
 }
 
 function uniqueId(id: string, taken: ReadonlySet<string>): string {

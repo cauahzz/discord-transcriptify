@@ -4,7 +4,7 @@ import { getPart, getText, TEXT_LIMITS, type Piece, type Problem } from './core/
 import { useEditorState, useEditorView } from './context.js';
 import { useDraft } from './hooks.js';
 import { Icon, type IconName } from './icons.js';
-import { fill } from './labels.js';
+import { fill, wordOf } from './labels.js';
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: ReactNode };
 
@@ -51,7 +51,7 @@ export function Field({ piece, part, label, help, children }: FieldProps) {
   return (
     <div className="dmed-field" data-part={part}>
       <label className="dmed-label" htmlFor={id}>
-        {label ?? labels.parts[part] ?? part}
+        {label ?? wordOf(labels.parts, piece.kind, part) ?? part}
       </label>
       {children({
         id,

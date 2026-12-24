@@ -52,7 +52,7 @@ export function SelectionBar({ selection, box, isHidden }: SelectionBarProps) {
   const { part, isWriting } = selection;
   const isRoot = key === root.key;
   const isSideBySide = locate(root, key)?.parent.kind === 'row';
-  const isWritingMarkdown = isWriting && part !== undefined && hasMarkdown(part);
+  const isWritingMarkdown = isWriting && part !== undefined && hasMarkdown(piece.kind, part);
 
   const format = (name: Format) => {
     const input = field.current;

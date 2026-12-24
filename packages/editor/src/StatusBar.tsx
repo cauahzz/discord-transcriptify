@@ -9,13 +9,14 @@ import {
   MAX_EMBED_TEXT,
   MAX_LAYOUT_TEXT,
   MAX_PIECES,
+  type Kind,
   type Problem,
 } from './core/index.js';
 import { startWriting } from './actions.js';
 import { problemText } from './controls.js';
 import { useEditorState, useEditorView } from './context.js';
 import { Icon } from './icons.js';
-import { fill } from './labels.js';
+import { fill, wordOf, type EditorLabels } from './labels.js';
 import { isWritten } from './parts.js';
 import { Popover } from './Popover.js';
 
@@ -26,6 +27,17 @@ function Meter({ text, count, limit }: { text: string; count: number; limit: num
       {fill(text, { count: count.toLocaleString(locale), limit: limit.toLocaleString(locale) })}
     </span>
   );
+}
+
+/** What a part is called, also for one inside a list, as in "Option 2, Text". */
+function partNameOf(labels: EditorLabels, kind: Kind, part: string): string | undefined {
+  const count = (index: string) => ({ count: Number(index) + 1 });
+  const [option, i, name] = /^options\.(\d+)\.(\w+)$/.exec(part) ?? [];
+  if (option) return `${fill(labels.option, count(i))}, ${wordOf(labels.parts, kind, name)}`;
+  const [group, j, action, inner] = /^groups\.(\d+)\.(?:components\.(\d+)\.)?(\w+)$/.exec(part) ?? [];
+  if (!group) return wordOf(labels.parts, kind, part);
+  const names = [fill(labels.group, count(j)), action && fill(labels.action, count(action))];
+  return [...names, wordOf(labels.parts, kind, inner)].filter(Boolean).join(', ');
 }
 
 /** How much of what Discord takes is used, and what is in the way of sending. */
@@ -50,10 +62,7 @@ export function EditorStatus() {
   const list = (items: readonly Problem[]) =>
     items.map((problem, i) => {
       const piece = findPiece(root, problem.key);
-      const [option, index, part] = /^options\.(\d+)\.(\w+)$/.exec(problem.part ?? '') ?? [];
-      const partName = option
-        ? `${fill(labels.option, { count: Number(index) + 1 })}, ${labels.parts[part]}`
-        : problem.part && labels.parts[problem.part];
+      const partName = piece && problem.part && partNameOf(labels, piece.kind, problem.part);
       return (
         <button key={i} type="button" className="dmed-problem" onClick={() => goTo(problem)}>
           <strong>{[piece && nameOf(piece), partName].filter(Boolean).join(' · ')}</strong>

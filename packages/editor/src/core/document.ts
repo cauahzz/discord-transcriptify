@@ -90,7 +90,7 @@ export function withSlot(piece: Piece, slot: string, pieces: readonly Piece[]): 
 /** How many components Discord would count, the ones inside others too. */
 export function countComponents(root: Piece): number {
   let total = 0;
-  for (const piece of walk(root)) if (isComponent(piece.kind)) total++;
+  for (const piece of walk(root)) if (isComponent(piece.kind)) total += 1 + actionsOf(piece).length;
   return total;
 }
 
@@ -123,6 +123,31 @@ export function getPart(piece: Piece, part: string): unknown {
 export function getText(piece: Piece, part: string): string {
   const value = getPart(piece, part);
   return typeof value === 'string' ? value : '';
+}
+
+const listOf = (value: unknown): JsonObject[] =>
+  Array.isArray(value) ? value.map((item) => (isObject(item) ? item : {})) : [];
+
+export type MenuGroup = JsonObject & { components: JsonObject[] };
+
+/** The groups of a menu of actions, each with its actions in `components`. */
+export function groupsOf(menu: Piece): MenuGroup[] {
+  if (menu.kind !== 'overflowMenu') return [];
+  return listOf(getPart(menu, 'groups')).map((group) => ({ ...group, components: listOf(own(group, 'components')) }));
+}
+
+/** The actions of a menu, with the path each one has in it. */
+export function actionsOf(menu: Piece): { action: JsonObject; path: string }[] {
+  return groupsOf(menu).flatMap((group, i) =>
+    group.components.map((action, j) => ({ action, path: `groups.${i}.components.${j}` }))
+  );
+}
+
+/** The menu with its actions changed, or the very same piece when it is something else. */
+export function mapActions(menu: Piece, change: (action: JsonObject) => JsonObject): Piece {
+  if (menu.kind !== 'overflowMenu') return menu;
+  const groups = groupsOf(menu).map((group) => ({ ...group, components: group.components.map(change) }));
+  return { ...menu, data: { ...menu.data, groups } };
 }
 
 /** The same data with a part changed; `undefined` takes the part out. */

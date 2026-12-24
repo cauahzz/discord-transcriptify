@@ -118,6 +118,62 @@ export const examples: Record<string, unknown> = {
       },
     ],
   },
+  /** the components of December 2026 */
+  new: {
+    flags: V2,
+    components: [
+      {
+        type: 9,
+        components: [{ type: 10, content: '# Help center\nThe questions we get the most, and where to go from here.' }],
+        accessory: {
+          type: 25,
+          groups: [
+            {
+              label: 'This message',
+              components: [
+                { type: 26, style: 1, label: 'Edit', custom_id: 'edit', emoji: { name: '✏️' } },
+                { type: 26, style: 1, label: 'Pin', description: 'Keeps it at the top', custom_id: 'pin' },
+              ],
+            },
+            {
+              components: [
+                { type: 26, style: 3, label: 'Open the site', url: 'https://example.com' },
+                { type: 26, style: 2, label: 'Delete', custom_id: 'delete' },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        type: 24,
+        items: [
+          {
+            label: 'How do I join a team?',
+            description: 'Teams have up to four people',
+            expanded: true,
+            components: [
+              {
+                type: 9,
+                components: [{ type: 10, content: 'Pick one in the **sign up** channel and wait for its captain.' }],
+                accessory: { type: 11, media: { url: 'attachment://picture-1.png' }, size: 4 },
+              },
+              {
+                type: 1,
+                components: [
+                  { type: 2, style: 1, label: 'Sign up', custom_id: 'signup' },
+                  {
+                    type: 25,
+                    groups: [{ components: [{ type: 26, style: 1, label: 'Leave my team', custom_id: 'leave' }] }],
+                  },
+                ],
+              },
+            ],
+          },
+          { label: 'When does it start?', components: [{ type: 10, content: 'Saturday, at 14:00.' }] },
+        ],
+      },
+    ],
+  },
   embeds: {
     content: 'The new schedule is out.',
     embeds: [
@@ -141,3 +197,8 @@ export const examples: Record<string, unknown> = {
     components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Sign up', custom_id: 'signup' }] }],
   },
 };
+
+const piecesOf = (name: string) => (examples[name] as { components: unknown[] }).components;
+
+/** what the page opens with: one of each */
+examples.all = { flags: V2, components: [...piecesOf('components'), ...piecesOf('new')] };

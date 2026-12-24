@@ -1,8 +1,10 @@
 import {
+  actionsOf,
   countComponents,
   countKind,
   getPart,
   getText,
+  groupsOf,
   isObject,
   walk,
   type JsonObject,
@@ -10,6 +12,8 @@ import {
 } from './document.js';
 import { isAllowed, type Allow } from './placement.js';
 import {
+  ACTION_LIMITS,
+  ACTION_STYLES,
   BUTTON_STYLES,
   COMPONENT_TYPES,
   MAX_EMBED_TEXT,
@@ -18,6 +22,7 @@ import {
   OPTION_LIMITS,
   SLOTS,
   TEXT_LIMITS,
+  THUMBNAIL_SIZES,
   isComponent,
   type Kind,
 } from './schema.js';
@@ -45,6 +50,7 @@ export type ProblemCode =
   | 'emptyMessage'
   | 'emptyEmbed'
   | 'emptyContainer'
+  | 'emptyItem'
   | 'tooManyPieces'
   | 'tooMuchText'
   | 'notAllowed'
@@ -82,15 +88,18 @@ export function findProblems(root: Piece, allow?: Allow): Problem[] {
     if (!isRoot(piece) && piece.kind !== 'unknown' && !isAllowed(piece.kind, allow)) report(piece, 'notAllowed');
     CHECKS[piece.kind]?.(piece, report);
 
-    const id = getText(piece, 'custom_id');
-    if (id && needsId(piece)) {
-      if (ids.has(id)) report(piece, 'duplicateId', { part: 'custom_id' });
+    for (const part of idPartsOf(piece)) {
+      const id = getText(piece, part);
+      if (!id) continue;
+      if (ids.has(id)) report(piece, 'duplicateId', { part });
       ids.add(id);
     }
-    const number = Number(getPart(piece, 'id') ?? 0);
-    // a zero is the same as none, and Discord gives it one
-    if (isComponent(piece.kind) && number !== 0) {
-      if (numbers.has(number)) report(piece, 'duplicateNumber', { part: 'id' });
+    const paths = isComponent(piece.kind) ? ['id', ...actionsOf(piece).map(({ path }) => `${path}.id`)] : [];
+    for (const part of paths) {
+      const number = Number(getPart(piece, part) ?? 0);
+      // a zero is the same as none, and Discord gives it one
+      if (number === 0) continue;
+      if (numbers.has(number)) report(piece, 'duplicateNumber', { part });
       numbers.add(number);
     }
   }
@@ -101,9 +110,15 @@ const isRoot = ({ kind }: Piece) => kind === 'message' || kind === 'layout';
 
 const styleOf = (button: Piece) => Number(getPart(button, 'style'));
 
-function needsId(piece: Piece): boolean {
-  if (piece.kind === 'select') return true;
-  return piece.kind === 'button' && styleOf(piece) !== BUTTON_STYLES.link && styleOf(piece) !== BUTTON_STYLES.premium;
+const isLinkAction = ({ style }: JsonObject) => Number(style) === ACTION_STYLES.link;
+
+/** Where a piece has each `custom_id` it is sent with. */
+function idPartsOf(piece: Piece): string[] {
+  if (piece.kind === 'select') return ['custom_id'];
+  if (piece.kind === 'button') {
+    return styleOf(piece) === BUTTON_STYLES.link || styleOf(piece) === BUTTON_STYLES.premium ? [] : ['custom_id'];
+  }
+  return actionsOf(piece).flatMap(({ action, path }) => (isLinkAction(action) ? [] : [`${path}.custom_id`]));
 }
 
 const isMissing = (piece: Piece, part: string) => getText(piece, part).trim() === '';
@@ -177,9 +192,13 @@ function checkSlots(piece: Piece, report: Report) {
 
 function checkTexts(piece: Piece, report: Report) {
   for (const [part, limit] of Object.entries(TEXT_LIMITS[piece.kind] ?? {})) {
-    const count = getText(piece, part).length;
-    if (count > limit) report(piece, 'tooLong', { part, limit, count });
+    checkLength(piece, part, limit, report);
   }
+}
+
+function checkLength(piece: Piece, part: string, limit: number, report: Report) {
+  const count = getText(piece, part).length;
+  if (count > limit) report(piece, 'tooLong', { part, limit, count });
 }
 
 const isWebUrl = (url: string) => /^https?:\/\/[^\s/]\S*$/i.test(url.trim());
@@ -190,6 +209,12 @@ function checkUrl(piece: Piece, part: string, report: Report, takesFiles = false
   if (url.trim() === '') return;
   if (takesFiles && isFileUrl(url)) report(piece, 'needsFile', { part, level: 'note' });
   else if (!isWebUrl(url)) report(piece, 'badUrl', { part });
+}
+
+/** Where a button or an action goes, which may also be the app itself. */
+function checkLink(piece: Piece, part: string, report: Report) {
+  if (isMissing(piece, part)) report(piece, 'required', { part });
+  else if (!/^discord:\/\/\S+$/i.test(getText(piece, part))) checkUrl(piece, part, report);
 }
 
 function checkMedia(piece: Piece, report: Report) {
@@ -235,9 +260,7 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
     if (isMissing(piece, 'label') && !getPart(piece, 'emoji')) report(piece, 'labelOrEmoji', { part: 'label' });
     checkEmoji(piece, 'emoji', getPart(piece, 'emoji'), report);
     if (style === BUTTON_STYLES.link) {
-      if (isMissing(piece, 'url')) report(piece, 'required', { part: 'url' });
-      // a button may also open the app itself
-      else if (!/^discord:\/\/\S+$/i.test(getText(piece, 'url'))) checkUrl(piece, 'url', report);
+      checkLink(piece, 'url', report);
     } else if (isMissing(piece, 'custom_id')) report(piece, 'required', { part: 'custom_id' });
   },
   select(piece, report) {
@@ -250,7 +273,16 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
   text(piece, report) {
     if (isMissing(piece, 'content')) report(piece, 'required', { part: 'content' });
   },
-  thumbnail: checkMedia,
+  overflowMenu: checkActions,
+  collapsibleItem(piece, report) {
+    if (isMissing(piece, 'label')) report(piece, 'required', { part: 'label' });
+    if (piece.slots.components.length === 0) report(piece, 'emptyItem');
+  },
+  thumbnail(piece, report) {
+    checkMedia(piece, report);
+    const size = getPart(piece, 'size') ?? THUMBNAIL_SIZES.largeResponsive;
+    if (!(Object.values(THUMBNAIL_SIZES) as unknown[]).includes(size)) report(piece, 'badValue', { part: 'size' });
+  },
   media: checkMedia,
   file(piece, report) {
     const url = getText(piece, 'file.url');
@@ -265,6 +297,29 @@ const CHECKS: Partial<Record<Kind, (piece: Piece, report: Report) => void>> = {
     report(piece, 'unknownPiece', { level: 'note' });
   },
 };
+
+function checkActions(menu: Piece, report: Report) {
+  const actions = actionsOf(menu);
+  const { count: limit, group: groupLimit } = ACTION_LIMITS;
+  if (actions.length === 0) report(menu, 'tooFew', { part: 'groups', limit: 1, count: 0 });
+  if (actions.length > limit) report(menu, 'tooMany', { part: 'groups', limit, count: actions.length });
+  groupsOf(menu).forEach((_, i) => checkLength(menu, `groups.${i}.label`, groupLimit, report));
+  for (const { action, path } of actions) {
+    const isLink = isLinkAction(action);
+    const style = Number(action.style ?? ACTION_STYLES.default);
+    if (!(Object.values(ACTION_STYLES) as number[]).includes(style)) {
+      report(menu, 'badValue', { part: `${path}.style` });
+    }
+    for (const name of isLink ? ['label'] : ['label', 'custom_id']) {
+      if (isMissing(menu, `${path}.${name}`)) report(menu, 'required', { part: `${path}.${name}` });
+    }
+    for (const name of ['label', 'description', isLink ? 'url' : 'custom_id'] as const) {
+      checkLength(menu, `${path}.${name}`, ACTION_LIMITS[name], report);
+    }
+    if (isLink) checkLink(menu, `${path}.url`, report);
+    checkEmoji(menu, `${path}.emoji`, action.emoji, report);
+  }
+}
 
 export function optionsOf(menu: Piece): JsonObject[] {
   const options = getPart(menu, 'options');

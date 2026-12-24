@@ -12,7 +12,7 @@ export type EditorLabels = {
   modes: Record<Mode, string>;
   modeSwitch: string;
   formats: Record<Format, string>;
-  /** the parts of a piece, by their path in it */
+  /** the parts of a piece, by their path in it; with the kind before it, as in `button.label`, only those of the kind */
   parts: Record<string, string>;
   /** what is in a text that is still empty, by the part it is */
   blanks: Record<string, string>;
@@ -74,7 +74,16 @@ export type EditorLabels = {
   option: string;
   addOption: string;
   isDefault: string;
+  action: string;
+  addAction: string;
+  actionStyles: Record<'default' | 'danger' | 'link', string>;
+  group: string;
+  groupLabel: string;
+  addGroup: string;
+  addItem: string;
+  isResponsive: string;
   small: string;
+  medium: string;
   large: string;
   noColor: string;
   emojiHelp: string;
@@ -100,6 +109,7 @@ export const en: EditorLabels = {
     row: 'Row',
     button: 'Button',
     select: 'Menu',
+    overflowMenu: 'Actions menu',
     section: 'Section',
     text: 'Text',
     thumbnail: 'Thumbnail',
@@ -108,6 +118,8 @@ export const en: EditorLabels = {
     file: 'File',
     separator: 'Separator',
     container: 'Container',
+    collapsible: 'Collapsible',
+    collapsibleItem: 'Item',
     unknown: 'Unknown piece',
   },
   modes: { embeds: 'Text and embeds', components: 'Components V2' },
@@ -163,6 +175,12 @@ export const en: EditorLabels = {
     spacing: 'Space',
     components: 'Pieces',
     items: 'Images',
+    'collapsible.items': 'Items',
+    'collapsibleItem.label': 'Title',
+    expanded: 'Open from the start',
+    groups: 'Actions',
+    size: 'Size',
+    style: 'Style',
     fields: 'Fields',
     embeds: 'Embeds',
     accessory: 'Accessory',
@@ -176,6 +194,7 @@ export const en: EditorLabels = {
     name: 'Name',
     value: 'Value',
     label: 'Button',
+    'collapsibleItem.label': 'Title',
     image: 'Add an image',
   },
   refusals: {
@@ -206,6 +225,7 @@ export const en: EditorLabels = {
     emptyMessage: 'The message is empty',
     emptyEmbed: 'The embed is empty',
     emptyContainer: 'The container is empty',
+    emptyItem: 'The item is empty',
     tooManyPieces: '{count} pieces, and Discord takes {limit}',
     tooMuchText: '{count} characters in all, and Discord takes {limit}',
     notAllowed: 'This page does not take it',
@@ -276,7 +296,16 @@ export const en: EditorLabels = {
   option: 'Option {count}',
   addOption: 'Add an option',
   isDefault: 'Chosen from the start',
+  action: 'Action {count}',
+  addAction: 'Add an action',
+  actionStyles: { default: 'Default', danger: 'Danger', link: 'Link' },
+  group: 'Group {count}',
+  groupLabel: 'Title of the group',
+  addGroup: 'Add a group',
+  addItem: 'Add an item',
+  isResponsive: 'Smaller where there is little room',
   small: 'Small',
+  medium: 'Medium',
   large: 'Large',
   noColor: 'No color',
   emojiHelp: 'An emoji, or the code of a custom one, as in <:name:123>',
@@ -301,6 +330,7 @@ export const ptBR: EditorLabels = {
     row: 'Linha',
     button: 'Botão',
     select: 'Menu',
+    overflowMenu: 'Menu de ações',
     section: 'Seção',
     text: 'Texto',
     thumbnail: 'Miniatura',
@@ -309,6 +339,8 @@ export const ptBR: EditorLabels = {
     file: 'Arquivo',
     separator: 'Separador',
     container: 'Contêiner',
+    collapsible: 'Recolhível',
+    collapsibleItem: 'Item',
     unknown: 'Peça desconhecida',
   },
   modes: { embeds: 'Texto e embeds', components: 'Components V2' },
@@ -364,6 +396,12 @@ export const ptBR: EditorLabels = {
     spacing: 'Espaço',
     components: 'Peças',
     items: 'Imagens',
+    'collapsible.items': 'Itens',
+    'collapsibleItem.label': 'Título',
+    expanded: 'Aberto desde o início',
+    groups: 'Ações',
+    size: 'Tamanho',
+    style: 'Estilo',
     fields: 'Campos',
     embeds: 'Embeds',
     accessory: 'Acessório',
@@ -377,6 +415,7 @@ export const ptBR: EditorLabels = {
     name: 'Nome',
     value: 'Valor',
     label: 'Botão',
+    'collapsibleItem.label': 'Título',
     image: 'Adicionar imagem',
   },
   refusals: {
@@ -407,6 +446,7 @@ export const ptBR: EditorLabels = {
     emptyMessage: 'A mensagem está vazia',
     emptyEmbed: 'O embed está vazio',
     emptyContainer: 'O contêiner está vazio',
+    emptyItem: 'O item está vazio',
     tooManyPieces: 'São {count} peças, e o Discord aceita {limit}',
     tooMuchText: 'São {count} caracteres ao todo, e o Discord aceita {limit}',
     notAllowed: 'Esta página não aceita isso',
@@ -483,7 +523,16 @@ export const ptBR: EditorLabels = {
   option: 'Opção {count}',
   addOption: 'Adicionar uma opção',
   isDefault: 'Já vem escolhida',
+  action: 'Ação {count}',
+  addAction: 'Adicionar uma ação',
+  actionStyles: { default: 'Padrão', danger: 'Perigo', link: 'Link' },
+  group: 'Grupo {count}',
+  groupLabel: 'Título do grupo',
+  addGroup: 'Adicionar um grupo',
+  addItem: 'Adicionar um item',
+  isResponsive: 'Menor onde há pouco espaço',
   small: 'Pequeno',
+  medium: 'Médio',
   large: 'Grande',
   noColor: 'Sem cor',
   emojiHelp: 'Um emoji, ou o código de um personalizado, como <:nome:123>',
@@ -514,4 +563,9 @@ export function mergeLabels(labels: PartialLabels | undefined): EditorLabels {
     return [name, typeof value === 'string' ? (given ?? value) : { ...value, ...(given as object | undefined) }];
   });
   return Object.fromEntries(merged) as EditorLabels;
+}
+
+/** The word for a part, with the one only a kind of piece has before the one of all. */
+export function wordOf(words: Record<string, string>, kind: Kind, part: string): string | undefined {
+  return words[`${kind}.${part}`] ?? words[part];
 }

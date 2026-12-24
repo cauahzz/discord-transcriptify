@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useRef, type ComponentType } from 'react';
-import { ancestry, findPiece, getText, hasContent, type Kind, type Piece } from './core/index.js';
+import { actionsOf, ancestry, findPiece, getText, hasContent, type Kind, type Piece } from './core/index.js';
 import { startWriting } from './actions.js';
 import { elementOf, scrollerOf } from './canvas/measure.js';
 import { IconButton } from './controls.js';
@@ -8,33 +8,40 @@ import { useEditorState, useEditorView, type InspectorProps, type Inspectors } f
 import { Icon, KindIcon } from './icons.js';
 import {
   ButtonInspector,
+  CollapsibleInspector,
+  CollapsibleItemInspector,
   ContainerInspector,
   FieldInspector,
   FileInspector,
   GalleryInspector,
   MediaInspector,
   RowInspector,
-  SectionInspector,
   SeparatorInspector,
   TextInspector,
+  ThumbnailInspector,
   UnknownInspector,
 } from './inspectors/basic.js';
 import { EmbedInspector } from './inspectors/EmbedInspector.js';
+import { OverflowInspector } from './inspectors/OverflowInspector.js';
+import { SectionInspector } from './inspectors/SectionInspector.js';
 import { SelectInspector } from './inspectors/SelectInspector.js';
 
 /** The panels of the editor, for a page that only wants to change some of them. */
 export const defaultInspectors: Inspectors = {
   text: TextInspector,
   container: ContainerInspector,
+  collapsible: CollapsibleInspector,
+  collapsibleItem: CollapsibleItemInspector,
   row: RowInspector,
   section: SectionInspector,
-  thumbnail: MediaInspector,
+  thumbnail: ThumbnailInspector,
   media: MediaInspector,
   gallery: GalleryInspector,
   file: FileInspector,
   separator: SeparatorInspector,
   button: ButtonInspector,
   select: SelectInspector,
+  overflowMenu: OverflowInspector,
   embed: EmbedInspector,
   field: FieldInspector,
   unknown: UnknownInspector,
@@ -44,10 +51,17 @@ export const defaultInspectors: Inspectors = {
 function summaryOf(piece: Piece): string {
   for (const part of ['content', 'title', 'label', 'name', 'placeholder', 'description', 'custom_id', 'media.url']) {
     const text = getText(piece, part).trim();
-    if (text) return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+    if (text) return shorten(text);
   }
-  return '';
+  return shorten(
+    actionsOf(piece)
+      .map(({ path }) => getText(piece, `${path}.label`).trim())
+      .filter(Boolean)
+      .join(', ')
+  );
 }
+
+const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
 
 /** The whole message as a list, to find what is small or hidden behind something else. */
 function Outline({ piece, depth = 0 }: { piece: Piece; depth?: number }) {

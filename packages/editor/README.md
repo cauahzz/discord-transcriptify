@@ -60,7 +60,7 @@ An image is loaded from the address someone writes, so whoever hosts it sees who
 <MessageEditor modes={['embeds']} allow={{ content: true, embed: 1, field: true, button: 1 }} />
 ```
 
-The rows come along with their buttons. A JSON that has more still opens, with the rest listed as a problem.
+The rows come along with their buttons, and the items with their `collapsible`. A JSON that has more still opens, with the rest listed as a problem.
 
 ## Changing the message from the page
 
@@ -195,7 +195,6 @@ On a touch screen, a tap chooses, another writes, and the handle over the piece 
 ## What it does not do
 
 - It sends nothing, and keeps no files: a file is a name in the JSON, to be sent along with it.
-- `Collapsible` and `OverflowMenu`, which Discord still has in preview, are kept as they came and cannot be edited.
 - Polls and modals are not messages of this kind.
 
 ## Versions

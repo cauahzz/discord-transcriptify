@@ -2,6 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 // by its own name, so what is tested is what the package exports once built
 import {
+  actionsOf,
   allPlaces,
   applyFormat,
   canPlace,
@@ -80,16 +81,24 @@ const thumbnail = (url: string) => ({ type: 11, media: { url } });
 const gallery = (...urls: string[]) => ({ type: 12, items: urls.map((url) => ({ media: { url } })) });
 const section = (accessory: unknown, ...components: unknown[]) => ({ type: 9, components, accessory });
 const container = (...components: unknown[]) => ({ type: 17, components });
+const collapsible = (...items: unknown[]) => ({ type: 24, items });
+const item = (label: string, ...components: unknown[]) => ({ label, components });
+const action = (label: string, custom_id = label) => ({ type: 26, style: 1, label, custom_id });
+const overflow = (...components: unknown[]) => ({ type: 25, groups: [{ components }] });
 const PICTURE = 'https://example.com/a.png';
 
 console.log('what goes where');
 {
   const accepted: Record<string, string> = {
-    layout: 'row button select section text thumbnail gallery media file separator container',
-    container: 'row button select section text thumbnail gallery media file separator',
+    layout:
+      'row button select overflowMenu section text thumbnail gallery media file separator container collapsible collapsibleItem',
+    container:
+      'row button select overflowMenu section text thumbnail gallery media file separator collapsible collapsibleItem',
+    collapsible: 'collapsibleItem',
+    collapsibleItem: 'row button select overflowMenu section text thumbnail gallery media file separator',
     'section components': 'text',
-    'section accessory': 'button thumbnail media',
-    'row components': 'button',
+    'section accessory': 'button overflowMenu thumbnail media',
+    'row components': 'button overflowMenu',
     gallery: 'thumbnail media',
     message: 'embed',
     'message components': 'row button select',
@@ -101,6 +110,7 @@ console.log('what goes where');
     'row',
     'button',
     'select',
+    'overflowMenu',
     'section',
     'text',
     'thumbnail',
@@ -109,8 +119,16 @@ console.log('what goes where');
     'file',
     'separator',
     'container',
+    'collapsible',
+    'collapsibleItem',
   ];
-  const layout = open([section(thumbnail(''), text('a')), row(button('a')), gallery(PICTURE), container()]);
+  const layout = open([
+    section(thumbnail(''), text('a')),
+    row(button('a')),
+    gallery(PICTURE),
+    container(),
+    collapsible(item('a')),
+  ]);
   const message = open({ content: 'a', embeds: [{ title: 'a' }], components: [row(button('a'))] });
   for (const [where, expected] of Object.entries(accepted)) {
     const [kind, slot] = where.split(' ') as [Kind, string | undefined];
@@ -299,6 +317,145 @@ console.log('taking out and copying');
   check('and keys of its own', new Set(keys).size, keys.length);
 }
 
+console.log('collapsibles and menus of actions');
+{
+  const codes = (root: Piece) => findProblems(root).map(({ code, part }) => (part ? `${code} ${part}` : code));
+  const nested = open([collapsible(item('a', text('1')), item('b', text('2')))]);
+  check('an item is not counted, and what is in it is', countComponents(nested), 3);
+  const menus = open([row(button('a'), overflow(action('b'), action('c')))]);
+  check('each action is', countComponents(menus), 5);
+
+  const inside = { parent: first(nested, 'collapsibleItem').key, slot: 'components', index: 0 };
+  check('no collapsible inside another', canPlace(nested, newPiece('collapsible'), inside)?.code, 'notHere');
+  const out = movePiece(nested, first(nested, 'collapsibleItem', 1).key, last(nested));
+  check(
+    'an item that is taken out has a collapsible of its own',
+    out.ok && shape(out.root),
+    'layout(collapsible(collapsibleItem(text)) collapsible(collapsibleItem(text)))'
+  );
+  const back =
+    out.ok &&
+    movePiece(out.root, first(out.root, 'collapsibleItem', 1).key, {
+      parent: first(out.root, 'collapsible').key,
+      slot: 'items',
+      index: 0,
+    });
+  check(
+    'and leaves nothing behind when it goes back',
+    back && back.ok && shape(back.root),
+    'layout(collapsible(collapsibleItem(text) collapsibleItem(text)))'
+  );
+  const alone = open([collapsible(item('a', text('1')))]);
+  const emptied = removePiece(alone, first(alone, 'text').key);
+  check('an item stays when what was in it goes', shape(emptied), 'layout(collapsible(collapsibleItem))');
+  check('and asks for something', codes(emptied), ['emptyItem']);
+  check(
+    'the last item takes the collapsible with it',
+    shape(removePiece(alone, first(alone, 'collapsibleItem').key)),
+    'layout'
+  );
+  check('a new one only has to be written', codes(open([collapsible(item('', text('')))])), [
+    'required label',
+    'required content',
+  ]);
+
+  const place = { parent: first(menus, 'row').key, slot: 'components', index: 2 };
+  check('no menu of options beside one of actions', canPlace(menus, newPiece('select'), place)?.code, 'mixedRow');
+  const copied = duplicatePiece(menus, first(menus, 'overflowMenu').key);
+  check(
+    'a copy has identifiers of its own',
+    copied.ok && actionsOf(first(copied.root, 'overflowMenu', 1)).map(({ action }) => action.custom_id),
+    ['b_2', 'c_2']
+  );
+  check('and nothing is wrong with it', copied.ok && codes(copied.root), []);
+  const asClassic = open({ content: 'a', components: [row(button('a'))] });
+  check(
+    'a message with embeds does not take one',
+    canPlace(asClassic, newPiece('overflowMenu'), { ...last(asClassic) })?.code,
+    'notHere'
+  );
+  const opened = importMessage([row(overflow(action('a')))], 'embeds');
+  check('one alone is of Components V2', opened.ok && opened.mode, 'components');
+
+  const wrong = (...groups: unknown[]) => codes(open([row({ type: 25, groups })]));
+  const many = (count: number) => Array.from({ length: count }, (_, i) => action(`a${i}`));
+  check('no action', wrong({ components: [] }), ['tooFew groups']);
+  check('eight in all', wrong({ components: many(4) }, { components: many(8).slice(4) }), []);
+  check('and not nine', wrong({ components: many(9) }), ['tooMany groups']);
+  check('without a text', wrong({ components: [action('', 'a')] }), ['required groups.0.components.0.label']);
+  check('without an identifier', wrong({ components: [action('a', '')] }), [
+    'required groups.0.components.0.custom_id',
+  ]);
+  check('without an address', wrong({ components: [{ type: 26, style: 3, label: 'a' }] }), [
+    'required groups.0.components.0.url',
+  ]);
+  check('a broken address', wrong({ components: [{ type: 26, style: 3, label: 'a', url: 'a.b' }] }), [
+    'badUrl groups.0.components.0.url',
+  ]);
+  check('an address of the app', wrong({ components: [{ type: 26, style: 3, label: 'a', url: 'discord://a' }] }), []);
+  check('texts too long', wrong({ label: 'a'.repeat(81), components: [action('b'.repeat(81), 'b')] }), [
+    'tooLong groups.0.label',
+    'tooLong groups.0.components.0.label',
+  ]);
+  check('a style that is not one', wrong({ components: [{ ...action('a'), style: 7 }] }), [
+    'badValue groups.0.components.0.style',
+  ]);
+  check('the identifier of a button', codes(open([row(button('a'), overflow(action('x', 'a')))])), [
+    'duplicateId groups.0.components.0.custom_id',
+  ]);
+  check(
+    'the number of another action',
+    wrong({
+      components: [
+        { ...action('a'), id: 5 },
+        { ...action('b'), id: 5 },
+      ],
+    }),
+    ['duplicateNumber groups.0.components.1.id']
+  );
+  check(
+    'a style written as a text',
+    exportMessage(
+      open([row({ type: 25, groups: [{ components: [{ type: 26, style: '3', label: 'a', url: PICTURE }] }] })])
+    ).components,
+    [row({ type: 25, groups: [{ components: [{ type: 26, style: '3', label: 'a', url: PICTURE }] }] })]
+  );
+  check(
+    'an action that is not one',
+    getPart(
+      first(
+        open([row({ type: 25, groups: [{ components: [{ label: { a: 1 }, description: 2 }, 'x'] }] })]),
+        'overflowMenu'
+      ),
+      'groups'
+    ),
+    [{ components: [{ description: '2' }] }]
+  );
+  check('a size that is not one', codes(open([section({ ...thumbnail(PICTURE), size: 9 }, text('1'))])), [
+    'badValue size',
+  ]);
+
+  const written = open([
+    row({
+      type: 25,
+      groups: [
+        { label: '', components: [{ ...action('a'), url: PICTURE, description: '' }] },
+        { components: [{ ...action('b'), style: 3, url: PICTURE }] },
+        { components: [] },
+      ],
+    }),
+  ]);
+  check('an action only has the parts of its style', exportMessage(written).components, [
+    row({
+      type: 25,
+      groups: [{ components: [action('a')] }, { components: [{ type: 26, style: 3, label: 'b', url: PICTURE }] }],
+    }),
+  ]);
+  const image = open([section({ ...thumbnail(PICTURE), size: 4 }, text('1'))]);
+  const moved = movePiece(image, first(image, 'thumbnail').key, last(image));
+  check('an image of a gallery has no size', moved.ok && getPart(first(moved.root, 'media'), 'size'), undefined);
+}
+
 console.log('any sequence of steps');
 {
   // always the same numbers, so that a failure can be seen again
@@ -361,7 +518,27 @@ console.log('in and out');
       },
       row({ ...menu('m'), placeholder: 'p', min_values: 0, max_values: 1 }),
       row({ type: 5, custom_id: 'u', default_values: [{ id: '1', type: 'user' }] }),
-      { type: 24, items: [{ label: 'new', components: [text('x')] }] },
+      {
+        type: 24,
+        items: [
+          {
+            label: 'a',
+            description: 'b',
+            expanded: true,
+            components: [text('x'), section(overflow(action('s')), text('y'))],
+          },
+          { label: 'c', components: [row(button('in'))] },
+        ],
+      },
+      row(button('beside'), {
+        type: 25,
+        groups: [
+          { label: 'g', components: [{ ...action('x'), description: 'd', emoji: { name: '🎉' } }] },
+          { components: [{ type: 26, style: 3, label: 'site', url: PICTURE, disabled: true }] },
+        ],
+      }),
+      section({ ...thumbnail(PICTURE), size: 4 }, text('1')),
+      { type: 98, something: [{ label: 'new' }] },
     ],
     allowed_mentions: { parse: [] },
   };
@@ -378,7 +555,7 @@ console.log('in and out');
         something_new: { deep: [1, 2] },
       },
     ],
-    components: [row(button('a')), row({ type: 25, groups: [] })],
+    components: [row(button('a')), row({ type: 99, groups: [] })],
     flags: 4,
   };
   check('so does a message with embeds', exportMessage(open(classic)), classic);

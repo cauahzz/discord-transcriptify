@@ -1,6 +1,6 @@
-import { countKind, createPiece, type Piece } from './document.js';
+import { countKind, createPiece, type JsonObject, type Piece } from './document.js';
 import { isAllowed, type Allow } from './placement.js';
-import { BUTTON_STYLES, COMPONENT_TYPES, type Kind } from './schema.js';
+import { ACTION_STYLES, BUTTON_STYLES, COMPONENT_TYPES, type Kind } from './schema.js';
 
 /** The kinds someone can add. The other two are the message itself and what the editor does not know. */
 export type NewKind = Exclude<Kind, 'message' | 'layout' | 'unknown'>;
@@ -26,6 +26,11 @@ const TEMPLATES: Record<NewKind, (can: (kind: NewKind) => boolean) => Piece> = {
       custom_id: 'menu',
       options: [{ label: '', value: 'option_1' }],
     }),
+  overflowMenu: () =>
+    createPiece('overflowMenu', {
+      type: COMPONENT_TYPES.overflowMenu,
+      groups: [{ components: [newAction('action')] }],
+    }),
   section: (can) =>
     createPiece(
       'section',
@@ -47,7 +52,16 @@ const TEMPLATES: Record<NewKind, (can: (kind: NewKind) => boolean) => Piece> = {
       { type: COMPONENT_TYPES.container },
       { components: can('text') ? [newPiece('text')] : [] }
     ),
+  collapsible: (can) =>
+    createPiece('collapsible', { type: COMPONENT_TYPES.collapsible }, { items: [newPiece('collapsibleItem', can)] }),
+  collapsibleItem: (can) =>
+    createPiece('collapsibleItem', { label: '' }, { components: can('text') ? [newPiece('text')] : [] }),
 };
+
+/** An action of a menu, which is not a piece: it is only seen, and changed, in the menu. */
+export function newAction(custom_id: string): JsonObject {
+  return { type: COMPONENT_TYPES.menuAction, style: ACTION_STYLES.default, label: '', custom_id };
+}
 
 /** @param can - which kinds the pieces inside it may be of */
 export function newPiece(kind: NewKind, can: (kind: NewKind) => boolean = () => true): Piece {

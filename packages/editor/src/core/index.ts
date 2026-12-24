@@ -1,16 +1,19 @@
 export {
+  actionsOf,
   ancestry,
   countComponents,
   createPiece,
   findPiece,
   getPart,
   getText,
+  groupsOf,
   locate,
   pathOf,
   resolvePath,
   walk,
   type JsonObject,
   type Location,
+  type MenuGroup,
   type Piece,
   type Place,
 } from './document.js';
@@ -62,6 +65,8 @@ export {
   type ProblemCode,
 } from './problems.js';
 export {
+  ACTION_LIMITS,
+  ACTION_STYLES,
   BUTTON_STYLES,
   COMPONENT_TYPES,
   MAX_EMBED_TEXT,
@@ -70,9 +75,10 @@ export {
   OPTION_LIMITS,
   SLOTS,
   TEXT_LIMITS,
+  THUMBNAIL_SIZES,
   type Kind,
   type Mode,
   type SlotRule,
 } from './schema.js';
 export { sourceOffset } from './sourceOffset.js';
-export { newPiece, newPieceFor, type NewKind } from './templates.js';
+export { newAction, newPiece, newPieceFor, type NewKind } from './templates.js';

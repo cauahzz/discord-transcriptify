@@ -7,19 +7,21 @@ const WRITTEN: Partial<Record<Kind, readonly string[]>> = {
   embed: ['title', 'description', 'author.name', 'footer.text'],
   field: ['name', 'value'],
   button: ['label'],
+  collapsibleItem: ['label', 'description'],
 };
 
-const SINGLE_LINE = new Set(['title', 'author.name', 'name', 'label']);
-const PLAIN = new Set(['author.name', 'footer.text', 'label']);
+const SINGLE_LINE = new Set(['title', 'author.name', 'name', 'label', 'collapsibleItem.description']);
+const PLAIN = new Set(['author.name', 'footer.text', 'label', 'collapsibleItem.description']);
+const isIn = (parts: ReadonlySet<string>, kind: Kind, part: string) => parts.has(part) || parts.has(`${kind}.${part}`);
 
 export const isWritten = (kind: Kind, part: string | undefined): part is string =>
   part !== undefined && Boolean(WRITTEN[kind]?.includes(part));
 
 /** Whether a text is of one line, where Enter ends it. */
-export const isSingleLine = (part: string) => SINGLE_LINE.has(part);
+export const isSingleLine = (kind: Kind, part: string) => isIn(SINGLE_LINE, kind, part);
 
 /** Whether Discord reads markdown in it. */
-export const hasMarkdown = (part: string) => !PLAIN.has(part);
+export const hasMarkdown = (kind: Kind, part: string) => !isIn(PLAIN, kind, part);
 
 /** The text to start writing in when someone asks for the piece and not for a part of it. */
 export function mainPart(piece: Piece): string | undefined {
@@ -33,6 +35,9 @@ export function mainPart(piece: Piece): string | undefined {
 
 /** What can be added to each kind of message, the most used first. */
 export const PALETTE: Readonly<Record<Mode, readonly NewKind[]>> = {
-  components: ['text', 'section', 'gallery', 'button', 'select', 'separator', 'container', 'file'],
+  components: [
+    ...(['text', 'section', 'gallery', 'button', 'select', 'overflowMenu'] as const),
+    ...(['separator', 'container', 'collapsible', 'file'] as const),
+  ],
   embeds: ['embed', 'field', 'button', 'select'],
 };

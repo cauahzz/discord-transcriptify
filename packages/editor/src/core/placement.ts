@@ -1,4 +1,5 @@
 import {
+  actionsOf,
   countComponents,
   countKind,
   createKey,
@@ -7,6 +8,7 @@ import {
   getPart,
   getText,
   locate,
+  mapActions,
   walk,
   withoutNames,
   type Piece,
@@ -25,7 +27,7 @@ export type RefusalCode =
   | 'notHere'
   /** the list has all it can hold */
   | 'full'
-  /** a row has buttons or one menu, never both */
+  /** a row has buttons or one menu of options, never both */
   | 'mixedRow'
   /** a piece inside itself */
   | 'insideItself'
@@ -46,28 +48,40 @@ export function isBlank(piece: Piece): boolean {
   if (piece.kind === 'thumbnail' || piece.kind === 'media') return isBlankText(piece, 'media.url', 'description');
   if (piece.kind === 'button') return isBlankText(piece, 'label', 'url', 'sku_id') && !getPart(piece, 'emoji');
   if (piece.kind === 'text') return isBlankText(piece, 'content');
+  if (piece.kind === 'overflowMenu') {
+    return actionsOf(piece).every(({ action, path }) => {
+      const texts = ['label', 'url', 'description'].map((part) => `${path}.${part}`);
+      return isBlankText(piece, ...texts) && !action.emoji;
+    });
+  }
   return false;
 }
 
 /** An image alone and an image of a gallery are the same thing under two names. */
 function asKind(piece: Piece, kind: 'media' | 'thumbnail'): Piece {
-  const data = withoutNames(piece.data, ['type', 'id']);
+  const data = withoutNames(piece.data, kind === 'media' ? ['type', 'id', 'size'] : ['type', 'id']);
   return {
     ...createPiece(kind, kind === 'thumbnail' ? { type: COMPONENT_TYPES.thumbnail, ...data } : data),
     key: piece.key,
   };
 }
 
+const CONTROLS: readonly Kind[] = ['button', 'select', 'overflowMenu'];
+
 const rowOf = (piece: Piece) => createPiece('row', { type: COMPONENT_TYPES.row }, { components: [piece] });
 const galleryOf = (piece: Piece) => createPiece('gallery', { type: COMPONENT_TYPES.gallery }, { items: [piece] });
 
-/** The piece as a list takes it: itself, under its other name, or with the row or the gallery it needs around it. */
+const collapsibleOf = (piece: Piece) =>
+  createPiece('collapsible', { type: COMPONENT_TYPES.collapsible }, { items: [piece] });
+
+/** The piece as a list takes it: itself, under its other name, or with what it needs around it, such as a row. */
 export function adapt(piece: Piece, parent: Kind, slot: string): Piece | null {
   const accepts = SLOTS[parent][slot]?.accepts ?? [];
   const { kind } = piece;
   if (accepts.includes(kind)) return piece;
   if (kind === 'unknown') return isLikeHome(piece, parent) ? piece : null;
-  if (accepts.includes('row') && (kind === 'button' || kind === 'select')) return rowOf(piece);
+  if (accepts.includes('row') && CONTROLS.includes(kind)) return rowOf(piece);
+  if (accepts.includes('collapsible') && kind === 'collapsibleItem') return collapsibleOf(piece);
   if (kind === 'thumbnail' || kind === 'media') {
     if (accepts.includes('media')) return asKind(piece, 'media');
     if (accepts.includes('thumbnail')) return asKind(piece, 'thumbnail');
@@ -77,7 +91,8 @@ export function adapt(piece: Piece, parent: Kind, slot: string): Piece | null {
 }
 
 function isLikeHome({ home }: Piece, parent: Kind): boolean {
-  const isBlockList = (kind: Kind | undefined) => kind === 'layout' || kind === 'container';
+  const isBlockList = (kind: Kind | undefined) =>
+    kind === 'layout' || kind === 'container' || kind === 'collapsibleItem';
   return home === parent || (isBlockList(home) && isBlockList(parent));
 }
 
@@ -98,6 +113,7 @@ export function canPlace(root: Piece, piece: Piece, place: Place, allow?: Allow)
 
   const adapted = adapt(piece, parent.kind, place.slot);
   if (!adapted) return { code: 'notHere' };
+  if (root.kind === 'message' && countKind(adapted, 'overflowMenu') > 0) return { code: 'notHere' };
 
   const others = parent.slots[place.slot].filter(({ key }) => key !== piece.key);
   if (parent.kind === 'row' && others.length > 0) {
@@ -111,7 +127,7 @@ export function canPlace(root: Piece, piece: Piece, place: Place, allow?: Allow)
   const refusal = refusalOfAllow(root, piece, adapted, allow);
   if (refusal) return refusal;
   if (root.kind === 'layout') {
-    const freed = current ? countComponents(piece) + (isLastOfRow(current.parent) ? 1 : 0) : 0;
+    const freed = current ? countComponents(piece) + (isLastInside(current.parent) ? 1 : 0) : 0;
     const replaced = isReplaceable(rule, others) ? 1 : 0;
     const added = countComponents(adapted) - freed - replaced;
     if (added > 0 && countComponents(root) + added > MAX_PIECES) return { code: 'tooManyPieces', limit: MAX_PIECES };
@@ -119,11 +135,17 @@ export function canPlace(root: Piece, piece: Piece, place: Place, allow?: Allow)
   return null;
 }
 
-// taking out the last button of a row takes out the row
-const isLastOfRow = (parent: Piece) => parent.kind === 'row' && parent.slots.components.length === 1;
+// taking out the last button of a row takes out the row, and so on
+const isLastInside = ({ kind, slots }: Piece) =>
+  (kind === 'row' && slots.components.length === 1) ||
+  ((kind === 'gallery' || kind === 'collapsible') && slots.items.length === 1);
 
 // allowed whenever one of these is, since Discord needs them around it
-const FOLLOWS: Partial<Record<Kind, readonly Kind[]>> = { row: ['button', 'select'], media: ['gallery'] };
+const FOLLOWS: Partial<Record<Kind, readonly Kind[]>> = {
+  row: CONTROLS,
+  media: ['gallery'],
+  collapsibleItem: ['collapsible'],
+};
 
 /** Whether the page takes a kind at all. */
 export function isAllowed(kind: Kind | 'content', allow: Allow | undefined): boolean {
@@ -168,7 +190,7 @@ export function withNewKeys(piece: Piece): Piece {
   return {
     ...piece,
     key: createKey(),
-    data: withoutNames(piece.data, ['id']),
+    data: withoutNames(mapActions(piece, (action) => withoutNames(action, ['id'])).data, ['id']),
     slots: Object.fromEntries(Object.entries(piece.slots).map(([slot, pieces]) => [slot, pieces.map(withNewKeys)])),
   };
 }

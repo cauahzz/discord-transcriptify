@@ -1,6 +1,7 @@
 import {
   createPiece,
   getText,
+  groupsOf,
   isObject,
   own,
   walk,
@@ -10,6 +11,7 @@ import {
 } from './document.js';
 import { adapt } from './placement.js';
 import {
+  ACTION_STYLES,
   BUTTON_STYLES,
   COMPONENTS_V2,
   KIND_OF_TYPE,
@@ -53,7 +55,7 @@ function readSlot(value: unknown, slot: string, { isSingle }: SlotRule, home: Ki
   const items = isSingle ? listOf([value]) : listOf(value);
   if (slot === 'embeds') return items.map((item) => readPiece(item, 'embed'));
   if (slot === 'fields') return items.map((item) => readPiece(item, 'field'));
-  if (slot === 'items') return items.map((item) => readPiece(item, 'media'));
+  if (slot === 'items') return items.map((item) => readPiece(item, home === 'gallery' ? 'media' : 'collapsibleItem'));
   return items.map((item) => readComponent(item, home));
 }
 
@@ -110,9 +112,16 @@ export function importMessage(json: unknown, openMode: Mode = 'components'): Imp
   const components = listOf(own(body, 'components'));
   const hasClassic = CLASSIC_PARTS.some((name) => isFilled(own(body, name)));
   const onlyControls = components.every((component) => [1, 2, 3, 5, 6, 7, 8].includes(Number(own(component, 'type'))));
+  const hasOverflow = components.some((component) =>
+    listOf(own(component, 'components')).some(
+      (control) => KIND_OF_TYPE[Number(own(control, 'type'))] === 'overflowMenu'
+    )
+  );
   const isLayout =
     (flags & COMPONENTS_V2) !== 0 ||
     !onlyControls ||
+    // Discord only takes them there, even in a row
+    hasOverflow ||
     (!hasClassic && components.length > 0 && openMode === 'components');
 
   const rest = { ...without(body, ['flags']), ...(flags & ~COMPONENTS_V2 ? { flags: flags & ~COMPONENTS_V2 } : {}) };
@@ -184,6 +193,7 @@ function pruneData(piece: Piece): JsonObject {
       if (keepsAll) return [[name, value]];
       if (name === 'options' && Array.isArray(value))
         return [[name, value.map((option) => (isObject(option) ? pruneOption(option) : option))]];
+      if (name === 'groups' && piece.kind === 'overflowMenu') return [[name, pruneGroups(piece)]];
       if (KEPT.has(name)) return [[name, value]];
       const kept = prune(value);
       return kept === undefined ? [] : [[name, kept]];
@@ -191,16 +201,28 @@ function pruneData(piece: Piece): JsonObject {
   );
 }
 
-function pruneOption(option: JsonObject): JsonObject {
+function pruneOption(option: JsonObject, needed = ['label', 'value']): JsonObject {
   return Object.fromEntries(
-    Object.entries(option).filter(([name, value]) => name === 'label' || name === 'value' || prune(value) !== undefined)
+    Object.entries(option).filter(([name, value]) => needed.includes(name) || prune(value) !== undefined)
   );
+}
+
+function pruneGroups(menu: Piece): JsonObject[] {
+  return groupsOf(menu).flatMap(({ components, ...group }) => {
+    const actions = components.map((action) => {
+      const kept = pruneOption(action, ['label', 'custom_id', 'url']);
+      return without(kept, [Number(action.style) === ACTION_STYLES.link ? 'custom_id' : 'url']);
+    });
+    // one without actions has nothing to show, and Discord refuses it
+    return actions.length > 0 ? [{ ...(prune(group) as JsonObject | undefined), components: actions }] : [];
+  });
 }
 
 /** Each style of button takes its own parts, and Discord refuses one that has those of another. */
 function pruneButton(data: JsonObject): JsonObject {
-  if (data.style === BUTTON_STYLES.premium) return without(data, ['label', 'emoji', 'url', 'custom_id']);
-  if (data.style === BUTTON_STYLES.link) return without(data, ['custom_id', 'sku_id']);
+  const style = Number(data.style);
+  if (style === BUTTON_STYLES.premium) return without(data, ['label', 'emoji', 'url', 'custom_id']);
+  if (style === BUTTON_STYLES.link) return without(data, ['custom_id', 'sku_id']);
   return without(data, ['url', 'sku_id']);
 }
 

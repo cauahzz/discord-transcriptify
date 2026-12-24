@@ -2,17 +2,19 @@
 import React from 'react';
 import {
   BUTTON_STYLES,
+  canPlace,
   getPart,
   getText,
+  isAllowed,
   newPiece,
   newPieceFor,
-  placesFor,
-  swapPiece,
+  THUMBNAIL_SIZES,
   type Piece,
 } from '../core/index.js';
+import { freeId } from '../core/operations.js';
 import { usePieceActions } from '../actions.js';
 import { useEditorState, useEditorView, type InspectorProps } from '../context.js';
-import { Choices, ColorField, Field, SwitchField, TextButton, TextField } from '../controls.js';
+import { Choices, ColorField, Field, Switch, SwitchField, TextButton, TextField } from '../controls.js';
 import { fill } from '../labels.js';
 
 /** For a piece whose text is all there is to it. */
@@ -39,44 +41,22 @@ export function RowInspector({ piece }: InspectorProps) {
   const { editor, labels } = useEditorView();
   const { root } = useEditorState();
   const { add } = usePieceActions();
-  const room = placesFor(root, newPiece('button'), editor.allow).find(({ parent }) => parent === piece.key);
   const end = { parent: piece.key, slot: 'components', index: piece.slots.components.length };
-  return (
-    <TextButton icon="plus" disabled={!room} onClick={() => add('button', end)}>
-      {fill(labels.addPiece, { name: labels.kinds.button })}
-    </TextButton>
-  );
-}
-
-export function SectionInspector({ piece }: InspectorProps) {
-  const { editor, labels } = useEditorView();
-  const { root } = useEditorState();
-  const accessory = piece.slots.accessory[0];
-  if (!accessory) return null;
-  const kind = accessory.kind === 'button' ? 'button' : 'thumbnail';
-  const isDisabled = (next: 'button' | 'thumbnail') =>
-    next !== kind && !swapPiece(root, accessory.key, newPieceFor(root, next, editor.allow), editor.allow).ok;
+  const kinds = root.kind === 'layout' ? (['button', 'overflowMenu'] as const) : (['button'] as const);
   return (
     <>
-      <Choices
-        label={labels.accessory}
-        value={kind}
-        choices={[
-          { value: 'thumbnail', label: labels.kinds.thumbnail, isDisabled: isDisabled('thumbnail') },
-          { value: 'button', label: labels.kinds.button, isDisabled: isDisabled('button') },
-        ]}
-        onChange={(next) => {
-          editor.batch(() => {
-            editor.swap(accessory.key, next);
-            editor.select({ key: piece.key });
-          });
-        }}
-      />
-      {kind === 'button' ? (
-        <ButtonInspector piece={accessory} editor={editor} />
-      ) : (
-        <MediaInspector piece={accessory} editor={editor} />
-      )}
+      {kinds
+        .filter((kind) => isAllowed(kind, editor.allow))
+        .map((kind) => (
+          <TextButton
+            key={kind}
+            icon="plus"
+            disabled={canPlace(root, newPiece(kind), end, editor.allow) !== null}
+            onClick={() => add(kind, end)}
+          >
+            {fill(labels.addPiece, { name: labels.kinds[kind] })}
+          </TextButton>
+        ))}
     </>
   );
 }
@@ -88,6 +68,52 @@ export function MediaInspector({ piece }: InspectorProps) {
       <TextField piece={piece} part="media.url" type="url" />
       <TextField piece={piece} part="description" label={labels.parts.alt} isLong isOptional />
       <SwitchField piece={piece} part="spoiler" />
+    </>
+  );
+}
+
+const SIZES = ['small', 'medium', 'large'] as const;
+type Size = (typeof SIZES)[number];
+
+/** Discord has one number for the size and for whether it shrinks, which are two choices. */
+function readSize(value: unknown): { size: Size; isResponsive: boolean } {
+  const size =
+    value === THUMBNAIL_SIZES.small
+      ? 'small'
+      : value === THUMBNAIL_SIZES.medium || value === THUMBNAIL_SIZES.mediumResponsive
+        ? 'medium'
+        : 'large';
+  return {
+    size,
+    isResponsive: size !== 'small' && value !== THUMBNAIL_SIZES.medium && value !== THUMBNAIL_SIZES.large,
+  };
+}
+
+function writeSize(size: Size, isResponsive: boolean): number | undefined {
+  if (size === 'small') return THUMBNAIL_SIZES.small;
+  if (size === 'medium') return isResponsive ? THUMBNAIL_SIZES.mediumResponsive : THUMBNAIL_SIZES.medium;
+  // the one Discord takes when the JSON does not say
+  return isResponsive ? undefined : THUMBNAIL_SIZES.large;
+}
+
+export function ThumbnailInspector({ piece, editor }: InspectorProps) {
+  const { labels } = useEditorView();
+  const { size, isResponsive } = readSize(getPart(piece, 'size'));
+  const change = (next: Size, shrinks: boolean) => editor.update(piece.key, 'size', writeSize(next, shrinks));
+  return (
+    <>
+      <MediaInspector piece={piece} editor={editor} />
+      <div data-part="size">
+        <Choices
+          label={labels.parts.size}
+          value={size}
+          choices={SIZES.map((name) => ({ value: name, label: labels[name] }))}
+          onChange={(next) => change(next, size === 'small' || isResponsive)}
+        />
+      </div>
+      {size !== 'small' && (
+        <Switch label={labels.isResponsive} isOn={isResponsive} onChange={(isOn) => change(size, isOn)} />
+      )}
     </>
   );
 }
@@ -108,6 +134,38 @@ export function GalleryInspector({ piece }: InspectorProps) {
       >
         {labels.blanks.image}
       </TextButton>
+    </>
+  );
+}
+
+export function CollapsibleInspector({ piece }: InspectorProps) {
+  const { editor, labels } = useEditorView();
+  const { root } = useEditorState();
+  const { add } = usePieceActions();
+  const { items } = piece.slots;
+  const end = { parent: piece.key, slot: 'items', index: items.length };
+  return (
+    <>
+      {items.map((item, i) => (
+        <TextField key={item.key} piece={item} part="label" label={`${labels.kinds.collapsibleItem} ${i + 1}`} />
+      ))}
+      <TextButton
+        icon="plus"
+        disabled={canPlace(root, newPieceFor(root, 'collapsibleItem', editor.allow), end, editor.allow) !== null}
+        onClick={() => add('collapsibleItem', end)}
+      >
+        {labels.addItem}
+      </TextButton>
+    </>
+  );
+}
+
+export function CollapsibleItemInspector({ piece }: InspectorProps) {
+  return (
+    <>
+      <TextField piece={piece} part="label" />
+      <TextField piece={piece} part="description" isOptional />
+      <SwitchField piece={piece} part="expanded" />
     </>
   );
 }
@@ -206,7 +264,7 @@ export function ButtonInspector({ piece, editor }: InspectorProps) {
       editor.update(piece.key, 'style', next);
       // what the new style asks for, if it was never written; what the old one had stays, in case someone goes back
       const isClickable = next !== BUTTON_STYLES.link && next !== BUTTON_STYLES.premium;
-      if (isClickable && !getText(piece, 'custom_id')) editor.update(piece.key, 'custom_id', freeId(root));
+      if (isClickable && !getText(piece, 'custom_id')) editor.update(piece.key, 'custom_id', freeId(root, 'button'));
     });
   return (
     <>
@@ -236,14 +294,6 @@ export function ButtonInspector({ piece, editor }: InspectorProps) {
       <SwitchField piece={piece} part="disabled" />
     </>
   );
-}
-
-function freeId(root: Piece): string {
-  let number = 1;
-  const isTaken = (piece: Piece, id: string): boolean =>
-    getText(piece, 'custom_id') === id || Object.values(piece.slots).some((list) => list.some((p) => isTaken(p, id)));
-  while (isTaken(root, `button_${number}`)) number++;
-  return `button_${number}`;
 }
 
 export function UnknownInspector({ piece }: InspectorProps) {

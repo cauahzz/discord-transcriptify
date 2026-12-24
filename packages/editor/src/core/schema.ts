@@ -14,6 +14,7 @@ export type Kind =
   | 'row'
   | 'button'
   | 'select'
+  | 'overflowMenu'
   | 'section'
   | 'text'
   | 'thumbnail'
@@ -22,6 +23,8 @@ export type Kind =
   | 'file'
   | 'separator'
   | 'container'
+  | 'collapsible'
+  | 'collapsibleItem'
   | 'unknown';
 
 /** A list of pieces inside another, under the name it has in the JSON. */
@@ -43,19 +46,22 @@ export const SLOTS: Record<Kind, Record<string, SlotRule>> = {
     embeds: { accepts: ['embed'], min: 0, max: 10 },
     components: { accepts: ['row'], min: 0, max: 5 },
   },
-  layout: { components: { accepts: [...BLOCKS, 'container'], min: 0, max: MAX_PIECES } },
-  container: { components: { accepts: BLOCKS, min: 0, max: MAX_PIECES } },
+  layout: { components: { accepts: [...BLOCKS, 'collapsible', 'container'], min: 0, max: MAX_PIECES } },
+  container: { components: { accepts: [...BLOCKS, 'collapsible'], min: 0, max: MAX_PIECES } },
+  collapsible: { items: { accepts: ['collapsibleItem'], min: 1, max: 10 } },
+  collapsibleItem: { components: { accepts: BLOCKS, min: 0, max: MAX_PIECES } },
   section: {
     components: { accepts: ['text'], min: 1, max: 3 },
-    accessory: { accepts: ['button', 'thumbnail'], min: 1, max: 1, isSingle: true },
+    accessory: { accepts: ['button', 'thumbnail', 'overflowMenu'], min: 1, max: 1, isSingle: true },
   },
-  // five buttons, or a menu alone: `placement.ts` knows about the menu
-  row: { components: { accepts: ['button', 'select'], min: 1, max: 5 } },
+  // five buttons and menus of actions, or a menu of options alone: `placement.ts` knows about the last one
+  row: { components: { accepts: ['button', 'select', 'overflowMenu'], min: 1, max: 5 } },
   gallery: { items: { accepts: ['media'], min: 1, max: 10 } },
   embed: { fields: { accepts: ['field'], min: 0, max: 25 } },
   field: {},
   button: {},
   select: {},
+  overflowMenu: {},
   text: {},
   thumbnail: {},
   media: {},
@@ -80,6 +86,9 @@ export const COMPONENT_TYPES = {
   file: 13,
   separator: 14,
   container: 17,
+  collapsible: 24,
+  overflowMenu: 25,
+  menuAction: 26,
 } as const;
 
 export const KIND_OF_TYPE: Readonly<Partial<Record<number, Kind>>> = {
@@ -97,9 +106,16 @@ export const KIND_OF_TYPE: Readonly<Partial<Record<number, Kind>>> = {
   13: 'file',
   14: 'separator',
   17: 'container',
+  24: 'collapsible',
+  25: 'overflowMenu',
 };
 
 export const BUTTON_STYLES = { primary: 1, secondary: 2, success: 3, danger: 4, link: 5, premium: 6 } as const;
+
+export const ACTION_STYLES = { default: 1, danger: 2, link: 3 } as const;
+
+/** By the number of the API. The first of each two shrinks where the message has little room. */
+export const THUMBNAIL_SIZES = { largeResponsive: 0, large: 1, mediumResponsive: 2, medium: 3, small: 4 } as const;
 
 export const COMPONENTS_V2 = 1 << 15;
 
@@ -110,11 +126,15 @@ export const TEXT_LIMITS: Readonly<Partial<Record<Kind, Record<string, number>>>
   field: { name: 256, value: 1024 },
   button: { label: 80, custom_id: 100, url: 512 },
   select: { custom_id: 100, placeholder: 150 },
+  collapsibleItem: { label: 100, description: 100 },
   thumbnail: { description: 1024 },
   media: { description: 1024 },
 };
 
 export const OPTION_LIMITS = { count: 25, label: 100, value: 100, description: 100 } as const;
+
+/** Of the actions of one menu, in all of its groups together. */
+export const ACTION_LIMITS = { count: 8, label: 80, description: 100, custom_id: 100, url: 512, group: 80 } as const;
 
 /** Of all the texts of a message of Components V2 together. */
 export const MAX_LAYOUT_TEXT = 4000;
@@ -123,7 +143,9 @@ export const MAX_EMBED_TEXT = 6000;
 
 export const ROOT_KIND: Readonly<Record<Mode, 'message' | 'layout'>> = { embeds: 'message', components: 'layout' };
 
+const NOT_COMPONENTS: readonly Kind[] = ['message', 'layout', 'media', 'collapsibleItem', 'embed', 'field'];
+
 /** The pieces Discord counts as components. The images of a gallery and the fields of an embed are not. */
 export function isComponent(kind: Kind): boolean {
-  return kind !== 'message' && kind !== 'layout' && kind !== 'media' && kind !== 'embed' && kind !== 'field';
+  return !NOT_COMPONENTS.includes(kind);
 }

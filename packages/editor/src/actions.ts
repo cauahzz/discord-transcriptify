@@ -33,8 +33,12 @@ export function openNew({ editor, openPart }: Pick<EditorView, 'editor' | 'openP
   const { root, selection } = editor.getState();
   const piece = selection && findPiece(root, selection.key);
   if (!piece) return;
-  const part = { text: 'content', field: 'name', embed: 'title', button: 'label' }[piece.kind as string];
+  const part = { text: 'content', field: 'name', embed: 'title', button: 'label', collapsibleItem: 'label' }[
+    piece.kind as string
+  ];
   if (part) startWriting(editor, piece, part);
+  else if (piece.kind === 'collapsible') startWriting(editor, piece.slots.items[0], 'label');
+  else if (piece.kind === 'overflowMenu') openPart(piece.key, 'groups.0.components.0.label');
   else if (piece.kind === 'media') openPart(piece.key, 'media.url');
 }
 

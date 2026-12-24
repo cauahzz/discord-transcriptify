@@ -4,6 +4,26 @@ All notable changes to this package are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The components of December 2026: collapsibles, with their items written and moved in the message, and overflow menus,
+  in a row or beside the text of a section, with their groups and actions in the panel.
+- The size of a thumbnail, and whether it shrinks where there is little room.
+- In `discord-message-editor/core`: the kinds `collapsible`, `collapsibleItem` and `overflowMenu`, `groupsOf`,
+  `actionsOf` and `newAction` for what is in a menu, and the limits and numbers of the API for all of them.
+- The label of a part can be of only one kind of piece, as in `parts['collapsibleItem.label']`.
+
+### Changed
+
+- The JSON of a collapsible or of an overflow menu, which was kept as it came, is now read and checked. A message with
+  one of these menus always opens as Components V2, the only kind Discord takes them in.
+
+### Fixed
+
+- An identifier made for a button never repeats the one of another piece.
+
 ## [0.1.2] - 2026-12-23
 
 ### Fixed

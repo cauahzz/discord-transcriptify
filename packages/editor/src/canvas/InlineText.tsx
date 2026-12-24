@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'r
 import { resolvePath, TEXT_LIMITS, type Edited, type Piece } from '../core/index.js';
 import { stopWriting } from '../actions.js';
 import { useEditorState, useEditorView } from '../context.js';
+import { wordOf } from '../labels.js';
 import { hasMarkdown, isSingleLine } from '../parts.js';
 
 type EditableTextProps = { path: string; value: string; drawn: React.ReactNode };
@@ -15,7 +16,8 @@ export function EditableText({ path, value, drawn }: EditableTextProps) {
   if (selection?.isWriting && selection.key === piece.key && selection.part === part) {
     return <InlineText key={path} piece={piece} part={part} value={value} caret={selection.caret} />;
   }
-  if (value === '') return <span className="dmed-blank-text">{labels.blanks[part] ?? labels.blanks.content}</span>;
+  if (value === '')
+    return <span className="dmed-blank-text">{wordOf(labels.blanks, piece.kind, part) ?? labels.blanks.content}</span>;
   return <>{drawn}</>;
 }
 
@@ -28,7 +30,8 @@ type InlineTextProps = { piece: Piece; part: string; value: string; caret?: numb
 function InlineText({ piece, part, value, caret }: InlineTextProps) {
   const { editor, field, labels } = useEditorView();
   const input = useRef<HTMLTextAreaElement>(null);
-  const isLine = isSingleLine(part);
+  const isLine = isSingleLine(piece.kind, part);
+  const blank = wordOf(labels.blanks, piece.kind, part) ?? labels.blanks.content;
   const limit = TEXT_LIMITS[piece.kind]?.[part];
 
   useLayoutEffect(() => {
@@ -116,12 +119,12 @@ function InlineText({ piece, part, value, caret }: InlineTextProps) {
   };
 
   const classes = ['dmed-write'];
-  if (hasMarkdown(part)) classes.push('dmsg-markdown');
+  if (hasMarkdown(piece.kind, part)) classes.push('dmsg-markdown');
   if (isLine) classes.push('dmed-write--line');
   return (
     <span className={classes.join(' ')}>
       <span className="dmed-write-size" aria-hidden="true">
-        {value || (labels.blanks[part] ?? labels.blanks.content)}
+        {value || blank}
         {/* the last line break of a block takes no room without something after it */}
         {'\u200b'}
       </span>
@@ -130,8 +133,8 @@ function InlineText({ piece, part, value, caret }: InlineTextProps) {
         className="dmed-write-input"
         rows={1}
         value={value}
-        placeholder={labels.blanks[part] ?? labels.blanks.content}
-        aria-label={labels.parts[part]}
+        placeholder={blank}
+        aria-label={wordOf(labels.parts, piece.kind, part)}
         aria-invalid={(limit !== undefined && value.length > limit) || undefined}
         onChange={(event) => {
           const text = event.target.value;

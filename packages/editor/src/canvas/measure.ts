@@ -58,6 +58,9 @@ function emptyBox(stage: Element, root: Piece, parent: Piece, slot: string): Box
   }
   const element = elementOf(stage, root, parent.key);
   if (!element) return null;
+  if (parent.kind === 'collapsibleItem') {
+    return boxOf(element.querySelector('.dmsg-collapsible-panel') ?? element, stage);
+  }
   if (parent.kind !== 'embed') return boxOf(element, stage);
   // the fields go under the texts of the embed, and over its image
   const texts = element.querySelectorAll('.dmsg-embed-author, .dmsg-embed-title, .dmsg-embed-description');
@@ -94,6 +97,13 @@ function measureList(stage: Element, root: Piece, parent: Piece, slot: string): 
   if (boxes.length === 0) {
     const around = emptyBox(stage, root, parent, slot);
     return around ? [around] : [];
+  }
+  if (parent.kind === 'collapsible') {
+    // an item ends right where what is in it does, and the two places would be the same line
+    const around = boxOf(elementOf(stage, root, parent.key)!, stage);
+    const last = boxes.length - 1;
+    boxes[0] = { ...boxes[0], top: (boxes[0].top + around.top) / 2 };
+    boxes[last] = { ...boxes[last], bottom: (boxes[last].bottom + around.bottom) / 2 };
   }
   const isRow =
     boxes.length > 1

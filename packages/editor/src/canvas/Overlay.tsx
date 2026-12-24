@@ -120,8 +120,13 @@ function Inserter({ pointer }: { pointer: Point | null }) {
   const { add } = usePieceActions();
   const [open, setOpen] = useState<DropLine | null>(null);
 
+  // it is not in the palette, since anywhere else it needs the rest of its piece
+  const insideOf = (place: Place): NewKind[] =>
+    findPiece(root, place.parent)?.kind === 'collapsible' ? ['collapsibleItem'] : [];
   const kindsFor = (place: Place): NewKind[] =>
-    PALETTE[mode].filter((kind) => canPlace(root, newPieceFor(root, kind, editor.allow), place, editor.allow) === null);
+    [...PALETTE[mode], ...insideOf(place)].filter(
+      (kind) => canPlace(root, newPieceFor(root, kind, editor.allow), place, editor.allow) === null
+    );
 
   // a menu that is open stays where it is, wherever the mouse goes
   let line = open && findPiece(root, open.place.parent) ? open : null;

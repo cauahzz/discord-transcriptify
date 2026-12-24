@@ -7,7 +7,7 @@ import { Arrangement } from './Arrangement.js';
 import { attachments, examples } from './examples.js';
 
 const params = new URLSearchParams(window.location.search);
-const example = params.get('example') ?? 'components';
+const example = params.get('example') ?? 'all';
 const theme = (params.get('theme') ?? 'dark') as 'dark' | 'light' | 'auto';
 
 const editor = createEditor({ value: examples[example] });

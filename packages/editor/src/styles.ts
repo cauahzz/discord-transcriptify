@@ -990,6 +990,10 @@ export const styles = `
     gap: 6px;
   }
 
+  .dmed-options > .dmed-group-head:not(:first-child) {
+    margin-top: 10px;
+  }
+
   .dmed-option {
     border: 1px solid var(--dmed-border);
     border-radius: var(--dmed-radius);

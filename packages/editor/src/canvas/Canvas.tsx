@@ -35,7 +35,8 @@ const AUTHOR_ID = '0';
 function BlankPart({ path, kind }: Blank) {
   const { labels } = useEditorView();
   const { root } = useEditorState();
-  if (kind === 'container') return <div className="dmed-blank dmed-blank--line">{labels.emptyContainer}</div>;
+  if (kind === 'container' || kind === 'collapsibleItem')
+    return <div className="dmed-blank dmed-blank--line">{labels.emptyContainer}</div>;
   if (kind === 'unknown') {
     const { piece } = resolvePath(root, path);
     return (
@@ -148,6 +149,14 @@ export function EditorCanvas() {
     const { piece, part: found } = resolvePath(root, path);
     const part = found || (piece.kind === 'text' ? 'content' : '');
     const isSelected = selection?.key === piece.key;
+    // where Discord opens and closes it, and here it says how it starts
+    if (piece.kind === 'collapsibleItem' && (event.target as Element).closest('.dmsg-collapsible-chevron')) {
+      editor.batch(() => {
+        editor.update(piece.key, 'expanded', getPart(piece, 'expanded') === true ? undefined : true);
+        editor.select({ key: piece.key });
+      });
+      return;
+    }
     // a finger would bring up the keyboard each time it only wants to choose; a button is a thing before it is a text
     const waits = pressedBy.current === 'touch' || piece.kind === 'button';
     if (isWritten(piece.kind, part) && (!waits || isSelected)) {

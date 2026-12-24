@@ -91,7 +91,7 @@ const looks = (page: Page) =>
       });
   });
 
-for (const example of ['components', 'embeds']) {
+for (const example of ['components', 'embeds', 'new']) {
   test(`the ${example} message looks the same in the editor`, `?example=${example}`, async (page) => {
     // without the image that is still to be chosen, which is only drawn while editing
     await page.evaluate(() => {
@@ -518,6 +518,151 @@ test('the buttons of a text by the keyboard', '?example=components', async (page
 
 const menuOf = async (page: Page) => ((await components(page))[2].components as JsonObject[])[0];
 
+test('a new collapsible', '?example=empty', async (page) => {
+  await page.locator('.dmed-palette-item:has-text("Collapsible")').click();
+  same('starts by its title', await selection(page), { kind: 'collapsibleItem', part: 'label', isWriting: true });
+  await page.keyboard.type('Question');
+  await page.keyboard.press('Enter');
+  await page.locator(at('components.0.items.0.components.0')).click();
+  await page.keyboard.type('Answer');
+  await page.keyboard.press('Escape');
+  const answer = { type: 10, content: 'Answer' };
+  same('as it was written', await components(page), [
+    { type: 24, items: [{ label: 'Question', components: [answer] }] },
+  ]);
+
+  // the + between two items only has another one to give
+  const { box } = await centerOf(page, at('components.0'));
+  await page.mouse.move(box.x + 20, box.y + box.height - 7);
+  await page.getByRole('button', { name: 'Add here' }).click();
+  await page.keyboard.type('Second');
+  await page.keyboard.press('Enter');
+  const items = async () => (await components(page))[0].items as JsonObject[];
+  same(
+    'another item',
+    (await items()).map(({ label }) => label),
+    ['Question', 'Second']
+  );
+
+  await page.locator(`${at('components.0.items.1')} .dmsg-collapsible-chevron`).click();
+  same('the chevron says how it starts', (await items())[1].expanded, true);
+  same('as the panel does', await page.getByRole('switch', { name: 'Open from the start' }).isChecked(), true);
+
+  await page.getByLabel('Description').fill('More');
+  await page.locator(at('components.0.items.1.description')).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  same('a description is written in it too', (await items())[1].description, 'More!');
+});
+
+test('dragging into an item, and items around', '?example=new', async (page) => {
+  const text = await centerOf(page, at('components.1.items.1.components.0'));
+  const item = await centerOf(page, '.dmed-palette-item:has-text("Separator")');
+  await drag(page, item, { x: text.x, y: text.box.y + text.box.height + 2 });
+  const inside = async () =>
+    ((await components(page))[1].items as JsonObject[]).map(({ components }) =>
+      (components as JsonObject[]).map(({ type }) => type)
+    );
+  same('into it', await inside(), [
+    [9, 1],
+    [10, 14],
+  ]);
+  await page.evaluate(() => {
+    const { root } = window.editor.getState();
+    window.editor.select({ key: root.slots.components[1].slots.items[1].key });
+  });
+  await page.getByRole('button', { name: 'Move up' }).click();
+  same('an item over another', await inside(), [
+    [10, 14],
+    [9, 1],
+  ]);
+  await page.evaluate(() => {
+    const { root } = window.editor.getState();
+    const [first] = root.slots.components[1].slots.items;
+    for (const { key } of first.slots.components) window.editor.remove(key);
+  });
+  same('an item with nothing in it', await inside(), [[], [9, 1]]);
+  const blank = await centerOf(page, `${at('components.1.items.0')} .dmed-blank`);
+  await drag(page, await centerOf(page, '.dmed-palette-item:has-text("Gallery")'), blank);
+  same('takes a piece in its blank', await inside(), [[12], [9, 1]]);
+});
+
+test('a menu of actions', '?example=empty', async (page) => {
+  await page.locator('.dmed-palette-item:has-text("Actions menu")').click();
+  const focused = () => page.evaluate(() => document.activeElement?.closest('[data-part]')?.getAttribute('data-part'));
+  same('starts by its first action', await focused(), 'groups.0.components.0.label');
+  await page.keyboard.type('Edit');
+  const groups = async () => ((await components(page))[0].components as JsonObject[])[0].groups as JsonObject[];
+  const action = (label: string, custom_id: string) => ({ type: 26, style: 1, label, custom_id });
+  same('as it was written', await groups(), [{ components: [action('Edit', 'action')] }]);
+
+  await page.getByRole('button', { name: 'Add an action' }).click();
+  const second = page.locator('.dmed-option').nth(1);
+  await second.getByLabel('Text').fill('Site');
+  await second.getByText('Link', { exact: true }).click();
+  await second.getByLabel('Link').last().fill('https://example.com');
+  const site = { type: 26, style: 3, label: 'Site', url: 'https://example.com' };
+  same('a link', await groups(), [{ components: [action('Edit', 'action'), site] }]);
+
+  await page.getByRole('button', { name: 'Add a group' }).click();
+  await page.getByLabel('Title of the group').last().fill('More');
+  await page.locator('.dmed-option').last().getByLabel('Text').fill('Leave');
+  await page.locator('.dmed-option').last().getByText('Danger', { exact: true }).click();
+  const leave = { ...action('Leave', 'action_2'), style: 2 };
+  same('another group', await groups(), [
+    { components: [action('Edit', 'action'), site] },
+    { label: 'More', components: [leave] },
+  ]);
+  await page.locator('.dmed-option').last().getByRole('button', { name: 'Move up' }).click();
+  same('past the start of a group', (await groups())[0], { components: [action('Edit', 'action'), site, leave] });
+  same('it stays open', await page.locator('.dmed-option').last().getAttribute('open'), '');
+  await page.keyboard.press('Control+z');
+  same('one step back', ((await groups())[1].components as JsonObject[]).length, 1);
+
+  await page.locator('.dmed-option summary').last().click();
+  await page.locator('.dmed-option').last().getByLabel('Text').fill('');
+  await page.locator('.dmed-problem-count').click();
+  check('the problem says where', await page.getByText('Group 2, Action 1, Text').isVisible());
+  await page.locator('.dmed-stage').click({ position: { x: 5, y: 5 } });
+  await page.locator('.dmed-problem-count').click();
+  await page.locator('.dmed-problem').first().click();
+  same('and leads there', await focused(), 'groups.1.components.0.label');
+
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add an action' }).last().click();
+  same('no more than eight', await page.getByRole('button', { name: 'Add an action' }).last().isDisabled(), true);
+  same('nor another group', await page.getByRole('button', { name: 'Add a group' }).isDisabled(), true);
+});
+
+test('what is beside a section', '?example=components', async (page) => {
+  await page.evaluate(() => {
+    const { root } = window.editor.getState();
+    window.editor.select({ key: root.slots.components[1].slots.components[0].key });
+  });
+  const accessory = async () => ((await components(page))[1].components as JsonObject[])[0].accessory as JsonObject;
+  const image = at('components.1.components.0.accessory');
+  const width = async () => (await page.locator(image).boundingBox())!.width;
+  const large = await width();
+  await page.getByText('Small', { exact: true }).click();
+  same('a small image', (await accessory()).size, 4);
+  check('is drawn small', (await width()) < large, await width());
+  same('and has only one way to be', await page.getByRole('switch', { name: /little room/ }).count(), 0);
+  await page.getByText('Medium', { exact: true }).click();
+  same('a medium one that shrinks', (await accessory()).size, 2);
+  await page.getByRole('switch', { name: /little room/ }).click();
+  same('or not', (await accessory()).size, 3);
+  await page.getByText('Large', { exact: true }).click();
+  same('and a large one', (await accessory()).size, 1);
+  await page.getByRole('switch', { name: /little room/ }).click();
+  same('which is the usual', (await accessory()).size, undefined);
+
+  await page.locator('.dmed-inspector').getByText('Actions menu', { exact: true }).click();
+  same('a menu in its place', (await accessory()).type, 25);
+  await page.locator('.dmed-option').getByLabel('Text').fill('Edit');
+  const [group] = (await accessory()).groups as { components: JsonObject[] }[];
+  same('changed from the section', group.components[0].label, 'Edit');
+  same('which stays chosen', (await selection(page))?.kind, 'section');
+});
+
 test('the options of a menu', '?example=components', async (page) => {
   await page.locator(at('components.2.components.0')).click();
   const before = (await menuOf(page)).options as JsonObject[];
@@ -816,7 +961,7 @@ test('in Portuguese', '?example=embeds&language=pt-BR', async (page) => {
   check('numbers', ((await page.locator('.dmed-status').textContent()) ?? '').includes('2.000'));
 });
 
-for (const example of ['components', 'embeds'])
+for (const example of ['components', 'embeds', 'new'])
   test(`everything of the ${example} has a name`, `?example=${example}`, async (page) => {
     const nameless = () =>
       page.evaluate(() =>

@@ -40,8 +40,17 @@ function readValue(name: string, value: unknown): unknown {
   const read = (inner: JsonObject) =>
     COMPONENT_PLACES.has(name) && !KIND_OF_TYPE[Number(inner.type)] ? inner : withKnownTypes(inner);
   if (OBJECTS.has(name)) return isObject(value) ? read(value) : undefined;
-  if (LISTS.has(name)) return Array.isArray(value) ? value.filter(isObject).map(read) : undefined;
+  if (name === 'groups') return listOf(value)?.map(readGroup);
+  if (LISTS.has(name)) return listOf(value)?.map(read);
   return value;
+}
+
+const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isObject) : undefined);
+
+/** The actions of a menu, which are read as such even without the number of their type. */
+function readGroup(group: JsonObject): JsonObject {
+  const read = withKnownTypes(group);
+  return { ...read, ...('components' in read && { components: listOf(group.components)?.map(withKnownTypes) ?? [] }) };
 }
 
 /** Whether it has more levels than the limit, without going any further down than that. */
