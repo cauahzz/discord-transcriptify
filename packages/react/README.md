@@ -43,7 +43,7 @@ A whole message, with its author, takes the JSON you would send:
 ```
 
 Both kinds of components work, the rows of buttons and menus and Components V2. A button that is not a link does
-nothing, and a menu opens to show its options.
+nothing, a menu opens to show its options or its actions, and so do the items of a collapsible.
 
 | Component      | Props                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------ |
@@ -58,6 +58,7 @@ nothing, and a menu opens to show its options.
 | `Embed`        | `embed`                                                                                    |
 | `Button`       | `component`                                                                                |
 | `SelectMenu`   | `component`                                                                                |
+| `OverflowMenu` | `component`                                                                                |
 | `MediaGallery` | `items`, `attachments`                                                                     |
 | `FileCard`     | `name`, `url`, `size` in bytes                                                             |
 | `CodeBlock`    | `code`, `language`                                                                         |
@@ -150,7 +151,8 @@ A page that is only rendered on the server has no one to reveal a spoiler or to 
 <script dangerouslySetInnerHTML={{ __html: browserScript }} />
 ```
 
-A menu opens and closes by itself. `menuScript`, for any page, also closes it on a click elsewhere or on Escape.
+A menu and the items of a collapsible open and close by themselves. `menuScript`, for any page, also closes a menu on a
+click elsewhere or on Escape, and keeps the list of an overflow menu inside the page.
 
 ## Versions
 

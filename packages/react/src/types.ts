@@ -56,6 +56,7 @@ export type DiscordLabels = {
   selectRole: string;
   selectMentionable: string;
   selectChannel: string;
+  moreActions: string;
   used: string;
   aCommand: string;
   notLoaded: string;

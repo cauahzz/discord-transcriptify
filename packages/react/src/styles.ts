@@ -18,9 +18,11 @@ export const styles = `
     --dmsg-brand: #5865f2;
     --dmsg-surface: #242429;
     --dmsg-surface-highest: #2c2d32;
+    --dmsg-surface-raised: #28282d;
     --dmsg-surface-lowest: #1a1a1e;
     --dmsg-surface-low: #202024;
     --dmsg-positive: #3d9e60;
+    --dmsg-danger: #f87e7a;
     --dmsg-border-subtle: rgba(148, 148, 156, 0.12);
     --dmsg-border: rgba(150, 150, 160, 0.2);
     --dmsg-button: rgba(151, 151, 159, 0.12);
@@ -560,6 +562,26 @@ export const styles = `
     border-radius: 4px;
   }
 
+  /* the width of the player of the client, which the embed around it follows */
+  .dmsg-embed-audio {
+    box-sizing: border-box;
+    display: flex;
+    width: 432px;
+    max-width: 100%;
+    padding: 20px 16px 16px;
+    border: 1px solid var(--dmsg-border-subtle);
+    border-radius: 8px;
+    background-color: var(--dmsg-surface-lowest);
+  }
+
+  .dmsg-embed-audio > .dmsg-file-player {
+    margin-top: 0;
+  }
+
+  .dmsg-embed-grid > .dmsg-embed-audio:first-child {
+    margin-top: 0;
+  }
+
   .dmsg-embed-image {
     display: block;
     width: var(--dmsg-media-fill, auto);
@@ -701,8 +723,8 @@ export const styles = `
     max-width: min(600px, 100%);
   }
 
-  /* a gallery has no width of its own, so it asks for all there is */
-  .dmsg-components--v2:has(.dmsg-gallery) {
+  /* a gallery has no width of its own, and neither has a text around a float, so they ask for all there is */
+  .dmsg-components--v2:has(.dmsg-gallery, .dmsg-section--wrapped) {
     width: 100%;
   }
 
@@ -793,15 +815,48 @@ export const styles = `
     min-width: 0;
   }
 
+  /* it can come before the text in the page, but never on the screen */
+  .dmsg-accessory {
+    flex: none;
+    order: 1;
+  }
+
+  /* an image that was left out */
+  .dmsg-accessory:empty {
+    display: none;
+  }
+
   /* a line as tall as the button, with the text in the middle of it; a picture has the text at its top */
-  .dmsg-section-text--button {
+  .dmsg-section:has(> .dmsg-accessory--control) > .dmsg-section-text {
     justify-content: center;
     min-height: 32px;
   }
 
-  .dmsg-section > .dmsg-spoiler,
-  .dmsg-thumbnail {
-    flex: none;
+  /* a large heading is just taller than the button, which the client then keeps apart from what follows */
+  .dmsg-section:has(> .dmsg-section-text > :only-child .dmsg-heading--1) > .dmsg-accessory--control {
+    margin-block-end: 4px;
+  }
+
+  .dmsg-section--wrapped {
+    display: flow-root;
+  }
+
+  .dmsg-section--wrapped > .dmsg-accessory {
+    float: inline-end;
+    margin-block-end: 4px;
+    margin-inline-start: 12px;
+  }
+
+  .dmsg-section--wrapped > .dmsg-accessory--control {
+    max-width: calc(50% - 12px);
+  }
+
+  .dmsg-section--wrapped > .dmsg-section-text {
+    display: block;
+  }
+
+  .dmsg-section--wrapped > .dmsg-section-text > * + * {
+    margin-top: 4px;
   }
 
   .dmsg-thumbnail {
@@ -811,6 +866,177 @@ export const styles = `
     height: 85px;
     border-radius: 8px;
     object-fit: cover;
+  }
+
+  .dmsg-thumbnail--medium,
+  .dmsg-thumbnail--medium-responsive {
+    width: 60px;
+    height: 60px;
+  }
+
+  .dmsg-thumbnail--small {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* the client goes by the room of the message, whose sides take up 96 pixels of the page */
+  @media (max-width: 576px) {
+    .dmsg-thumbnail {
+      width: 60px;
+      height: 60px;
+    }
+
+    .dmsg-thumbnail--large {
+      width: 85px;
+      height: 85px;
+    }
+
+    .dmsg-thumbnail--medium-responsive,
+    .dmsg-thumbnail--small {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  /* Collapsibles */
+  .dmsg-collapsible {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--dmsg-border-subtle);
+    border-radius: 8px;
+    background-color: var(--dmsg-surface);
+  }
+
+  .dmsg-container > .dmsg-collapsible {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dmsg-container > .dmsg-collapsible:not(:last-child) {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--dmsg-border-subtle);
+  }
+
+  .dmsg-collapsible-item {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--dmsg-border-subtle);
+  }
+
+  .dmsg-collapsible-item:first-child {
+    padding-top: 0;
+  }
+
+  .dmsg-collapsible-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .dmsg-collapsible-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .dmsg-collapsible-header:is(summary) {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .dmsg-collapsible-header::-webkit-details-marker {
+    display: none;
+  }
+
+  .dmsg-collapsible-header:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--dmsg-brand);
+    outline-offset: 2px;
+  }
+
+  .dmsg-collapsible-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dmsg-collapsible-label {
+    overflow: hidden;
+    color: var(--dmsg-text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dmsg-collapsible-description {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--dmsg-text-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .dmsg-collapsible-chevron {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    color: var(--dmsg-text);
+    transform: rotate(-90deg);
+    transition: transform 0.2s ease-out;
+  }
+
+  .dmsg-collapsible-item:is([open], .dmsg-collapsible-item--expanded) > .dmsg-collapsible-header > .dmsg-collapsible-chevron {
+    transform: none;
+  }
+
+  .dmsg-collapsible-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 8px;
+  }
+
+  /* a closed item counts for the width of the message, so what is in it is laid out, without any height */
+  .dmsg-collapsible-item::details-content {
+    height: 0;
+    overflow: hidden;
+    content-visibility: visible;
+    visibility: hidden;
+    interpolate-size: allow-keywords;
+    transition:
+      height 0.2s ease-in-out,
+      visibility 0.2s;
+  }
+
+  .dmsg-collapsible-item[open]::details-content {
+    height: auto;
+    /* the list of a menu goes past the end of the item */
+    overflow: visible;
+    visibility: visible;
+    transition:
+      height 0.2s ease-in-out,
+      visibility 0.2s,
+      overflow 0s 0.2s allow-discrete;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dmsg-collapsible-chevron,
+    .dmsg-collapsible-item::details-content,
+    .dmsg-collapsible-item[open]::details-content {
+      transition: none;
+    }
   }
 
   /* Galleries */
@@ -1003,6 +1229,7 @@ export const styles = `
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
+    min-width: 60px;
     max-width: 100%;
     height: 32px;
     padding: 3px 11px;
@@ -1347,6 +1574,127 @@ export const styles = `
   .dmsg-select-option-description {
     color: var(--dmsg-text-muted);
     font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* Overflow menus */
+  .dmsg-overflow {
+    position: relative;
+    flex: none;
+    width: fit-content;
+    color: var(--dmsg-text);
+    font-family: var(--dmsg-font);
+  }
+
+  .dmsg-overflow-button {
+    min-width: 0;
+    width: 32px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dmsg-overflow-button::-webkit-details-marker {
+    display: none;
+  }
+
+  .dmsg-overflow-button:focus-visible {
+    outline: 2px solid var(--dmsg-brand);
+    outline-offset: 2px;
+  }
+
+  .dmsg-overflow-dots {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dmsg-overflow-list {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 20;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 144px;
+    max-width: 320px;
+    padding: 8px;
+    border: 1px solid var(--dmsg-border-subtle);
+    border-radius: 8px;
+    background: var(--dmsg-surface-raised);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+  }
+
+  .dmsg-overflow--end > .dmsg-overflow-list {
+    right: 0;
+    left: auto;
+  }
+
+  .dmsg-overflow-group + .dmsg-overflow-group {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--dmsg-border-subtle);
+  }
+
+  .dmsg-overflow-heading {
+    padding: 8px;
+    color: var(--dmsg-text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .dmsg-overflow-item,
+  .dmsg-overflow-item:hover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 4px;
+    color: var(--dmsg-text-strong);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+    text-decoration: none;
+  }
+
+  .dmsg-overflow-item:not(.dmsg-overflow-item--disabled):is(:hover, :focus-visible) {
+    background: var(--dmsg-border-subtle);
+  }
+
+  .dmsg-overflow-item--danger,
+  .dmsg-overflow-item--danger:hover {
+    color: var(--dmsg-danger);
+  }
+
+  .dmsg-overflow-item--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .dmsg-overflow-emoji,
+  .dmsg-overflow-leave {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+  }
+
+  .dmsg-overflow-leave {
+    color: var(--dmsg-text-subtle);
+  }
+
+  .dmsg-overflow-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dmsg-overflow-description {
+    color: var(--dmsg-text-muted);
+    font-size: 12px;
+    font-weight: 400;
     line-height: 16px;
   }
 

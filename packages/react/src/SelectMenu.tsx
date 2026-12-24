@@ -1,6 +1,6 @@
 'use client';
 import type { APIMessageComponentEmoji, APISelectMenuComponent } from 'discord-api-types/v10';
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { hexColor } from './color.js';
 import { ComponentEmoji } from './Button.js';
 import { CHANNEL_SELECT, MENTIONABLE_SELECT, ROLE_SELECT, STRING_SELECT, USER_SELECT } from './componentTypes.js';
@@ -8,6 +8,7 @@ import { entryOf, mediaSource, useDiscord } from './context.js';
 import { pathProps, useEditing } from './editing.js';
 import { channelIcon, CHEVRON_ICON, CLOSE_ICON, Icon, ROLE_ICON } from './icons.js';
 import type { DiscordData, DiscordLabels } from './types.js';
+import { useMenu } from './useMenu.js';
 
 type Option = {
   label: string;
@@ -77,24 +78,7 @@ export type SelectMenuProps = {
 export function SelectMenu({ component, path = '' }: SelectMenuProps) {
   const editing = useEditing();
   const { data, labels } = useDiscord();
-  const menu = useRef<HTMLDetailsElement>(null);
-
-  // it opens and closes by itself; the client also closes it from anywhere else
-  useEffect(() => {
-    const closeFrom = (event: Event) => {
-      const element = menu.current;
-      if (element?.open && !(event.target instanceof Node && element.contains(event.target))) element.open = false;
-    };
-    const closeWith = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && menu.current) menu.current.open = false;
-    };
-    document.addEventListener('click', closeFrom);
-    document.addEventListener('keydown', closeWith);
-    return () => {
-      document.removeEventListener('click', closeFrom);
-      document.removeEventListener('keydown', closeWith);
-    };
-  }, []);
+  const menu = useMenu();
 
   const placeholder = component.placeholder || labels[PLACEHOLDERS[component.type] ?? 'selectOption'];
   const options = optionsOf(component, data);

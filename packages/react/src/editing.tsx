@@ -13,7 +13,7 @@ export type EditableText = {
 /** Something that is in the JSON and has nothing to show yet, or that is not known how to draw. */
 export type Blank = {
   path: string;
-  kind: 'image' | 'thumbnail' | 'media' | 'container' | 'unknown';
+  kind: 'image' | 'thumbnail' | 'media' | 'container' | 'collapsibleItem' | 'unknown';
 };
 
 /**

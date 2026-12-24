@@ -644,6 +644,125 @@ check(
   '100000000000000001,3,https://a.test/1.png 20,https://a.test/t.png undefined'
 );
 
+const page = (...components: unknown[]) => parts(components).replace(/<!-- -->/g, '');
+const display = (content: string) => ({ type: 10, content });
+const item = (label: string, rest: Record<string, unknown> = {}) => ({ type: 26, label, custom_id: label, ...rest });
+const collapsible = {
+  type: 24,
+  items: [
+    { label: 'Open', expanded: true, components: [display('**in it** <@100000000000000001>')] },
+    { label: '**Plain**', description: 'What <b>', components: [{ type: 12, items: [image(1)] }] },
+  ],
+};
+const items = page(collapsible);
+check(
+  'the items of a collapsible open on their own, and start as they say',
+  items.match(/<details [^>]*>/g)?.join(),
+  '<details class="dmsg-collapsible-item" open="">,<details class="dmsg-collapsible-item">'
+);
+check('with a label that is not markdown', items.includes('dmsg-collapsible-label">**Plain**<'), true);
+check('and a description', items.includes('dmsg-collapsible-description">What &lt;b&gt;<'), true);
+check('and components inside', /<strong class="dmsg-strong">in it<[^]*dmsg-gallery/.test(items), true);
+check('one in a container too', page({ type: 17, components: [collapsible] }).split('<details').length - 1, 2);
+check(
+  'one that is still empty',
+  page({ type: 24 }),
+  '<div class="dmsg-components dmsg-components--v2"><div class="dmsg-collapsible"></div></div>'
+);
+
+const overflow = {
+  type: 25,
+  groups: [
+    { label: 'Actions', components: [item('Kick'), item('Ban', { style: 2, description: 'For good' })] },
+    {
+      components: [
+        item('Site', { style: 3, url: 'https://a.test' }),
+        item('Bad', { style: 3, url: 'javascript:alert(1)' }),
+        item('Off', { style: 3, url: 'https://off.test', disabled: true, emoji: { name: '🔥' } }),
+      ],
+    },
+  ],
+};
+const actions = page(row(overflow));
+check(
+  'the actions of an overflow menu can be read',
+  [...actions.matchAll(/<span>(\w+)<\/span>/g)].map(([, label]) => label).join(),
+  'Kick,Ban,Site,Bad,Off'
+);
+check(
+  'in their groups, and with their style',
+  ['role="group"', 'dmsg-overflow-heading">Actions<', 'item--danger', 'item--disabled', 'description">For good<']
+    .map((part) => actions.split(part).length - 1)
+    .join(),
+  '2,1,1,1,1'
+);
+check('only a link that works is a link there', actions.match(/href="[^"]*"/g)?.join(), 'href="https://a.test"');
+check(
+  'the button of the menu has a name, which can be changed',
+  parts([row(overflow)], { labels: { moreActions: 'Mais' } }).includes('aria-label="Mais"'),
+  true
+);
+check('one without actions does not open', page(row({ type: 25, groups: [] })).includes('<details'), false);
+const section = (accessory: unknown, ...texts: string[]) =>
+  page({ type: 9, components: texts.map(display), accessory });
+check('it can be beside a text', section(overflow, 'a').includes('dmsg-accessory--control"><details'), true);
+
+const picture = (size?: number) => ({ type: 11, media: { url: 'https://a.test/t.png' }, size });
+check(
+  'the sizes of a thumbnail',
+  [undefined, 0, 1, 2, 3, 4, 9].map((size) => /<img class="([^"]*)"/.exec(section(picture(size), 'a'))?.[1]).join(),
+  'dmsg-thumbnail,dmsg-thumbnail,dmsg-thumbnail dmsg-thumbnail--large,' +
+    'dmsg-thumbnail dmsg-thumbnail--medium-responsive,dmsg-thumbnail dmsg-thumbnail--medium,' +
+    'dmsg-thumbnail dmsg-thumbnail--small,dmsg-thumbnail'
+);
+const button = { type: 2, style: 2, label: 'Go', custom_id: 'a' };
+const long = 'word '.repeat(60);
+check(
+  'only a text taller than what is beside it goes on under it',
+  [
+    section(button, 'short'),
+    section(button, 'one\ntwo\nthree\nfour'),
+    section(button, `[a](https://a.test/${'x'.repeat(200)}) <:${'e'.repeat(30)}:100000000000000001>`),
+    section(button, long),
+    section(picture(), long.slice(0, 200)),
+    section(picture(4), long.slice(0, 200)),
+    section(undefined, long),
+  ]
+    .map((html) => html.includes('dmsg-section--wrapped'))
+    .join(),
+  'false,false,false,true,false,true,false'
+);
+{
+  const started = Date.now();
+  section(button, `${']('.repeat(100_000)}${'<@'.repeat(2)}`);
+  check('a very long text does not hold the page', Date.now() - started < 5000, true);
+}
+const nested = findReferences({
+  embeds: [{ components: [{ type: 17, components: [{ type: 12, items: [image(2)] }] }] }],
+  components: [{ type: 17, components: [collapsible] }],
+} as unknown as DrawnMessage);
+check(
+  'what is in a collapsible and in an embed is found',
+  [nested.users, nested.media.map(({ url }) => url)].join(),
+  '100000000000000001,https://a.test/1.png,https://a.test/2.png'
+);
+const audioEmbed = embed({
+  type: 'audio',
+  url: 'https://a.test/a.mp3',
+  audio: { url: 'https://a.test/a.mp3', proxy_url: 'https://m.test/a.mp3' },
+} as unknown as APIEmbed);
+check('the player of an audio link', /<audio [^>]*src="https:\/\/m\.test\/a\.mp3" controls/.test(audioEmbed), true);
+const componentEmbed = embed({
+  type: 'components',
+  url: 'https://a.test',
+  components: [{ type: 17, components: [display('from a page')] }],
+} as unknown as APIEmbed);
+check(
+  'an embed made of components is only them',
+  componentEmbed.startsWith('<div class="dmsg-components dmsg-components--v2"><div class="dmsg-container">'),
+  true
+);
+
 console.log('messages');
 const author = { id: '100000000000000001', username: 'mia', global_name: 'Mia' };
 const said = (
@@ -998,6 +1117,7 @@ async function main() {
           fields: [{ name: 'f', value: 'v' }],
           footer: { text: 't' },
         },
+        { type: 'components', components: [{ type: 14 }] },
       ],
       components: [
         { type: 1, components: [{ type: 2, style: 5, label: '', url: 'https://a.b' }] },
@@ -1014,6 +1134,7 @@ async function main() {
           ],
         },
         { type: 17, components: [] },
+        { type: 24, items: [{ label: '', description: 'd', components: [] }] },
       ],
     } as unknown as DrawnMessage;
     const texts: string[] = [];
@@ -1032,24 +1153,28 @@ async function main() {
       'every part says where it is',
       [...edited.matchAll(/data-dmsg-path="([^"]*)"/g)].map(([, path]) => path).join(' '),
       'content embeds.0 embeds.0.author.name embeds.0.title embeds.0.description embeds.0.fields.0 embeds.0.fields.0.name ' +
-        'embeds.0.fields.0.value embeds.0.image.url embeds.0.thumbnail.url embeds.0.footer.text components.0 ' +
-        'components.0.components.0 components.1 components.1.components.0 components.1.components.0.components.0 ' +
-        'components.1.components.0.accessory components.1.components.1 components.1.components.1.items.0 ' +
+        'embeds.0.fields.0.value embeds.0.image.url embeds.0.thumbnail.url embeds.0.footer.text ' +
+        'embeds.1 embeds.1.components.0 components.0 ' +
+        'components.0.components.0 components.1 components.1.components.0 components.1.components.0.accessory ' +
+        'components.1.components.0.components.0 components.1.components.1 components.1.components.1.items.0 ' +
         'components.1.components.1.items.1 components.1.components.2 components.1.components.3 components.1.components.4 ' +
-        'components.1.components.4.components.0 components.1.components.5 components.2'
+        'components.1.components.4.components.0 components.1.components.5 components.2 components.3 components.3.items.0 ' +
+        'components.3.items.0.label components.3.items.0.description'
     );
     check(
       'and each text, the empty ones too',
       texts.join(' | '),
       'content=hi [x](https://a.b) | embeds.0.author.name=n | embeds.0.title= | embeds.0.description=d ||s|| | ' +
         'embeds.0.fields.0.name=f | embeds.0.fields.0.value=v | embeds.0.footer.text=t | ' +
-        'components.0.components.0.label= | components.1.components.0.components.0.content='
+        'components.0.components.0.label= | components.1.components.0.components.0.content= | ' +
+        'components.3.items.0.label= | components.3.items.0.description=d'
     );
     check(
       'and what is blank',
       blanks.join(' '),
       'embeds.0.image.url=image embeds.0.thumbnail.url=thumbnail components.1.components.0.accessory=thumbnail ' +
-        'components.1.components.1.items.1=media components.1.components.5=unknown components.2=container'
+        'components.1.components.1.items.1=media components.1.components.5=unknown components.2=container ' +
+        'components.3.items.0=collapsibleItem'
     );
     check(
       'nothing answers to a click',

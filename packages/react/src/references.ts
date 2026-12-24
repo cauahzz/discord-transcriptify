@@ -1,4 +1,5 @@
 import type {
+  APIComponentInCollapsibleItem,
   APIComponentInContainer,
   APIEmbed,
   APIMessageTopLevelComponent,
@@ -6,7 +7,15 @@ import type {
 } from 'discord-api-types/v10';
 import { parseMarkdown, type MarkdownMode, type MarkdownNode } from 'discord-message-markdown';
 import { COMPONENTS_V2 } from './flags.js';
-import { ACTION_ROW, CONTAINER, MEDIA_GALLERY, SECTION, TEXT_DISPLAY, THUMBNAIL } from './componentTypes.js';
+import {
+  ACTION_ROW,
+  COLLAPSIBLE,
+  CONTAINER,
+  MEDIA_GALLERY,
+  SECTION,
+  TEXT_DISPLAY,
+  THUMBNAIL,
+} from './componentTypes.js';
 import {
   attachmentKind,
   GALLERY_LIMIT,
@@ -118,7 +127,10 @@ export function findReferences(message: ReferencedMessage, mode?: MarkdownMode):
     show(images.footer);
   }
 
-  const explore = (component: APIMessageTopLevelComponent | APIComponentInContainer | APIThumbnailComponent) => {
+  const explore = (
+    component:
+      APIMessageTopLevelComponent | APIComponentInContainer | APIComponentInCollapsibleItem | APIThumbnailComponent
+  ) => {
     if (component.type === ACTION_ROW) {
       component.components?.forEach((control) => {
         if (!('default_values' in control)) return;
@@ -130,6 +142,8 @@ export function findReferences(message: ReferencedMessage, mode?: MarkdownMode):
       });
     } else if (component.type === CONTAINER) {
       component.components?.forEach(explore);
+    } else if (component.type === COLLAPSIBLE) {
+      component.items?.forEach((item) => item.components?.forEach(explore));
     } else if (component.type === SECTION) {
       component.components?.forEach(explore);
       if (component.accessory?.type === THUMBNAIL) explore(component.accessory);
@@ -145,6 +159,7 @@ export function findReferences(message: ReferencedMessage, mode?: MarkdownMode):
     }
   };
   components.forEach(explore);
+  embeds.forEach((embed) => embed.components?.forEach(explore));
 
   // with components they are drawn only where one of them asks for a file
   if (!isV2) {

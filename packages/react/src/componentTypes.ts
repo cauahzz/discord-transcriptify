@@ -13,6 +13,9 @@ export const MEDIA_GALLERY = 12;
 export const FILE = 13;
 export const SEPARATOR = 14;
 export const CONTAINER = 17;
+export const COLLAPSIBLE = 24;
+export const OVERFLOW_MENU = 25;
 
 export const PREMIUM_BUTTON = 6;
 export const LARGE_SPACING = 2;
+export const DANGER_ITEM = 2;

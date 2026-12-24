@@ -3,6 +3,7 @@ import type { APIEmbed, APIEmbedVideo } from 'discord-api-types/v10';
 import { isSafeLinkTarget } from 'discord-message-markdown';
 import React from 'react';
 import { hexColor } from './color.js';
+import { Components } from './Components.js';
 import { mediaSource, useDiscord } from './context.js';
 import { isShown, PartText, pathProps, useEditing } from './editing.js';
 import { embedImages, embedParts, fieldColumns, isBareEmbed, mediaStyle, servedUrl } from './embedLayout.js';
@@ -96,8 +97,13 @@ export function Embed({ embed, path = '' }: EmbedProps) {
   const urls = embedImages(embed);
   const image = mediaSource(data, urls.large) ?? undefined;
   if (isBareEmbed(embed)) return <BareEmbed embed={embed} image={image} path={path} />;
+  if (embed.components?.length) {
+    const drawn = <Components components={embed.components} path={`${path}.components`} isV2 />;
+    return editing ? <div {...pathProps(editing, path)}>{drawn}</div> : drawn;
+  }
 
   const { provider, author, title, footer, timestamp } = embed;
+  const audio = servedUrl(embed.audio);
   const authorIcon = mediaSource(data, urls.author);
   const footerIcon = mediaSource(data, urls.footer);
   const thumbnail = mediaSource(data, urls.small);
@@ -186,6 +192,12 @@ export function Embed({ embed, path = '' }: EmbedProps) {
             ) : (
               <img className="dmsg-embed-image" src={image} alt="" />
             )}
+          </div>
+        )}
+
+        {audio && (
+          <div className="dmsg-embed-audio">
+            <audio className="dmsg-file-player" src={audio} controls preload="metadata" />
           </div>
         )}
 

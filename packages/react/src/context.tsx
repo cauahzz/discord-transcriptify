@@ -22,6 +22,7 @@ export const DEFAULT_LABELS: DiscordLabels = {
   selectRole: 'Select Role',
   selectMentionable: 'Select Mentionable',
   selectChannel: 'Select Channel',
+  moreActions: 'More actions',
   used: 'used',
   aCommand: 'a command',
   notLoaded: 'Message could not be loaded.',

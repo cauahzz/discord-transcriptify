@@ -24,6 +24,7 @@ export { MessageFrame, type MessageFrameProps } from './MessageFrame.js';
 export { Poll } from './Poll.js';
 export { Reactions, type MessageReaction } from './Reactions.js';
 export { findReferences, type MediaReference, type ReferencedMessage, type References } from './references.js';
+export { OverflowMenu, type OverflowMenuProps } from './OverflowMenu.js';
 export { CommandLine, Reply, type ReplyProps } from './Reply.js';
 export { SelectMenu, type SelectMenuProps } from './SelectMenu.js';
 export { Spoiler, type SpoilerProps } from './Spoiler.js';

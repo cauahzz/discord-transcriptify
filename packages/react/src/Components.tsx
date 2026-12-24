@@ -1,5 +1,7 @@
 'use client';
 import type {
+  APICollapsibleItem,
+  APIComponentInCollapsibleItem,
   APIComponentInContainer,
   APIComponentInMessageActionRow,
   APIContainerComponent,
@@ -13,15 +15,18 @@ import React, { type CSSProperties } from 'react';
 import { hexColor } from './color.js';
 import { ATTACHMENT_SCHEME, resolveMedia, type MessageAttachment } from './attachments.js';
 import { Button } from './Button.js';
+import { Collapsible } from './Collapsible.js';
 import {
   ACTION_ROW,
   BUTTON,
   CHANNEL_SELECT,
+  COLLAPSIBLE,
   CONTAINER,
   FILE,
   LARGE_SPACING,
   MEDIA_GALLERY,
   MENTIONABLE_SELECT,
+  OVERFLOW_MENU,
   ROLE_SELECT,
   SECTION,
   SEPARATOR,
@@ -35,6 +40,7 @@ import { PartText, pathProps, useEditing } from './editing.js';
 import { FileCard } from './FileCard.js';
 import { Markdown } from './Markdown.js';
 import { MediaGallery } from './MediaGallery.js';
+import { OverflowMenu } from './OverflowMenu.js';
 import { SelectMenu } from './SelectMenu.js';
 import { Spoiler } from './Spoiler.js';
 
@@ -64,7 +70,11 @@ export function Components({ components, attachments = [], isV2, path = 'compone
 type Drawn<T> = { component: T; attachments: MessageAttachment[]; path: string };
 
 // one of a type that is not known yet, or that has no place here, is left out
-function Component({ component, attachments, path }: Drawn<APIMessageTopLevelComponent | APIComponentInContainer>) {
+function Component({
+  component,
+  attachments,
+  path,
+}: Drawn<APIMessageTopLevelComponent | APIComponentInContainer | APIComponentInCollapsibleItem>) {
   const editing = useEditing();
   const drawn = { attachments, path };
   if (component.type === ACTION_ROW) {
@@ -90,6 +100,15 @@ function Component({ component, attachments, path }: Drawn<APIMessageTopLevelCom
   if (component.type === FILE) return <File component={component} {...drawn} />;
   if (component.type === SEPARATOR) return <Separator component={component} path={path} />;
   if (component.type === CONTAINER) return <Container component={component} {...drawn} />;
+  if (component.type === COLLAPSIBLE) {
+    return (
+      <Collapsible
+        component={component}
+        path={path}
+        renderItem={(item, itemPath) => <CollapsibleContent item={item} attachments={attachments} path={itemPath} />}
+      />
+    );
+  }
   return <Unknown path={path} />;
 }
 
@@ -101,6 +120,7 @@ function Unknown({ path }: { path: string }) {
 
 function Control({ component, path }: { component: APIComponentInMessageActionRow; path: string }) {
   if (component.type === BUTTON) return <Button component={component} path={path} />;
+  if (component.type === OVERFLOW_MENU) return <OverflowMenu component={component} path={path} />;
   if (
     component.type === STRING_SELECT ||
     component.type === USER_SELECT ||
@@ -146,40 +166,115 @@ function Container({ component, attachments, path }: Drawn<APIContainerComponent
   return component.spoiler ? <Spoiler isBlock>{container}</Spoiler> : container;
 }
 
+function CollapsibleContent({
+  item,
+  attachments,
+  path,
+}: {
+  item: APICollapsibleItem;
+  attachments: MessageAttachment[];
+  path: string;
+}) {
+  const editing = useEditing();
+  if (!item.components?.length) return <>{editing?.renderBlank({ path, kind: 'collapsibleItem' })}</>;
+  return (
+    <>
+      {item.components.map((nested, i) => (
+        <Component key={i} component={nested} attachments={attachments} path={`${path}.components.${i}`} />
+      ))}
+    </>
+  );
+}
+
+// about what fits in a line of the widest message, beside a button
+const LINE_LENGTH = 70;
+const CONTROL_LINES = 2;
+// by the number of the size, 0 when there is none
+const THUMBNAIL_LINES = [4, 4, 3, 3, 2];
+
+// a message has no more than this, and reading what someone pasted in an editor takes much longer than its length
+const MAX_TEXT = 4000;
+
+function linesOf(content: string | null | undefined): number[] {
+  const read = (content ?? '')
+    .slice(0, MAX_TEXT)
+    .replace(/\]\([^)\s]*\)/g, '')
+    // a mention, an emoji or a date, whose code is longer than what is shown
+    .replace(/<(?:a?:\w+:|[@#t][&!:]?)[^>\s]*>/g, '@mention');
+  return read.split('\n').map((line) => Math.ceil(line.length / LINE_LENGTH) || 1);
+}
+
+/**
+ * Whether the text of a section goes on under what is beside it, as in the client once it is taller. The client
+ * measures it; a page made on the server cannot, so the lines are counted by the length of what is read.
+ */
+function goesUnder({ components, accessory }: APISectionComponent): boolean {
+  if (!accessory) return false;
+  const lines = (components ?? []).flatMap((text) => linesOf(text.content));
+  const beside = accessory.type === THUMBNAIL ? (THUMBNAIL_LINES[accessory.size ?? 0] ?? 4) : CONTROL_LINES;
+  return lines.some((count) => count > 1) && lines.reduce((sum, count) => sum + count, 0) > beside;
+}
+
 function Section({ component, attachments, path }: Drawn<APISectionComponent>) {
   const editing = useEditing();
-  const { accessory } = component;
-  const accessoryPath = `${path}.accessory`;
+  const texts = component.components ?? [];
+  const isWrapped = goesUnder(component);
+  const accessory = <Accessory key="accessory" component={component} attachments={attachments} path={path} />;
+  const classes = ['dmsg-section'];
+  if (isWrapped) classes.push('dmsg-section--wrapped');
   return (
-    <div className="dmsg-section" {...pathProps(editing, path)}>
-      <div className={accessory?.type === BUTTON ? 'dmsg-section-text dmsg-section-text--button' : 'dmsg-section-text'}>
-        {component.components?.map((nested, i) => (
+    <div className={classes.join(' ')} {...pathProps(editing, path)}>
+      {/* a float comes before the text around it; an editor always has it here, or the text would lose its focus */}
+      {(isWrapped || editing) && accessory}
+      <div key="text" className="dmsg-section-text">
+        {texts.map((nested, i) => (
           <Component key={i} component={nested} attachments={attachments} path={`${path}.components.${i}`} />
         ))}
       </div>
-      {accessory?.type === BUTTON && <Button component={accessory} path={accessoryPath} />}
-      {accessory?.type === THUMBNAIL && (
-        <Thumbnail component={accessory} attachments={attachments} path={accessoryPath} />
+      {!isWrapped && !editing && accessory}
+    </div>
+  );
+}
+
+function Accessory({ component: { accessory }, attachments, path }: Drawn<APISectionComponent>) {
+  if (!accessory) return null;
+  const isThumbnail = accessory.type === THUMBNAIL;
+  return (
+    <div className={isThumbnail ? 'dmsg-accessory' : 'dmsg-accessory dmsg-accessory--control'}>
+      {accessory.type === THUMBNAIL ? (
+        <Thumbnail component={accessory} attachments={attachments} path={`${path}.accessory`} />
+      ) : (
+        <Control component={accessory} path={`${path}.accessory`} />
       )}
     </div>
   );
 }
 
+// by the number of the API; the responsive ones shrink where there is little room
+const THUMBNAIL_SIZES: Record<number, string> = {
+  1: 'dmsg-thumbnail--large',
+  2: 'dmsg-thumbnail--medium-responsive',
+  3: 'dmsg-thumbnail--medium',
+  4: 'dmsg-thumbnail--small',
+};
+
 function Thumbnail({ component, attachments, path }: Drawn<APIThumbnailComponent>) {
   const { data } = useDiscord();
   const editing = useEditing();
   const source = mediaSource(data, resolveMedia(component.media, attachments).url);
+  const size = THUMBNAIL_SIZES[component.size ?? 0];
+  const className = size ? `dmsg-thumbnail ${size}` : 'dmsg-thumbnail';
   if (!source) {
     return (
       editing && (
-        <div className="dmsg-thumbnail" {...pathProps(editing, path)}>
+        <div className={className} {...pathProps(editing, path)}>
           {editing.renderBlank({ path, kind: 'thumbnail' })}
         </div>
       )
     );
   }
   const image = (
-    <img className="dmsg-thumbnail" src={source} alt={component.description ?? ''} {...pathProps(editing, path)} />
+    <img className={className} src={source} alt={component.description ?? ''} {...pathProps(editing, path)} />
   );
   return component.spoiler ? <Spoiler isBlock>{image}</Spoiler> : image;
 }

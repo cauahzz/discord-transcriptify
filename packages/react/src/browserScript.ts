@@ -1,4 +1,5 @@
 import { formatTimestamp } from './formatTimestamp.js';
+import { alignMenu } from './useMenu.js';
 
 /**
  * A script for a page made only on the server, where no React answers to the reader: it reveals the spoilers
@@ -39,19 +40,28 @@ export const browserScript = `(() => {
   else start();
 })();`;
 
-/** Closes an open menu on a click elsewhere or on Escape, as the client does. For any page, hydrated or not. */
+/**
+ * Closes an open menu on a click elsewhere or on Escape, as the client does, and keeps its list inside the page. For
+ * any page, hydrated or not.
+ */
 export const menuScript = `(() => {
-  const OPEN = 'details.dmsg-select[open]';
+  const MENU = 'details.dmsg-select, details.dmsg-overflow';
+  const OPEN = 'details.dmsg-select[open], details.dmsg-overflow[open]';
+  const align = ${alignMenu.toString()};
   const closeMenus = (except) =>
     document.querySelectorAll(OPEN).forEach((menu) => {
       if (menu !== except) menu.removeAttribute('open');
     });
   document.addEventListener('click', (event) => {
-    closeMenus(event.target instanceof Element ? event.target.closest('details.dmsg-select') : null);
+    closeMenus(event.target instanceof Element ? event.target.closest(MENU) : null);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !document.querySelector(OPEN)) return;
     event.preventDefault();
     closeMenus(null);
   });
+  // this event stays in its element, so it is only seen on the way there
+  document.addEventListener('toggle', (event) => {
+    if (event.target instanceof Element && event.target.matches(MENU)) align(event.target);
+  }, true);
 })();`;
