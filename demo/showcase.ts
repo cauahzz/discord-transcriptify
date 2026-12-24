@@ -383,7 +383,7 @@ export function buildShowcase(kit: DemoKit): Message[] {
     ],
   });
 
-  section('Components V2', 'Containers, sections, galleries, files and separators');
+  section('Components V2', 'Containers, sections, collapsibles, menus of actions, galleries, files and separators');
   const clip = `data:video/mp4;base64,${readFileSync(join(__dirname, 'clip.mp4')).toString('base64')}`;
   const media = (label: string, from: string, to: string, extra = {}) => ({
     media: { url: picture(label, from, to, 600, 600), width: 600, height: 600 },
@@ -441,6 +441,94 @@ export function buildShowcase(kit: DemoKit): Message[] {
       })),
     }
   );
+  v2([
+    { type: 10, content: '### What changed in version 3.5\nEach item opens on its own.' },
+    {
+      type: 24,
+      items: [
+        {
+          label: 'New in the store',
+          expanded: true,
+          components: [
+            { type: 10, content: '- Mugs in three sizes\n- Gift wrapping, with a card' },
+            {
+              type: 12,
+              items: [media('Small', '#4facfe', '#2b5876'), media('Large', '#ff9966', '#ff5e62')],
+            },
+          ],
+        },
+        {
+          label: 'Fixes',
+          description: 'What was wrong before',
+          components: [{ type: 10, content: 'Orders with two addresses no longer lose the second one.' }],
+        },
+        {
+          label: 'For the staff',
+          components: [
+            { type: 10, content: `Ask <@${sam.id}> for the new list of prices.` },
+            row({ type: 2, style: 2, label: 'Open the list', custom_id: 'prices' }),
+          ],
+        },
+      ],
+    },
+  ]);
+  v2([
+    {
+      type: 17,
+      accent_color: 0x35b8a6,
+      components: [
+        { type: 10, content: '### Order 4821\nWaiting for the courier.' },
+        row(
+          { type: 2, style: 1, label: 'Ship', custom_id: 'ship' },
+          { type: 2, style: 2, label: 'Print', custom_id: 'print' },
+          {
+            type: 25,
+            groups: [
+              {
+                label: 'More actions',
+                components: [
+                  { type: 26, label: 'Edit the address', custom_id: 'address', emoji: { name: '📝' } },
+                  { type: 26, label: 'Hold', custom_id: 'hold', description: 'It stays here until you say so' },
+                  { type: 26, label: 'Refund', custom_id: 'refund', disabled: true },
+                ],
+              },
+              {
+                components: [
+                  { type: 26, style: 3, label: 'See the order', url: 'https://example.com' },
+                  { type: 26, style: 2, label: 'Cancel', custom_id: 'cancel' },
+                ],
+              },
+            ],
+          }
+        ),
+      ],
+    },
+  ]);
+  const thumbnail = (size: number) => ({
+    type: 11,
+    size,
+    media: { url: picture('Mug', '#43cea2', '#185a9d', 300, 300) },
+  });
+  v2([
+    {
+      type: 17,
+      components: [
+        {
+          type: 9,
+          components: [
+            {
+              type: 10,
+              content:
+                '**A long text beside a large thumbnail**\nWhen it is taller than the picture it goes on under it, all the way to the edge of the container. This one has enough to say for that: the mugs are made by hand, one at a time, in a small workshop by the river, and glazed twice, so no two of them have the same color. They can go in the dishwasher and in the microwave, and each one leaves in a box with a card that says who made it and on which day.',
+            },
+          ],
+          accessory: thumbnail(1),
+        },
+        { type: 9, components: [{ type: 10, content: 'A medium one' }], accessory: thumbnail(3) },
+        { type: 9, components: [{ type: 10, content: 'And a small one' }], accessory: thumbnail(4) },
+      ],
+    },
+  ]);
   v2([
     { type: 10, content: 'Galleries of one, two and five, with a video and a hidden picture' },
     {

@@ -29,8 +29,8 @@ and v15.
 
 - **Looks like Discord.** Markdown, mentions in role colours, replies, reactions, embeds, polls, voice
   messages, forwarded messages, threads, stickers and system messages.
-- **Full Components V2.** Containers, sections, text displays, media galleries, separators and files,
-  next to the classic buttons and select menus.
+- **Full Components V2.** Containers, sections, collapsibles, text displays, media galleries, separators and
+  files, next to the classic buttons and select menus.
 - **One file, nothing to host.** Search, member list, pinned messages, image viewer, thread panel and
   profile cards are built in. Images and voice messages can be embedded so the file keeps working after
   Discord's links expire.
@@ -90,15 +90,17 @@ push.
 - **Messages**: Discord markdown (bold, lists, quotes, code blocks with syntax highlighting or ANSI colours,
   spoilers, timestamps), mentions in their role colour, replies, edits, reactions, slash command
   headers, and consecutive messages from the same author grouped under one header.
-- **Embeds**: every field, including author, footer, thumbnail and image.
+- **Embeds**: every field, including author, footer, thumbnail and image, the player of a link to a sound, and the
+  previews that a page makes out of components.
 - **Invite links**: the server card with its banner, icon, tag, member counts, games and description,
   as they are at the moment of the export, or the card of an invalid invite.
-- **Components V2**: container (accent colour, spoiler), text display, section with a thumbnail or
-  button accessory, media gallery (images and videos), file and separator.
+- **Components V2**: container (accent colour, spoiler), text display, section with a thumbnail, button or
+  overflow menu beside it, collapsible, whose items open on a click, media gallery (images and videos), file and
+  separator.
 - **Buttons and select menus**: all styles, link buttons, emoji and the disabled state. A select
   menu opens on a click and lists its options, with their emoji and descriptions. A user, role or
   channel select shows the values it starts with as the client does, with avatars, role colours and
-  chips.
+  chips. An overflow menu opens too, to show the actions in it.
 - **Attachments**: images and videos inline; audio with a player; several images as one grid; a text file with its
   first lines; any other file as a card with its name, size and a download link.
 - **Voice messages and audio files**: waveform, speed, seeking and mute, like the client.

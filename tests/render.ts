@@ -42,6 +42,7 @@ import { finishInvites, showThreadAges } from '../src/static/client';
 import { emojiByName } from '../src/utils/emojiNames';
 import { isTextFile } from '../src/utils/textFiles';
 import { buildProfileCards } from '../src/utils/profileCards';
+import { buildSearchIndex } from '../src/utils/searchIndex';
 import { hasFlag } from '../src/utils/utils';
 import { emojiUrl, findInviteCodes, type InviteData } from 'discord-message-react';
 
@@ -368,6 +369,85 @@ async function main() {
   check('section text rendered', inlinedSection.includes('section text'), true);
   check('section thumbnail inlined', inlinedSection.includes(`src="${INLINED}"`), true);
   check('section thumbnail remote url gone', inlinedSection.includes('https://example.com/accessory.png'), false);
+
+  console.log('\n== collapsibles, overflow menus and embeds made of components ==');
+  const folded = {
+    type: 24,
+    items: [
+      { label: 'First', expanded: true, components: [{ type: 10, content: 'inside <@100000000000000001>' }] },
+      {
+        label: 'Second',
+        components: [
+          { type: 12, items: [{ media: { url: 'https://example.com/folded.png' } }] },
+          { type: 10, content: 'https://example.com/page' },
+        ],
+      },
+    ],
+  };
+  const menu = {
+    type: 25,
+    groups: [{ label: 'Group', components: [{ type: 26, custom_id: 'k', label: 'Kick' }] }],
+  };
+  const foldedMessage = message({
+    flags: 1 << 15,
+    components: [
+      { type: 17, components: [folded] },
+      { type: 1, components: [{ type: 2, style: 1, label: 'Mute', custom_id: 'm' }, menu] },
+      { type: 9, components: [{ type: 10, content: 'beside a menu' }], accessory: menu },
+    ],
+  });
+  const foldedHtml = await render([foldedMessage], () => INLINED);
+  check(
+    'the items of a collapsible open in the page',
+    (foldedHtml.match(/<details class="dmsg-collapsible-item"/g) ?? []).length,
+    2
+  );
+  check('the image in one is inlined', foldedHtml.includes('https://example.com/folded.png"'), false);
+  check('and the text drawn as any other', foldedHtml.includes('inside <span class="dmsg-mention'), true);
+  check('the actions of both menus are there', (foldedHtml.match(/<span>Kick<\/span>/g) ?? []).length, 2);
+  check(
+    'the search knows what is in a collapsible',
+    [...(buildSearchIndex([foldedMessage]).messages[foldedMessage.id].has ?? [])].sort().join(),
+    'image,link'
+  );
+
+  const pageEmbed = message({
+    content: 'https://example.com',
+    embeds: [
+      {
+        type: 'components',
+        url: 'https://example.com',
+        components: [
+          { type: 17, components: [{ type: 12, items: [{ media: { url: 'https://example.com/page.png' } }] }] },
+        ],
+      },
+    ],
+  });
+  const partial = message({
+    embeds: [{ type: 'components', components: [{ type: 24 }, { type: 24, items: [{ label: 'a' }] }, { type: 9 }] }],
+  });
+  check(
+    'an embed with parts missing is indexed',
+    buildSearchIndex([partial]).messages[partial.id].has?.join(),
+    'embed'
+  );
+  const pageEmbedHtml = await render([pageEmbed], () => INLINED);
+  check('an embed made of components is drawn', pageEmbedHtml.includes('<div class="dmsg-container">'), true);
+  check('with its image inlined', pageEmbedHtml.includes('https://example.com/page.png'), false);
+  const soundEmbed = message({
+    content: 'https://example.com/a.mp3',
+    embeds: [{ type: 'audio', url: 'https://example.com/a.mp3', audio: { url: 'https://example.com/a.mp3' } }],
+  });
+  check(
+    'a link to a sound has a player',
+    (await render([soundEmbed])).includes('<div class="dmsg-embed-audio"><audio'),
+    true
+  );
+  check(
+    'and the search knows both',
+    [pageEmbed, soundEmbed].map((one) => buildSearchIndex([one]).messages[one.id].has?.join()).join(' '),
+    'link,embed,image link,embed,sound'
+  );
 
   console.log('\n== markdown ==');
   const subtext = await render([message({ content: 'first\n-# small print\nlast' })]);
@@ -3184,6 +3264,21 @@ async function main() {
   check('the last page has the rest', manyDom.all('.discord-transcript-result').length, 11);
   check('a system message is found whatever its id', manyDom.search('sys'), '1 result');
 
+  const foldedDom = searchOn(
+    '<body><main class="discord-transcript"><div class="discord-transcript-header-bar" data-channel-name="c"><div class="discord-transcript-header-search-slot"></div></div>' +
+      '<div class="dmsg-message" id="m-1"><details class="dmsg-collapsible-item"><summary>a</summary><div>alpha</div></details>' +
+      '<details class="dmsg-collapsible-item"><summary>b</summary><div>other</div></details></div></main></body>'
+  );
+  foldedDom.search('alpha');
+  check(
+    'a result opens the item it is in, and the page stays as it was',
+    foldedDom
+      .all('details')
+      .map((node) => node.hasAttribute('open'))
+      .join(),
+    'false,false,true,false'
+  );
+
   // the index behind the filters
   const indexIn = (html: string) =>
     /<script type="application\/json" class="discord-transcript-search-index">([^]*?)<\/script>/.exec(html)?.[1];
@@ -3795,6 +3890,9 @@ async function main() {
     load: () => void;
     onloadedmetadata: (() => void) | null;
   };
+  const embedDom = dom('<body><div class="dmsg-embed-audio"><audio controls="" src="e.mp3"></audio></div></body>');
+  embedDom.run(source(uiVoicePlayerFeature));
+  check('the sound of an embed has the same player', embedDom.all('.dmsg-embed-audio .discord-audio-player').length, 1);
   const [voiceSound, cardSound] = cardDom.all('audio');
   [voiceSound, cardSound].forEach((audio) =>
     Object.assign(audio, { paused: false, muted: false, currentTime: 5, duration: 10, playbackRate: 1 })

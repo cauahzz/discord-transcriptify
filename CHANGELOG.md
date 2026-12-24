@@ -6,6 +6,19 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Collapsibles, with items that open on a click, also in the exported page. The search finds what is in a closed one,
+  and its filters, the mentions and the embedded images count it.
+- Overflow menus, in a row of buttons or beside the text of a section. They open to show their actions.
+- The five sizes of a thumbnail.
+- Embeds made of components, and a player for a link to a sound.
+
+### Changed
+
+- A long text in a section goes on under the thumbnail or the button beside it, as in the client now.
+- A button is at least 60 pixels wide, as in the client.
+
 ## [1.6.0] - 2026-12-23
 
 ### Changed

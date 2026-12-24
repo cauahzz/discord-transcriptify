@@ -39,11 +39,17 @@ function mediaKind(name: string, contentType?: string | null): 'image' | 'video'
   return (['image', 'video', 'sound'] as const).find((kind) => EXTENSIONS[kind].test(name));
 }
 
+// by its number, since the older versions of discord.js do not have a name for it
+const COLLAPSIBLE = 24;
+
 function addComponent(component: APIMessageComponent, has: Set<SearchContent>) {
-  if (component.type === ComponentType.Container || component.type === ComponentType.Section) {
-    component.components.forEach((child) => addComponent(child, has));
+  if (component.type === COLLAPSIBLE) {
+    component.items?.forEach((item) => item.components?.forEach((child) => addComponent(child, has)));
   }
-  if (component.type === ComponentType.Section && component.accessory.type === ComponentType.Thumbnail) {
+  if (component.type === ComponentType.Container || component.type === ComponentType.Section) {
+    component.components?.forEach((child) => addComponent(child, has));
+  }
+  if (component.type === ComponentType.Section && component.accessory?.type === ComponentType.Thumbnail) {
     has.add('image');
   }
   if (component.type === ComponentType.TextDisplay && LINK.test(component.content)) has.add('link');
@@ -68,6 +74,8 @@ function addBody(source: BodySource, has: Set<SearchContent>) {
   for (const embed of source.embeds) {
     if (embed.image || embed.data.type === 'image') has.add('image');
     if (embed.video) has.add('video');
+    if (embed.data.audio) has.add('sound');
+    embed.data.components?.forEach((component) => addComponent(component, has));
   }
   for (const component of source.components) addComponent(component.toJSON() as APIMessageComponent, has);
 }

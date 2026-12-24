@@ -643,6 +643,9 @@ export const enableMessageSearch = String.raw`
         const highlight = element('discord-transcript-results-mark', 'mark');
         highlight.appendChild(piece);
         text.parentNode.insertBefore(highlight, text);
+        // what was found may be in one that starts closed
+        const item = highlight.closest('details.dmsg-collapsible-item');
+        if (item) item.setAttribute('open', '');
       }
       text.remove();
     });

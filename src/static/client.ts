@@ -251,8 +251,8 @@ export const enableAudioPlayback = `
   const SPEEDS = [1, 1.5, 2];
   const SEEK_STEP = 5;
   const UNAVAILABLE = 'Unavailable';
-  const PLAYERS = '.dmsg-voice, .dmsg-file--audio';
-  const AUDIO = '.dmsg-voice > audio, .dmsg-file--audio > audio';
+  const PLAYERS = '.dmsg-voice, .dmsg-file--audio, .dmsg-embed-audio';
+  const AUDIO = '.dmsg-voice > audio, .dmsg-file--audio > audio, .dmsg-embed-audio > audio';
 
   const icon = (paths) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
   const path = (className, d) => '<path class="' + className + '" fill="currentColor" d="' + d + '" />';

@@ -384,6 +384,10 @@ export const globalStyles = `
     color: #fff;
   }
 
+  .dmsg-embed-audio > .discord-audio-player {
+    margin-top: 0;
+  }
+
   .discord-audio-player .discord-voice-play-button {
     display: flex;
     border-radius: 8px;
