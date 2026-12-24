@@ -1,16 +1,18 @@
 import type { GuildMember, Message, User } from 'discord.js';
+import { useLabelAttributes } from 'discord-message-react';
 import React from 'react';
 import type { RenderMessageContext } from '..';
 import { displayName, roleColor } from '../../utils/buildProfiles';
 import { findContinuations } from '../../utils/messageGroups';
+import { Label } from './label';
 import DiscordMessage from './message';
 
 // the total is only comparable when nothing was filtered out; a thread reports it as null when unknown
-function threadSummary(collected: number, total: number | null | undefined, filtered = false) {
-  if (!filtered && typeof total === 'number' && total > collected) {
-    return `Last ${collected} of ${total} messages in thread`;
+function ThreadSummary({ collected, total }: { collected: number; total?: number | null }) {
+  if (typeof total === 'number' && total > collected) {
+    return <Label name="lastThreadMessages" values={{ count: collected, total }} />;
   }
-  return `${collected} message${collected > 1 ? 's' : ''} in thread`;
+  return <Label name={collected > 1 ? 'threadMessages' : 'threadMessage'} values={{ count: collected }} />;
 }
 
 /**
@@ -37,7 +39,10 @@ export function ThreadMessages({
 }) {
   const last = messages[messages.length - 1];
   const continuations = findContinuations(messages);
-  const lastText = last.content || (last.attachments.size > 0 ? 'Attachment' : 'Message');
+  const lastText = last.content.length > 100 ? last.content.substring(0, 97) + '...' : last.content;
+  const labels = useLabelAttributes({
+    'data-last-text': lastText ? undefined : last.attachments.size > 0 ? 'attachment' : 'message',
+  });
 
   // the page scripts read these to head the thread panel and to fill the list of threads
   return (
@@ -51,10 +56,13 @@ export function ThreadMessages({
       data-last-author={displayName(last.member, last.author)}
       data-last-color={roleColor(last.member)}
       data-last-avatar={last.author.displayAvatarURL({ size: 16, extension: 'png' })}
-      data-last-text={lastText.length > 100 ? lastText.substring(0, 97) + '...' : lastText}
+      data-last-text={lastText || undefined}
+      {...labels}
       data-last-timestamp={last.createdAt.toISOString()}
     >
-      <summary>{threadSummary(messages.length, total, context.filtered)}</summary>
+      <summary>
+        <ThreadSummary collected={messages.length} total={context.filtered ? undefined : total} />
+      </summary>
       <div className="discord-thread-message-list">
         {messages.map((message) => (
           <DiscordMessage

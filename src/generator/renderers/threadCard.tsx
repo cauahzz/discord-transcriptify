@@ -1,10 +1,11 @@
 import type { Message } from 'discord.js';
 import { ThreadCard } from 'discord-message-react';
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import type { RenderMessageContext } from '..';
 import { authorOf } from '../../utils/buildProfiles';
 import { emptyMessageLabel, formatDate, threadNotice } from '../../utils/utils';
 import MessageContent from './content';
+import { Label } from './label';
 
 const PREVIEW_LENGTH = 128;
 
@@ -24,7 +25,7 @@ export function DiscordThreadCard({
   isArchived: boolean;
   last?: Message | null;
   /** said when there is no message to show */
-  fallback?: string;
+  fallback?: ReactNode;
   context: RenderMessageContext;
 }) {
   const notice = threadNotice(count, isArchived);
@@ -43,7 +44,7 @@ export function DiscordThreadCard({
       time={
         shown && (
           <time dateTime={shown.createdAt.toISOString()} data-relative-time={shown.createdAt.toISOString()}>
-            {formatDate(shown.createdAt)}
+            {formatDate(shown.createdAt, context.language?.locale)}
           </time>
         )
       }
@@ -56,9 +57,11 @@ export function DiscordThreadCard({
         />
       ) : shown ? (
         // what the client shows for any message without text, files or not
-        <em>{emptyMessageLabel(shown)}</em>
+        <em>
+          <Label name={emptyMessageLabel(shown)} />
+        </em>
       ) : (
-        (notice ?? fallback)
+        (notice && <Label name={notice} />) || fallback
       )}
     </ThreadCard>
   );

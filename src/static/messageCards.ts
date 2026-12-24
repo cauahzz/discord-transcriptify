@@ -44,8 +44,8 @@ export const messageCards = String.raw`
     const jump = document.createElement('button');
     jump.className = 'discord-transcript-result-jump';
     jump.setAttribute('type', 'button');
-    jump.setAttribute('aria-label', 'Jump to message' + (name ? ' from ' + name : ''));
-    jump.textContent = 'Jump';
+    jump.setAttribute('aria-label', name ? api.label('jumpToMessageFrom', { user: name }) : api.label('jumpToMessage'));
+    jump.textContent = api.label('jump');
     result.appendChild(jump);
     return result;
   };

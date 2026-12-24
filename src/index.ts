@@ -9,6 +9,7 @@ import {
 import { activeFeatures, resolveFeatures, type CollectContext } from './features';
 import { embedAssets } from './downloader/assets';
 import { adoptingSources, EmbeddedFiles } from './downloader/embedded';
+import { resolveLanguage } from './labels';
 import { rememberingInvites } from './utils/invites';
 import { getDefaultFilename } from './utils/filename';
 
@@ -98,7 +99,8 @@ export async function generateFromMessages<T extends ExportReturnType = ExportRe
     filtered: collectContext.filter !== undefined,
     callbacks,
     poweredBy: options.poweredBy ?? true,
-    footerText: options.footerText ?? 'Exported {number} message{s}.',
+    footerText: options.footerText ?? undefined,
+    language: resolveLanguage(options.locale ?? undefined, options.labels ?? undefined),
     favicon: options.favicon ?? 'guild',
   });
 
@@ -170,5 +172,6 @@ export default {
   generateFromMessages,
 };
 export * from './types';
+export type { TranscriptLabels } from './labels';
 export type { InviteData, ResolveInviteCallback } from './utils/invites';
 export type { ResolveTextFileCallback, TextFileData } from './utils/textFiles';

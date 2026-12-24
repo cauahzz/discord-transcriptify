@@ -456,7 +456,10 @@ const options: GenerateFromMessagesOptions<ExportReturnType.String> = {
   returnType: ExportReturnType.String,
   fetchMembers: false,
   saveThreadMessages: true,
-  footerText: 'Exported {number} message{s} · a demo of discord-transcriptify',
+  labels: {
+    en: { exportedMessages: 'Exported {count} messages · a demo of discord-transcriptify' },
+    pt: { exportedMessages: '{count} mensagens exportadas · uma demo do discord-transcriptify' },
+  },
   poweredBy: true,
   callbacks: {
     resolveChannel: (id) => client.channels.cache.get(id) ?? null,

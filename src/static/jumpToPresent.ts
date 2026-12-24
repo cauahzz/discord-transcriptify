@@ -14,7 +14,7 @@ export const enableJumpToPresent = `
   const bar = document.createElement('div');
   bar.className = 'discord-transcript-present';
   bar.innerHTML =
-    '<span>You\\'re viewing older messages</span><button type="button">Jump To Present</button>';
+    '<span>' + t.html('olderMessages') + '</span><button type="button">' + t.html('jumpToPresent') + '</button>';
 
   t.onReady(() => {
     const page = document.scrollingElement || document.documentElement;

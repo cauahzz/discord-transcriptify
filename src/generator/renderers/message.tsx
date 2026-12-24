@@ -10,6 +10,7 @@ import { MessageComponents } from './components';
 import MessageContent from './content';
 import { DiscordEmbed } from './embed';
 import { MessageInvites } from './invite';
+import { Label } from './label';
 import DiscordPoll from './poll';
 import MessageReply from './reply';
 import { DiscordSticker } from './sticker';
@@ -122,7 +123,7 @@ export default function DiscordMessage({
         isArchived={Boolean(thread.archived)}
         // what was collected is the newest message even when the cache holds an older one, or none
         last={saved?.at(-1) ?? thread.lastMessage}
-        fallback="Thread messages not saved."
+        fallback={<Label name="threadNotSaved" />}
         context={context}
       />
     );
@@ -146,7 +147,7 @@ export default function DiscordMessage({
       id={`m-${message.id}`}
       author={{
         ...authorOf(message.member, message.author, authorOptions),
-        appLabel: isCrosspost ? 'SERVER' : undefined,
+        appLabel: isCrosspost ? <Label name="crosspost" /> : undefined,
       }}
       timestamp={message.createdAt.toISOString()}
       isEdited={message.editedAt !== null}

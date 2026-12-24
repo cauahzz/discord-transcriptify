@@ -47,24 +47,19 @@ export const enableMessageSearch = String.raw`
     '</svg>';
 
   const CONTENTS = ['image', 'video', 'link', 'file', 'embed', 'sound', 'poll', 'sticker', 'forward'];
-  // the operators in the order the client lists them; the ones without a title are only in the dialog
-  const FILTERS = {
-    from: { title: 'From a specific user', hint: 'user', heading: 'From user' },
-    in: { title: 'Sent in a specific channel', hint: 'channel', heading: 'In channel' },
-    has: { title: 'Includes a specific type of data', hint: 'link, embed or file', heading: 'Message contains' },
-    mentions: { title: 'Mentions a specific user', hint: 'user', heading: 'Mentions user' },
-    before: { heading: 'Sent before' },
-    during: { heading: 'Sent on' },
-    after: { heading: 'Sent after' },
-    between: { heading: 'Sent between' },
-    authorType: { heading: 'Author type' },
-    pinned: { heading: 'Pinned' },
-  };
+  // the operators in the order the client lists them; the ones that are not suggested are only in the dialog
+  const FILTERS = ['from', 'in', 'has', 'mentions', 'before', 'during', 'after', 'between', 'authorType', 'pinned'];
+  const SUGGESTED = ['from', 'in', 'has', 'mentions'];
   const DATES = ['before', 'during', 'after', 'between'];
-  const SORTS = { newest: 'Newest', oldest: 'Oldest', relevant: 'Most relevant' };
-  const keyOf = (name) => Object.keys(FILTERS).find((key) => key.toLowerCase() === name.toLowerCase());
+  const SORTS = ['newest', 'oldest', 'relevant'];
+  // the labels of a filter, of a kind of content and of a sort are named after it, as headingFrom is
+  const nameOf = (kind, key) => kind + key.charAt(0).toUpperCase() + key.slice(1);
+  const labelFor = (kind, key) => t.label(nameOf(kind, key));
+  const htmlFor = (kind, key) => t.html(nameOf(kind, key));
+  // an operator is known in the language of the page and, for who knows the client in English, in English
+  const keyOf = (name) =>
+    FILTERS.find((key) => fold(key) === fold(name)) || FILTERS.find((key) => fold(labelFor('operator', key)) === fold(name));
 
-  const header = document.querySelector('.discord-transcript-header-bar');
   let index = { users: {}, threads: {}, messages: {} };
   let channelName = 'transcript';
   let chips = [];
@@ -214,16 +209,16 @@ export const enableMessageSearch = String.raw`
 
   const shell = element('discord-transcript-search-shell');
   shell.innerHTML =
-    '<button class="discord-transcript-search-toggle" type="button" aria-label="Search" aria-expanded="false">' +
+    '<button class="discord-transcript-search-toggle" type="button" aria-label="' + t.html('search') + '" aria-expanded="false">' +
     glyph('search') +
     '</button><div class="discord-transcript-search" role="search">' +
     '<div class="discord-transcript-search-bar"><div class="discord-transcript-search-field">' +
     '<span class="discord-transcript-search-chips"></span>' +
-    '<input class="discord-transcript-search-input" type="text" role="combobox" aria-label="Search messages" aria-autocomplete="list" aria-expanded="false" aria-controls="discord-transcript-search-options" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />' +
-    '</div><button class="discord-transcript-search-clear" type="button" aria-label="Search">' +
+    '<input class="discord-transcript-search-input" type="text" role="combobox" aria-label="' + t.html('searchMessages') + '" aria-autocomplete="list" aria-expanded="false" aria-controls="discord-transcript-search-options" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />' +
+    '</div><button class="discord-transcript-search-clear" type="button" aria-label="' + t.html('search') + '">' +
     glyph('search', 16) +
     '</button></div>' +
-    '<div class="discord-transcript-search-popout"><div id="discord-transcript-search-options" role="listbox" aria-label="Search suggestions"></div></div></div>';
+    '<div class="discord-transcript-search-popout"><div id="discord-transcript-search-options" role="listbox" aria-label="' + t.html('searchSuggestions') + '"></div></div></div>';
   const toggle = shell.querySelector('.discord-transcript-search-toggle');
   const box = shell.querySelector('.discord-transcript-search-bar');
   const field = shell.querySelector('.discord-transcript-search-field');
@@ -236,18 +231,19 @@ export const enableMessageSearch = String.raw`
 
   const dayLabel = (day) => {
     const [year, month, date] = day.split('-').map(Number);
-    return new Date(year, month - 1, date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return new Date(year, month - 1, date).toLocaleDateString(t.locale, { year: 'numeric', month: 'short', day: 'numeric' });
   };
+  const threadName = (id) => index.threads[id] || t.label('thread');
   const labelOf = (chip) => {
     if (chip.key === 'from' || chip.key === 'mentions') return (index.users[chip.value] || {}).name || chip.value;
-    if (chip.key === 'in') return chip.value ? index.threads[chip.value] || chip.value : channelName;
+    if (chip.key === 'in') return chip.value ? threadName(chip.value) : channelName;
     if (chip.key === 'between') return chip.value.split('..').map(dayLabel).join(' \u2013 ');
     if (DATES.includes(chip.key)) return dayLabel(chip.value);
-    return chip.value;
+    return labelFor('value', chip.value);
   };
   const chipHtml = (chip) =>
     '<span class="discord-transcript-search-chip"><b>' +
-    chip.key +
+    htmlFor('operator', chip.key) +
     ':</b> ' +
     t.escapeHtml(labelOf(chip)) +
     '</span>';
@@ -258,13 +254,13 @@ export const enableMessageSearch = String.raw`
     chipList.innerHTML =
       chips.map(chipHtml).join('') +
       (pending && rest ? '<span class="discord-transcript-search-words">' + t.escapeHtml(rest) + '</span>' : '') +
-      (pending ? '<span class="discord-transcript-search-chip"><b>' + pending + ':</b></span>' : '');
+      (pending ? '<span class="discord-transcript-search-chip"><b>' + htmlFor('operator', pending) + ':</b></span>' : '');
     const empty = isEmpty();
-    input.setAttribute('placeholder', empty ? 'Search ' + channelName : '');
+    input.setAttribute('placeholder', empty ? t.label('searchIn', { channel: channelName }) : '');
     const name = empty ? 'search' : 'close';
     if (clearButton.getAttribute('data-glyph') !== name) {
       clearButton.setAttribute('data-glyph', name);
-      clearButton.setAttribute('aria-label', empty ? 'Search' : 'Clear search');
+      clearButton.setAttribute('aria-label', t.label(empty ? 'search' : 'clearSearch'));
       clearButton.innerHTML = glyph(name, 16);
     }
     // the end of a long query is where the reader is typing
@@ -283,11 +279,15 @@ export const enableMessageSearch = String.raw`
   const channels = (text) => {
     const query = fold(text.trim().replace(/^#/, ''));
     return [{ value: '', label: channelName }]
-      .concat(Object.keys(index.threads).map((id) => ({ value: id, label: index.threads[id] })))
+      .concat(Object.keys(index.threads).map((id) => ({ value: id, label: threadName(id) })))
       .filter((channel) => fold(channel.label).includes(query));
   };
   const hasThreads = () => Object.keys(index.threads).length > 0;
-  const starting = (values, text) => values.filter((value) => value.startsWith(fold(text.trim())));
+  // known by its name in the language of the page, and by the one it has in the client in English
+  const starting = (values, text) =>
+    values
+      .map((value) => ({ value, label: labelFor('value', value) }))
+      .filter((entry) => [entry.label, entry.value].some((name) => fold(name).startsWith(fold(text.trim()))));
 
   // the values an operator can take that match what is typed: { value, html }
   const valuesOf = (key, text) => {
@@ -308,10 +308,10 @@ export const enableMessageSearch = String.raw`
     if (key === 'in') {
       return channels(text).map((channel) => ({ value: channel.value, label: channel.label, html: row(glyph(channel.value ? 'thread' : 'in'), channel.label) }));
     }
-    if (key === 'has') return starting(CONTENTS, text).map((value) => ({ value, label: value, html: row(glyph(value), value) }));
-    if (key === 'pinned') return starting(['true', 'false'], text).map((value) => ({ value, label: value, html: row('', value) }));
+    if (key === 'has') return starting(CONTENTS, text).map((entry) => ({ ...entry, html: row(glyph(entry.value), entry.label) }));
+    if (key === 'pinned') return starting(['true', 'false'], text).map((entry) => ({ ...entry, html: row('', entry.label) }));
     if (key === 'authorType') {
-      return starting(['user', 'bot', 'webhook'], text).map((value) => ({ value, label: value, html: row(glyph('from'), value) }));
+      return starting(['user', 'bot', 'webhook'], text).map((entry) => ({ ...entry, html: row(glyph('from'), entry.label) }));
     }
     if (key === 'between') return [];
     // a day without a message would find nothing, or the same as the next one
@@ -336,7 +336,7 @@ export const enableMessageSearch = String.raw`
     Boolean(entry) &&
     typeof entry.text === 'string' &&
     Array.isArray(entry.chips) &&
-    entry.chips.every((chip) => chip && Object.keys(FILTERS).includes(chip.key) && typeof chip.value === 'string');
+    entry.chips.every((chip) => chip && FILTERS.includes(chip.key) && typeof chip.value === 'string');
   const saveHistory = (entries) => {
     memory = entries.slice(0, HISTORY_SIZE);
     try {
@@ -369,11 +369,11 @@ export const enableMessageSearch = String.raw`
     html:
       glyph(key) +
       '<span class="discord-transcript-search-option-copy"><span class="discord-transcript-search-option-title">' +
-      FILTERS[key].title +
+      htmlFor('title', key) +
       '</span><span class="discord-transcript-search-option-note"><b>' +
-      key +
+      htmlFor('operator', key) +
       ':</b> ' +
-      FILTERS[key].hint +
+      htmlFor('hint', key) +
       '</span></span>',
     run: () => startFilter(key),
   });
@@ -384,7 +384,7 @@ export const enableMessageSearch = String.raw`
       t.avatar('discord-transcript-search-avatar', { author: user.name, avatar: user.avatar }) +
       t.escapeHtml(user.name) +
       '</span><span class="discord-transcript-search-option-note"><b>' +
-      key +
+      htmlFor('operator', key) +
       ':</b> ' +
       t.escapeHtml(user.username) +
       '</span></span>',
@@ -402,44 +402,44 @@ export const enableMessageSearch = String.raw`
       const key = pending;
       const values = valuesOf(key, text).slice(0, key === 'has' ? CONTENTS.length : MAX_OPTIONS);
       groups.push({
-        heading: FILTERS[key].heading,
+        heading: nameOf('heading', key),
         rows: values.map((entry) => ({ html: entry.html, run: () => addChip(key, entry.value) })),
-        empty: DATES.includes(key) ? 'Type a date, such as 2026-01-31' : 'No matches',
+        empty: DATES.includes(key) ? t.html('typeDate', { date: '2026-01-31' }) : t.html('noMatches'),
       });
     } else {
       const typed = text.trim();
-      const operators = Object.keys(FILTERS).filter((key) => FILTERS[key].title && (key !== 'in' || hasThreads()));
+      const operators = SUGGESTED.filter((key) => key !== 'in' || hasThreads());
       const suggested = [];
       if (typed && !messageIdIn(typed)) {
         const users = people(typed).slice(0, MAX_PEOPLE);
-        suggested.push({ heading: FILTERS.from.heading, rows: users.map(personRow('from')) });
-        suggested.push({ heading: FILTERS.mentions.heading, rows: users.map(personRow('mentions')) });
+        suggested.push({ heading: 'headingFrom', rows: users.map(personRow('from')) });
+        suggested.push({ heading: 'headingMentions', rows: users.map(personRow('mentions')) });
         if (hasThreads()) {
           suggested.push({
-            heading: FILTERS.in.heading,
+            heading: 'headingIn',
             rows: channels(typed)
               .slice(0, MAX_PEOPLE)
-              .map((channel) => plainRow(channel.value ? 'thread' : 'in', 'in: <b>' + t.escapeHtml(channel.label) + '</b>', () => addChip('in', channel.value))),
+              .map((channel) => plainRow(channel.value ? 'thread' : 'in', htmlFor('operator', 'in') + ': <b>' + t.escapeHtml(channel.label) + '</b>', () => addChip('in', channel.value))),
           });
         }
       }
       const named = suggested.filter((group) => group.rows.length > 0);
       if (typed || chips.length > 0) {
-        const label = 'Search for ' + chips.map(chipHtml).join(' ') + ' <b>' + t.escapeHtml(typed) + '</b>';
-        const first = { rows: [plainRow('search', label, () => submit())] };
-        if (named.length > 0) first.rows.push(plainRow('filters', 'Add search filters', () => openFilters()));
+        const query = chips.map(chipHtml).join(' ') + ' <b>' + t.escapeHtml(typed) + '</b>';
+        const first = { rows: [plainRow('search', t.html('searchFor', { query }), () => submit())] };
+        if (named.length > 0) first.rows.push(plainRow('filters', t.html('addSearchFilters'), () => openFilters()));
         groups.push(first);
       }
       if (named.length > 0) {
         groups.push(...named);
       } else {
         groups.push({
-          heading: 'Filters',
+          heading: 'filters',
           rows: operators.map(operatorRow).concat([
             {
               html:
                 glyph('filters') +
-                '<span class="discord-transcript-search-option-copy"><span class="discord-transcript-search-option-title">More filters</span><span class="discord-transcript-search-option-note">dates, author type and more</span></span>',
+                '<span class="discord-transcript-search-option-copy"><span class="discord-transcript-search-option-title">' + t.html('moreFilters') + '</span><span class="discord-transcript-search-option-note">' + t.html('moreFiltersHint') + '</span></span>',
               run: () => openFilters(),
             },
           ]),
@@ -447,7 +447,7 @@ export const enableMessageSearch = String.raw`
       }
       if (isEmpty() && memory.length > 0) {
         groups.push({
-          heading: 'History',
+          heading: 'searchHistory',
           clear: true,
           rows: memory.map((entry) =>
             plainRow('search', entry.chips.map(chipHtml).join(' ') + ' ' + t.escapeHtml(entry.text), () => {
@@ -472,9 +472,9 @@ export const enableMessageSearch = String.raw`
           '<div class="discord-transcript-search-group" role="group">' +
           (group.heading
             ? '<div class="discord-transcript-search-heading">' +
-              group.heading +
+              t.html(group.heading) +
               (group.clear
-                ? '<button class="discord-transcript-search-forget" type="button" tabindex="-1" aria-label="Clear search history">' + glyph('trash', 16) + '</button>'
+                ? '<button class="discord-transcript-search-forget" type="button" tabindex="-1" aria-label="' + t.html('clearSearchHistory') + '">' + glyph('trash', 16) + '</button>'
                 : '') +
               '</div>'
             : '') +
@@ -534,17 +534,23 @@ export const enableMessageSearch = String.raw`
       const user = people(plain).find((other) => fold(other.name) === plain || fold(other.username) === plain);
       return user ? user.id : null;
     }
-    const exact = valuesOf(key, plain).find((entry) => fold(entry.label) === plain);
+    const exact = valuesOf(key, plain).find((entry) => [entry.label, entry.value].some((name) => fold(name) === plain));
     return exact ? exact.value : null;
+  };
+
+  // how an operator is written back in the box, in words that are read as the same one again
+  const typedAs = (key) => {
+    const name = labelFor('operator', key);
+    return /^\p{L}+$/u.test(name) && keyOf(name) === key ? name : key;
   };
 
   // operators that were typed or pasted whole
   const absorb = () => {
-    const text = pending ? (rest + ' ' + pending + ':' + (/\s/.test(input.value.trim()) ? '"' + input.value.trim() + '"' : input.value.trim())).trim() : input.value;
+    const text = pending ? (rest + ' ' + typedAs(pending) + ':' + (/\s/.test(input.value.trim()) ? '"' + input.value.trim() + '"' : input.value.trim())).trim() : input.value;
     pending = null;
     rest = '';
     input.value = text
-      .replace(/(^|\s)([a-z]+):\s*(?:"([^"]+)"|(\S+))/gi, (whole, space, name, quoted, word) => {
+      .replace(/(^|\s)(\p{L}+):\s*(?:"([^"]+)"|(\S+))/giu, (whole, space, name, quoted, word) => {
         const key = keyOf(name);
         const value = key ? resolve(key, quoted || word) : null;
         if (value === null) return whole;
@@ -583,17 +589,17 @@ export const enableMessageSearch = String.raw`
   /* the results */
 
   const panel = element('discord-transcript-results', 'section');
-  panel.setAttribute('aria-label', 'Search results');
+  panel.setAttribute('aria-label', t.label('searchResults'));
   panel.innerHTML =
     '<header class="discord-transcript-results-header"><span class="discord-transcript-results-count" role="status"></span>' +
     '<button class="discord-transcript-results-tool" type="button" data-results="filters"></button>' +
     '<div class="discord-transcript-results-sort"><button class="discord-transcript-results-tool" type="button" data-results="sort" aria-haspopup="true" aria-expanded="false">' +
     glyph('sort', 16) +
-    'Sort</button><div class="discord-transcript-results-menu" role="menu">' +
-    Object.keys(SORTS)
-      .map((key) => '<button type="button" role="menuitemradio" data-sort="' + key + '">' + SORTS[key] + '<i></i></button>')
+    t.html('sort') + '</button><div class="discord-transcript-results-menu" role="menu">' +
+    SORTS
+      .map((key) => '<button type="button" role="menuitemradio" data-sort="' + key + '">' + htmlFor('sort', key) + '<i></i></button>')
       .join('') +
-    '</div></div></header><div class="discord-transcript-results-body"></div><nav class="discord-transcript-results-pages" aria-label="Pages of results"></nav>';
+    '</div></div></header><div class="discord-transcript-results-body"></div><nav class="discord-transcript-results-pages" aria-label="' + t.html('resultPages') + '"></nav>';
   const count = panel.querySelector('.discord-transcript-results-count');
   const body = panel.querySelector('.discord-transcript-results-body');
   const pages = panel.querySelector('.discord-transcript-results-pages');
@@ -665,20 +671,20 @@ export const enableMessageSearch = String.raw`
     const last = Math.max(0, Math.ceil(all.length / PAGE_SIZE) - 1);
     page = Math.min(page, last);
     shown = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-    count.textContent = all.length === 0 ? 'No results' : all.length.toLocaleString() + (all.length === 1 ? ' result' : ' results');
+    count.textContent = all.length === 0 ? t.label('noResults') : t.label(all.length === 1 ? 'result' : 'results', { count: all.length });
     const filters = found.query.chips.length;
-    filtersButton.innerHTML = glyph('filters', 16) + 'Filters' + (filters > 0 ? ' (' + filters + ')' : '');
+    filtersButton.innerHTML = glyph('filters', 16) + (filters > 0 ? t.html('filtersCount', { count: filters }) : t.html('filters'));
 
     body.innerHTML = '';
     if (all.length === 0) {
       body.innerHTML =
-        '<div class="discord-transcript-results-empty">' + glyph('search', 96) + '<p>We searched far and wide. Unfortunately, no results were found.</p></div>';
+        '<div class="discord-transcript-results-empty">' + glyph('search', 96) + '<p>' + t.html('nothingFound') + '</p></div>';
     }
     let place = null;
     shown.forEach((message, at) => {
       if (message.thread !== place) {
         place = message.thread;
-        body.appendChild(t.place(place ? index.threads[place] || 'Thread' : channelName, Boolean(place)));
+        body.appendChild(t.place(place ? threadName(place) : channelName, Boolean(place)));
       }
       body.appendChild(cardOf(message, at));
     });
@@ -692,14 +698,14 @@ export const enableMessageSearch = String.raw`
     pages.innerHTML =
       last === 0
         ? ''
-        : button('<span class="is-back">' + glyph('chevron', 16) + '</span>Back', page - 1, page === 0 ? ' disabled' : '') +
+        : button('<span class="is-back">' + glyph('chevron', 16) + '</span>' + t.html('back'), page - 1, page === 0 ? ' disabled' : '') +
           numbers
             .map((at, position) => {
               const gap = position > 0 && at - numbers[position - 1] > 1 ? '<span>\u2026</span>' : '';
-              return gap + button(String(at + 1), at, ' class="is-number"' + (at === page ? ' aria-current="page"' : '') + ' aria-label="Page ' + (at + 1) + '"');
+              return gap + button(String(at + 1), at, ' class="is-number"' + (at === page ? ' aria-current="page"' : '') + ' aria-label="' + t.html('page', { page: at + 1 }) + '"');
             })
             .join('') +
-          button('Next<span class="is-next">' + glyph('chevron', 16) + '</span>', page + 1, page === last ? ' disabled' : '');
+          button(t.html('next') + '<span class="is-next">' + glyph('chevron', 16) + '</span>', page + 1, page === last ? ' disabled' : '');
   };
 
   const jumpTo = (card) => {
@@ -771,10 +777,10 @@ export const enableMessageSearch = String.raw`
   const dialog = element('discord-transcript-filters-backdrop');
   dialog.innerHTML =
     '<div class="discord-transcript-filters" role="dialog" aria-modal="true" aria-labelledby="discord-transcript-filters-title">' +
-    '<header><h1 id="discord-transcript-filters-title">Filters</h1><button type="button" data-filters="close" aria-label="Close">' +
+    '<header><h1 id="discord-transcript-filters-title">' + t.html('filters') + '</h1><button type="button" data-filters="close" aria-label="' + t.html('close') + '">' +
     glyph('close', 24) +
     '</button></header><div class="discord-transcript-filters-body"></div>' +
-    '<footer><button type="button" class="is-link" data-filters="clear"></button><button type="button" class="is-secondary" data-filters="close">Cancel</button><button type="button" class="is-primary" data-filters="apply">Apply Filters</button></footer></div>';
+    '<footer><button type="button" class="is-link" data-filters="clear"></button><button type="button" class="is-secondary" data-filters="close">' + t.html('cancel') + '</button><button type="button" class="is-primary" data-filters="apply">' + t.html('applyFilters') + '</button></footer></div>';
   const form = dialog.querySelector('.discord-transcript-filters-body');
   const clearFilters = dialog.querySelector('[data-filters="clear"]');
   let draft = [];
@@ -783,15 +789,9 @@ export const enableMessageSearch = String.raw`
   let previousOverflow = '';
 
   const pickers = () =>
-    [
-      { key: 'from', label: 'From', note: 'Sent by one of the selected users', placeholder: 'Any user' },
-      { key: 'in', label: 'In', note: 'Sent in one of the selected channels', placeholder: 'Any channel' },
-      { key: 'has', label: 'Contains', note: 'Includes one of the selected types of data', placeholder: 'Any content' },
-      { key: 'mentions', label: 'Mentions', note: 'Mentions one of the selected users', placeholder: 'Any user' },
-      { key: 'dates' },
-      { key: 'authorType', label: 'Author type', note: 'Sent by one of the selected types of author', placeholder: 'Any type' },
-      { key: 'pinned', label: 'Pinned', note: 'Whether the message is pinned or not', placeholder: 'Either', single: true },
-    ].filter((entry) => entry.key !== 'in' || hasThreads());
+    ['from', 'in', 'has', 'mentions', 'dates', 'authorType', 'pinned']
+      .filter((key) => key !== 'in' || hasThreads())
+      .map((key) => ({ key, single: key === 'pinned' }));
 
   const isPicked = (key, value) => draft.some((chip) => chip.key === key && chip.value === value);
 
@@ -802,11 +802,11 @@ export const enableMessageSearch = String.raw`
       .filter((chip) => chip.key === picker.key)
       .map(
         (chip) =>
-          '<button type="button" data-remove="' + t.escapeHtml(chip.value) + '" aria-label="Remove ' + t.escapeHtml(labelOf(chip)) + '">' +
+          '<button type="button" data-remove="' + t.escapeHtml(chip.value) + '" aria-label="' + t.html('removeFilter', { filter: t.escapeHtml(labelOf(chip)) }) + '">' +
           t.escapeHtml(labelOf(chip)) + glyph('close', 12) + '</button>'
       )
       .join('');
-    search.setAttribute('placeholder', draft.some((chip) => chip.key === picker.key) ? '' : picker.placeholder);
+    search.setAttribute('placeholder', draft.some((chip) => chip.key === picker.key) ? '' : labelFor('any', picker.key));
     const values = valuesOf(picker.key, search.value);
     node.querySelector('.discord-transcript-filters-menu').innerHTML =
       values
@@ -815,7 +815,7 @@ export const enableMessageSearch = String.raw`
             '<button type="button" tabindex="-1" role="option" aria-selected="' + isPicked(picker.key, entry.value) + '" data-value="' + t.escapeHtml(entry.value) + '">' +
             entry.html + '<i></i></button>'
         )
-        .join('') || '<div class="discord-transcript-search-none">No matches</div>';
+        .join('') || '<div class="discord-transcript-search-none">' + t.html('noMatches') + '</div>';
   };
 
   const drawDates = () => {
@@ -823,14 +823,14 @@ export const enableMessageSearch = String.raw`
     node.querySelector('.discord-transcript-filters-dates').innerHTML = dates
       .map((date, at) => {
         const day = (name, value) =>
-          '<input type="date" data-day="' + name + '" value="' + value + '" aria-label="' + (name === 'last' ? 'Last day' : 'Date') + '" />';
+          '<input type="date" data-day="' + name + '" value="' + value + '" aria-label="' + t.html(name === 'last' ? 'lastDay' : 'date') + '" />';
         return (
-          '<div class="discord-transcript-filters-date" data-date="' + at + '"><select aria-label="When">' +
-          [['before', 'Before'], ['during', 'On'], ['after', 'After'], ['between', 'Between']]
-            .map(([key, label]) => '<option value="' + key + '"' + (key === date.key ? ' selected' : '') + '>' + label + '</option>')
+          '<div class="discord-transcript-filters-date" data-date="' + at + '"><select aria-label="' + t.html('dateKind') + '">' +
+          DATES
+            .map((key) => '<option value="' + key + '"' + (key === date.key ? ' selected' : '') + '>' + htmlFor('date', key) + '</option>')
             .join('') +
           '</select><span>' + day('first', date.first) + (date.key === 'between' ? day('last', date.last) : '') +
-          '</span><button type="button" data-drop-date aria-label="Remove date">' + glyph('trash') + '</button></div>'
+          '</span><button type="button" data-drop-date aria-label="' + t.html('removeDate') + '">' + glyph('trash') + '</button></div>'
         );
       })
       .join('');
@@ -843,7 +843,7 @@ export const enableMessageSearch = String.raw`
 
   const drawFooter = () => {
     const total = draft.length + dates.length;
-    clearFilters.textContent = 'Clear filters' + (total > 0 ? ' (' + total + ')' : '');
+    clearFilters.textContent = total > 0 ? t.label('clearFiltersCount', { count: total }) : t.label('clearFilters');
     clearFilters.disabled = total === 0;
   };
 
@@ -851,11 +851,11 @@ export const enableMessageSearch = String.raw`
     form.innerHTML = pickers()
       .map((picker) =>
         picker.key === 'dates'
-          ? '<div class="discord-transcript-filters-field" data-picker="dates"><h2>Date</h2><p>When the message was sent</p><div class="discord-transcript-filters-dates"></div><button type="button" class="is-secondary" data-add-date>' + glyph('plus', 16) + 'Add date</button></div>'
-          : '<div class="discord-transcript-filters-field" data-picker="' + picker.key + '"><h2>' + picker.label + '</h2><p>' + picker.note +
+          ? '<div class="discord-transcript-filters-field" data-picker="dates"><h2>' + t.html('date') + '</h2><p>' + t.html('dateNote') + '</p><div class="discord-transcript-filters-dates"></div><button type="button" class="is-secondary" data-add-date>' + glyph('plus', 16) + t.html('addDate') + '</button></div>'
+          : '<div class="discord-transcript-filters-field" data-picker="' + picker.key + '"><h2>' + htmlFor('field', picker.key) + '</h2><p>' + htmlFor('note', picker.key) +
             '</p><div class="discord-transcript-filters-box"><span class="discord-transcript-filters-picked"></span><input type="text" role="combobox" aria-expanded="false" aria-label="' +
-            picker.label + '" autocomplete="off" spellcheck="false" />' + glyph('chevron') +
-            '</div><div class="discord-transcript-filters-menu" role="listbox" aria-multiselectable="' + !picker.single + '" aria-label="' + picker.label + '"></div></div>'
+            htmlFor('field', picker.key) + '" autocomplete="off" spellcheck="false" />' + glyph('chevron') +
+            '</div><div class="discord-transcript-filters-menu" role="listbox" aria-multiselectable="' + !picker.single + '" aria-label="' + htmlFor('field', picker.key) + '"></div></div>'
       )
       .join('');
     pickers().forEach((picker) => (picker.key === 'dates' ? drawDates() : drawPicker(picker)));
@@ -1026,7 +1026,7 @@ export const enableMessageSearch = String.raw`
   };
 
   input.addEventListener('input', () => {
-    const operator = !pending && input.value.match(/(^|\s)([a-z]+):$/i);
+    const operator = !pending && input.value.match(/(^|\s)(\p{L}+):$/iu);
     const key = operator && keyOf(operator[2]);
     if (key) {
       rest = input.value.slice(0, operator.index).trim();
@@ -1123,6 +1123,7 @@ export const enableMessageSearch = String.raw`
   t.onReady(() => {
     const data = document.querySelector('.discord-transcript-search-index');
     if (data) index = JSON.parse(data.textContent);
+    const header = document.querySelector('.discord-transcript-header-bar');
     channelName = (header && header.getAttribute('data-channel-name')) || document.title || 'transcript';
     loadHistory();
     (document.querySelector('.discord-transcript-header-search-slot') || document.body).appendChild(shell);

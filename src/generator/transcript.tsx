@@ -1,10 +1,12 @@
 import { ChannelType, type Channel } from 'discord.js';
-import { styles } from 'discord-message-react';
-import React from 'react';
+import { DiscordProvider, styles, useLabelAttributes } from 'discord-message-react';
+import React, { type ReactNode } from 'react';
 import type { RenderMessageContext } from '.';
 import MessageContent from './renderers/content';
+import { Label, type LabelName } from './renderers/label';
 import DiscordMessage from './renderers/message';
 import { globalStyles } from './renderers/components/styles';
+import { PAGE_LABELS } from '../labels';
 import { buildMemberGroups } from '../utils/memberGroups';
 import { findContinuations } from '../utils/messageGroups';
 import { buildProfileCards } from '../utils/profileCards';
@@ -23,9 +25,20 @@ const TOOL_PINS =
 const TOOL_MEMBERS =
   'M14.5 8a3 3 0 1 0-2.7-4.3c-.2.4.06.86.44 1.12a5 5 0 0 1 2.14 3.08c.01.06.06.1.12.1ZM18.44 17.27c.15.43.54.73 1 .73h1.06c.83 0 1.5-.67 1.5-1.5a7.5 7.5 0 0 0-6.5-7.43c-.55-.08-.99.38-1.1.92-.06.3-.15.6-.26.87-.23.58-.05 1.3.47 1.63a9.53 9.53 0 0 1 3.83 4.78ZM12.5 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2 20.5a7.5 7.5 0 0 1 15 0c0 .83-.67 1.5-1.5 1.5a.2.2 0 0 1-.2-.16c-.2-.96-.56-1.87-.88-2.54-.1-.23-.42-.15-.42.1v2.1a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-2.1c0-.25-.31-.33-.42-.1-.32.67-.67 1.58-.88 2.54a.2.2 0 0 1-.2.16A1.5 1.5 0 0 1 2 20.5Z';
 
+/** Without a name when it is of someone who is not known. */
 function channelName(channel: Channel) {
   if (!channel.isDMBased()) return channel.name;
-  return channel.type === ChannelType.DM ? (channel.recipient?.tag ?? 'Unknown Recipient') : 'Unknown Recipient';
+  return channel.type === ChannelType.DM ? channel.recipient?.tag : undefined;
+}
+
+function HeaderBar({ name, url, children }: { name?: string; url?: string; children: ReactNode }) {
+  const labels = useLabelAttributes({ 'data-channel-name': name ? undefined : 'unknownRecipient' });
+  // the search script reads the channel name from here for its placeholder
+  return (
+    <div className="discord-transcript-header-bar" data-channel-name={name} {...labels} data-channel-url={url}>
+      {children}
+    </div>
+  );
 }
 
 function HeaderChannelGlyph({ channel }: { channel: Channel }) {
@@ -77,17 +90,17 @@ function HeaderTool({
   action,
   hideOnMobile = false,
 }: {
-  label: string;
+  label: LabelName;
   path: string;
   action: string;
   hideOnMobile?: boolean;
 }) {
+  const labels = useLabelAttributes({ 'aria-label': label, title: label });
   return (
     <button
       type="button"
       className={`discord-transcript-header-tool${hideOnMobile ? ' discord-transcript-header-tool--hide-mobile' : ''}`}
-      aria-label={label}
-      title={label}
+      {...labels}
       aria-expanded="false"
       data-transcript-action={action}
     >
@@ -102,7 +115,13 @@ function HeaderTool({
  * The core transcript component.
  * The scripts of its features expect window.$discordMessage.profiles, which the page around it sets.
  */
-export default async function DiscordMessages({ messages, channel, callbacks, ...options }: RenderMessageContext) {
+export default async function DiscordMessages({
+  messages,
+  channel,
+  callbacks,
+  language,
+  ...options
+}: RenderMessageContext) {
   const { uiPinnedMessages, uiMemberList, uiSearch, uiThreadModal, uiMessageActions, uiProfileCards } =
     options.features;
   // the list of threads opens them in the dialog, so it needs both the script and something saved
@@ -110,121 +129,132 @@ export default async function DiscordMessages({ messages, channel, callbacks, ..
   const savedThreads = options.features.threadMessages.enabled ? options.threads : undefined;
   const continuations = findContinuations(messages);
   const name = channelName(channel);
+  const count = messages.length;
+  const context = { messages, channel, callbacks, language, ...options };
 
   return (
-    <main className="discord-transcript">
-      <style dangerouslySetInnerHTML={{ __html: styles + globalStyles }} />
-      {/* the search script reads the channel name from here for its placeholder */}
-      <div
-        className="discord-transcript-header-bar"
-        data-channel-name={name}
-        data-channel-url={
-          uiMessageActions.enabled
-            ? `https://discord.com/channels/${channel.isDMBased() ? '@me' : channel.guild.id}/${channel.id}`
-            : undefined
-        }
-      >
-        <div className="discord-transcript-header-main">
-          <HeaderServerIcon channel={channel} />
-          <span className="discord-transcript-header-guild">
-            {channel.isDMBased() ? 'Direct Messages' : channel.guild.name}
-          </span>
-          <HeaderChannelGlyph channel={channel} />
-          <div className="discord-transcript-header-copy">
-            <span className="discord-transcript-header-title">{name}</span>
-            <span className="discord-transcript-header-separator" aria-hidden="true">
-              -
+    // on its own it has no script that reads the marks, and the provider around it may have the rest of the labels
+    <DiscordProvider
+      labels={language?.labels ?? PAGE_LABELS}
+      locale={language?.locale}
+      markLabels={language && !language.locale}
+    >
+      <main className="discord-transcript">
+        <style dangerouslySetInnerHTML={{ __html: styles + globalStyles }} />
+        <HeaderBar
+          name={name}
+          url={
+            uiMessageActions.enabled
+              ? `https://discord.com/channels/${channel.isDMBased() ? '@me' : channel.guild.id}/${channel.id}`
+              : undefined
+          }
+        >
+          <div className="discord-transcript-header-main">
+            <HeaderServerIcon channel={channel} />
+            <span className="discord-transcript-header-guild">
+              {channel.isDMBased() ? <Label name="directMessages" /> : channel.guild.name}
             </span>
-            <span className="discord-transcript-header-topic">
-              {channel.isThread() ? (
-                `Thread channel in ${channel.parent?.name ?? 'Unknown Channel'}`
-              ) : channel.isDMBased() ? (
-                `Direct Messages`
-              ) : channel.isVoiceBased() ? (
-                `Voice Text Channel for ${channel.name}`
-              ) : channel.type === ChannelType.GuildCategory ? (
-                `Category Channel`
-              ) : 'topic' in channel && channel.topic ? (
-                <MessageContent
-                  content={channel.topic}
-                  context={{ messages, channel, callbacks, ...options }}
-                  mode="reply"
-                />
-              ) : (
-                `This is the start of #${channel.name} channel.`
-              )}
-            </span>
-          </div>
-        </div>
-        {(showThreads || uiPinnedMessages.enabled || uiMemberList.enabled || uiSearch.enabled) && (
-          <div className="discord-transcript-header-tools">
-            {showThreads && (
-              <div className="discord-transcript-threads-anchor">
-                <HeaderTool label="Threads" action="threads" path={GLYPH_THREAD} />
-              </div>
-            )}
-            {uiPinnedMessages.enabled && (
-              <div className="discord-transcript-pins-anchor">
-                <HeaderTool label="Pinned Messages" action="pins" path={TOOL_PINS} />
-              </div>
-            )}
-            {uiMemberList.enabled && <HeaderTool label="Members" action="members" path={TOOL_MEMBERS} />}
-            {uiSearch.enabled && <div className="discord-transcript-header-search-slot" />}
-          </div>
-        )}
-      </div>
-      {uiSearch.enabled && (
-        <script
-          type="application/json"
-          className="discord-transcript-search-index"
-          dangerouslySetInnerHTML={{
-            __html: serializeForScript(buildSearchIndex(messages, savedThreads)),
-          }}
-        />
-      )}
-      {uiMemberList.enabled && (
-        <script
-          type="application/json"
-          className="discord-transcript-member-groups"
-          dangerouslySetInnerHTML={{
-            __html: serializeForScript(buildMemberGroups(messages, savedThreads)),
-          }}
-        />
-      )}
-      {uiProfileCards.enabled && (
-        <script
-          type="application/json"
-          className="discord-transcript-profile-cards"
-          dangerouslySetInnerHTML={{
-            __html: serializeForScript(buildProfileCards(messages, savedThreads)),
-          }}
-        />
-      )}
-      {messages.map((message) => (
-        <DiscordMessage
-          message={message}
-          context={{ messages, channel, callbacks, ...options }}
-          isContinuation={continuations.has(message)}
-          key={message.id}
-        />
-      ))}
-      <footer className="discord-transcript-footer">
-        <span className="discord-transcript-footer-pill">
-          {options.footerText
-            ? options.footerText
-                .replaceAll('{number}', messages.length.toString())
-                .replaceAll('{s}', messages.length > 1 ? 's' : '')
-            : `Exported ${messages.length} message${messages.length > 1 ? 's' : ''}.`}
-          {options.poweredBy ? (
-            <>
-              <span className="discord-transcript-footer-pill-separator"> | </span>
-              <span className="discord-transcript-footer-powered">
-                Powered by <a href="https://github.com/cauahzz/discord-transcriptify">discord-transcriptify</a>.
+            <HeaderChannelGlyph channel={channel} />
+            <div className="discord-transcript-header-copy">
+              <span className="discord-transcript-header-title">{name ?? <Label name="unknownRecipient" />}</span>
+              <span className="discord-transcript-header-separator" aria-hidden="true">
+                -
               </span>
-            </>
-          ) : null}
-        </span>
-      </footer>
-    </main>
+              <span className="discord-transcript-header-topic">
+                {channel.isThread() ? (
+                  <Label
+                    name="threadChannel"
+                    values={{ channel: channel.parent?.name ?? <Label name="unknownParent" /> }}
+                  />
+                ) : channel.isDMBased() ? (
+                  <Label name="directMessages" />
+                ) : channel.isVoiceBased() ? (
+                  <Label name="voiceChannel" values={{ channel: channel.name }} />
+                ) : channel.type === ChannelType.GuildCategory ? (
+                  <Label name="categoryChannel" />
+                ) : 'topic' in channel && channel.topic ? (
+                  <MessageContent content={channel.topic} context={context} mode="reply" />
+                ) : (
+                  <Label name="channelStart" values={{ channel: channel.name }} />
+                )}
+              </span>
+            </div>
+          </div>
+          {(showThreads || uiPinnedMessages.enabled || uiMemberList.enabled || uiSearch.enabled) && (
+            <div className="discord-transcript-header-tools">
+              {showThreads && (
+                <div className="discord-transcript-threads-anchor">
+                  <HeaderTool label="threads" action="threads" path={GLYPH_THREAD} />
+                </div>
+              )}
+              {uiPinnedMessages.enabled && (
+                <div className="discord-transcript-pins-anchor">
+                  <HeaderTool label="pinnedMessages" action="pins" path={TOOL_PINS} />
+                </div>
+              )}
+              {uiMemberList.enabled && <HeaderTool label="memberList" action="members" path={TOOL_MEMBERS} />}
+              {uiSearch.enabled && <div className="discord-transcript-header-search-slot" />}
+            </div>
+          )}
+        </HeaderBar>
+        {uiSearch.enabled && (
+          <script
+            type="application/json"
+            className="discord-transcript-search-index"
+            dangerouslySetInnerHTML={{
+              __html: serializeForScript(buildSearchIndex(messages, savedThreads)),
+            }}
+          />
+        )}
+        {uiMemberList.enabled && (
+          <script
+            type="application/json"
+            className="discord-transcript-member-groups"
+            dangerouslySetInnerHTML={{
+              __html: serializeForScript(buildMemberGroups(messages, savedThreads)),
+            }}
+          />
+        )}
+        {uiProfileCards.enabled && (
+          <script
+            type="application/json"
+            className="discord-transcript-profile-cards"
+            dangerouslySetInnerHTML={{
+              __html: serializeForScript(buildProfileCards(messages, savedThreads)),
+            }}
+          />
+        )}
+        {messages.map((message) => (
+          <DiscordMessage
+            message={message}
+            context={context}
+            isContinuation={continuations.has(message)}
+            key={message.id}
+          />
+        ))}
+        <footer className="discord-transcript-footer">
+          <span className="discord-transcript-footer-pill">
+            {options.footerText ? (
+              options.footerText.replaceAll('{number}', count.toString()).replaceAll('{s}', count > 1 ? 's' : '')
+            ) : (
+              <Label name={count > 1 ? 'exportedMessages' : 'exportedMessage'} values={{ count }} />
+            )}
+            {options.poweredBy ? (
+              <>
+                <span className="discord-transcript-footer-pill-separator"> | </span>
+                <span className="discord-transcript-footer-powered">
+                  <Label
+                    name="poweredBy"
+                    values={{
+                      link: <a href="https://github.com/cauahzz/discord-transcriptify">discord-transcriptify</a>,
+                    }}
+                  />
+                </span>
+              </>
+            ) : null}
+          </span>
+        </footer>
+      </main>
+    </DiscordProvider>
   );
 }

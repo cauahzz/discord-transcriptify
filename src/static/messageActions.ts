@@ -23,7 +23,7 @@ export const enableMessageActions = String.raw`
     id: ['M5 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3H5Zm1.5 5.5h2v9h-2v-9Zm4 0h3.1c2.6 0 4.4 1.7 4.4 4.5s-1.8 4.5-4.4 4.5h-3.1v-9Zm2 1.7v5.6h1c1.5 0 2.4-1 2.4-2.8s-.9-2.8-2.4-2.8h-1Z'],
     done: ['M21.7 5.3a1 1 0 0 1 0 1.4l-12 12a1 1 0 0 1-1.4 0l-6-6a1 1 0 1 1 1.4-1.4L9 16.58l11.3-11.3a1 1 0 0 1 1.4 0Z'],
   };
-  const LABELS = { text: 'Copy Text', link: 'Copy Message Link', id: 'Copy Message ID' };
+  const LABELS = { text: t.label('copyText'), link: t.label('copyMessageLink'), id: t.label('copyMessageId') };
   const glyph = (name) =>
     '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">' +
     GLYPHS[name].map((d) => '<path fill="currentColor" fill-rule="evenodd" d="' + d + '"/>').join('') +
@@ -32,7 +32,7 @@ export const enableMessageActions = String.raw`
   const bar = document.createElement('div');
   bar.className = 'discord-message-actions';
   bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', 'Message Actions');
+  bar.setAttribute('aria-label', t.label('messageActions'));
 
   let current = null;
   let timer = 0;
@@ -151,7 +151,7 @@ export const enableMessageActions = String.raw`
         label(other, LABELS[name], name);
       });
       button.classList.add('is-copied');
-      label(button, 'Copied', 'done');
+      label(button, t.label('copied'), 'done');
       timer = setTimeout(() => {
         button.classList.remove('is-copied');
         label(button, LABELS[action], action);

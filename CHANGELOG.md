@@ -6,6 +6,23 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The page is in the language of the browser: English or Brazilian Portuguese, with the words Discord uses in each.
+  Dates and the numbers in those texts follow the browser in any language.
+- The option `locale` fixes the language, and `labels` changes texts or adds other languages.
+- In a page in Portuguese, the filters of the search are `de:`, `tem:` and so on, and the ones in English work too.
+
+### Changed
+
+- Someone with a browser in Portuguese now sees the page in Portuguese. To keep it in English, with its dates and numbers,
+  pass `locale: 'en'`.
+- "Message could not be loaded" and "Click to see attachment" have no period at the end, as in the client.
+
+### Fixed
+
+- The search box of a direct message has the name of the person instead of "Direct Messages".
+
 ## [1.7.0] - 2026-12-24
 
 ### Added

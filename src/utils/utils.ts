@@ -12,25 +12,25 @@ export function hasFlag(flags: { has(flag: never): boolean } | null | undefined,
 }
 
 /** A date for a page that cannot know the time zone of who reads it; the page script replaces it where it can. */
-export function formatDate(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+export function formatDate(date: Date, locale = 'en-US') {
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
 /**
- * What a thread card says in place of the last message, or undefined to show it.
+ * The label of what a thread card says in place of the last message, or undefined to show it.
  * A last message that is merely not cached is no reason: it may well be recent.
  */
 export function threadNotice(count: number | null | undefined, archived: boolean) {
-  if (count === 0) return 'There are no messages in this thread yet.';
-  if (archived) return 'There are no recent messages in this thread.';
+  if (count === 0) return 'noThreadMessages';
+  if (archived) return 'noRecentThreadMessages';
   return undefined;
 }
 
-/** What a thread card says for a last message without text. */
+/** The label of what a thread card says for a last message without text. */
 export function emptyMessageLabel(message: Message) {
-  if (message.stickers.size > 0) return 'Click to see sticker';
-  if (hasFlag(message.flags, MessageFlags.IsVoiceMessage)) return 'Click to see voice message';
-  return 'Click to see attachment';
+  if (message.stickers.size > 0) return 'seeSticker';
+  if (hasFlag(message.flags, MessageFlags.IsVoiceMessage)) return 'seeVoiceMessage';
+  return 'seeAttachment';
 }
 
 /** Reads a stream to the end and returns its content in a single buffer. */

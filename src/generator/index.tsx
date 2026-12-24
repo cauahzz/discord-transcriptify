@@ -8,10 +8,10 @@ import {
   type User,
 } from 'discord.js';
 import { prerenderToNodeStream } from 'react-dom/static';
-import { browserScript } from 'discord-message-react';
+import { browserScript, labelScript } from 'discord-message-react';
 import React from 'react';
 import { buildProfiles } from '../utils/buildProfiles';
-import { finishInvites, scrollToMessage, showThreadAges } from '../static/client';
+import { finishInvites, pageLanguage, scrollToMessage, showThreadAges } from '../static/client';
 import { prelude as clientPrelude } from '../static/prelude';
 import DiscordMessages from './transcript';
 import type { ResolveImageCallback } from '../downloader/images';
@@ -19,6 +19,7 @@ import type { ResolveInviteCallback } from '../utils/invites';
 import type { ResolveTextFileCallback } from '../utils/textFiles';
 import { serializeForScript, streamToBuffer } from '../utils/utils';
 import { activeFeatures, type ResolvedFeatures } from '../features';
+import { resolveLanguage, type TranscriptLanguage } from '../labels';
 
 export type RenderMessageContext = {
   messages: Message[];
@@ -39,6 +40,8 @@ export type RenderMessageContext = {
   poweredBy?: boolean;
   footerText?: string;
   features: ResolvedFeatures;
+  /** the texts of the page; in English when `DiscordMessages` is used without it */
+  language?: TranscriptLanguage;
   favicon: 'guild' | string;
   /** @deprecated changes nothing: the page always comes ready from the server */
   hydrate?: boolean;
@@ -52,6 +55,7 @@ export default async function render({
   messages,
   channel,
   callbacks,
+  language = resolveLanguage(),
   ...options
 }: RenderMessageContext): Promise<Buffer> {
   const featureScripts = activeFeatures(options.features).flatMap((feature) => {
@@ -67,7 +71,7 @@ export default async function render({
     }));
 
   const { prelude } = await prerenderToNodeStream(
-    <html>
+    <html lang={language.textLocale}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -84,7 +88,18 @@ export default async function render({
           }
         />
 
-        <title>{channel.isDMBased() ? 'Direct Messages' : channel.name}</title>
+        {channel.isDMBased() ? (
+          <title data-dmsg-label="directMessages">{language.labels.directMessages}</title>
+        ) : (
+          <title>{channel.name}</title>
+        )}
+
+        {/* before the scripts that write a text */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: labelScript(language.languages, language.locale) + (language.locale ? '' : pageLanguage),
+          }}
+        />
 
         <script
           dangerouslySetInnerHTML={{
@@ -116,7 +131,7 @@ export default async function render({
           minHeight: '100vh',
         }}
       >
-        <DiscordMessages messages={messages} channel={channel} callbacks={callbacks} {...options} />
+        <DiscordMessages messages={messages} channel={channel} callbacks={callbacks} language={language} {...options} />
       </body>
     </html>
   );

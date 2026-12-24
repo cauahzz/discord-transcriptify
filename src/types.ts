@@ -1,5 +1,6 @@
 import type { AttachmentBuilder, Message } from 'discord.js';
 import type { RenderMessageContext } from './generator';
+import type { TranscriptLabels } from './labels';
 
 export type AttachmentTypes = 'audio' | 'video' | 'image' | 'file';
 
@@ -175,8 +176,22 @@ export type GenerateFromMessagesOptions<T extends ExportReturnType> = Partial<{
   poweredBy: boolean;
 
   /**
-   * The message right before "Powered by" text. Remember to put the {s}
-   * @default 'Exported {number} message{s}.'
+   * The language of the texts, the dates and the numbers, as a tag such as `'pt-BR'`. Without it the page is in the one
+   * of the browser of who opens it, or in English where there are no `labels` for that one. For the language of a
+   * server, pass `guild.preferredLocale`.
+   */
+  locale: string;
+
+  /**
+   * Texts of your own, by language: `{ en: { jump: 'Go' }, fr: { … } }`. English and Brazilian Portuguese are built
+   * in, and what a language leaves out is in English.
+   */
+  labels: Record<string, Partial<TranscriptLabels>>;
+
+  /**
+   * The text of the footer, the same in every language, where `{number}` is how many messages there are and `{s}` an
+   * s when they are more than one.
+   * @default 'Exported {number} message{s}.' in the language of the page
    */
   footerText: string;
 

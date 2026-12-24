@@ -52,9 +52,9 @@ export const enableProfileCards = String.raw`
     return { anchor: name, id: message.getAttribute('data-author-id'), message };
   };
 
-  const day = (value) => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const day = (value) => new Date(value).toLocaleDateString(t.locale, { year: 'numeric', month: 'short', day: 'numeric' });
   const section = (title, body) =>
-    body ? '<section><h3>' + title + '</h3>' + body + '</section>' : '';
+    body ? '<section><h3>' + t.html(title) + '</h3>' + body + '</section>' : '';
 
   const draw = (person) => {
     const { users, roles } = read();
@@ -63,7 +63,7 @@ export const enableProfileCards = String.raw`
     const profiles = (window.$discordMessage && window.$discordMessage.profiles) || {};
     const profile = own(profiles, person.id) || {};
     // the message has the name of a webhook, which is another one in the next message
-    const name = (seen && seen.author) || known.name || person.name || 'Unknown User';
+    const name = (seen && seen.author) || known.name || person.name || t.label('unknownPerson');
     // the images of the page are small; the card shows one at more than twice their size
     const avatar = String((seen && seen.avatar) || known.avatar || profile.avatar || '').replace(/([?&]size=)64\b/, '$1' + '256');
     const app = known.app || (person.message && person.message.querySelector('.dmsg-message-header')?.querySelector('.dmsg-app-tag') ? { verified: false } : null);
@@ -74,7 +74,7 @@ export const enableProfileCards = String.raw`
     const created = known.username && /^\d{17,}$/.test(person.id) ? Number(BigInt(person.id) >> 22n) + EPOCH : 0;
     const since =
       (created ? '<span>Discord: ' + t.escapeHtml(day(created)) + '</span>' : '') +
-      (known.joined ? '<span>' + t.escapeHtml(server ? server.textContent.trim() : 'Server') + ': ' + t.escapeHtml(day(known.joined)) + '</span>' : '');
+      (known.joined ? '<span>' + t.escapeHtml(server ? server.textContent.trim() : t.label('server')) + ': ' + t.escapeHtml(day(known.joined)) + '</span>' : '');
     const listed = (known.roles || [])
       .map((id) => own(roles, id))
       .filter(Boolean)
@@ -83,7 +83,7 @@ export const enableProfileCards = String.raw`
     const count = Array.from(document.querySelectorAll('.dmsg-message[data-author-id]')).filter((node) => node.getAttribute('data-author-id') === person.id).length;
 
     shownId = person.id;
-    card.setAttribute('aria-label', 'Profile of ' + name);
+    card.setAttribute('aria-label', t.label('profileOf', { user: name }));
     card.innerHTML =
       '<div class="discord-profile-card-banner"' + (known.banner ? ' style="background:' + t.escapeHtml(known.banner) + '"' : '') + '></div>' +
       (/^\d+$/.test(person.id)
@@ -93,8 +93,8 @@ export const enableProfileCards = String.raw`
       '<div class="discord-profile-card-body"><div><div class="discord-profile-card-title"><span class="discord-profile-card-name">' + t.escapeHtml(name) + '</span>' +
       (app
         ? '<span class="discord-transcript-members-app">' +
-          (app.verified ? '<svg width="16" height="16" viewBox="0 0 16 15.2" role="img" aria-label="Verified"><path fill="currentColor" d="' + CHECK + '"/></svg>' : '') +
-          'APP</span>'
+          (app.verified ? '<svg width="16" height="16" viewBox="0 0 16 15.2" role="img" aria-label="' + t.html('verified') + '"><path fill="currentColor" d="' + CHECK + '"/></svg>' : '') +
+          t.html('app') + '</span>'
         : '') +
       '</div>' +
       (known.username || tag
@@ -107,9 +107,9 @@ export const enableProfileCards = String.raw`
           '</div>'
         : '') +
       '</div>' +
-      section('Member Since', since && '<div class="discord-profile-card-since">' + since + '</div>') +
-      section('Roles', listed && '<ul class="discord-profile-card-roles">' + listed + '</ul>') +
-      section('Messages', count ? '<div>' + count.toLocaleString() + ' in this transcript</div>' : '') +
+      section('memberSince', since && '<div class="discord-profile-card-since">' + since + '</div>') +
+      section('roles', listed && '<ul class="discord-profile-card-roles">' + listed + '</ul>') +
+      section('messagesHeading', count ? '<div>' + t.html('messagesHere', { count }) + '</div>' : '') +
       '</div>';
     markId(false);
     if (!known.banner && avatar) tint(avatar);
@@ -145,7 +145,7 @@ export const enableProfileCards = String.raw`
   const markId = (copied) => {
     const button = card.querySelector('.discord-profile-card-id');
     if (!button) return;
-    const label = copied ? 'Copied' : 'Copy User ID';
+    const label = t.label(copied ? 'copied' : 'copyUserId');
     button.setAttribute('aria-label', label);
     button.setAttribute('title', label);
     button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' + (copied ? DONE : ID) + '"/></svg>';

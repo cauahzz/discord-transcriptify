@@ -19,7 +19,7 @@ import {
   type TextChannel,
 } from 'discord.js';
 import { createRequire } from 'node:module';
-import { ExportReturnType, generateFromMessages } from '../src';
+import { ExportReturnType, generateFromMessages as generate } from '../src';
 import { embedAssets } from '../src/downloader/assets';
 import { adoptingSources, EmbeddedFiles } from '../src/downloader/embedded';
 import renderPage from '../src/generator';
@@ -36,6 +36,8 @@ import { uiThreadModalFeature } from '../src/features/ui/threadModal';
 import { uiVoicePlayerFeature } from '../src/features/ui/voicePlayer';
 import { enableAudioPlayback } from '../src/static/client';
 import { prelude } from '../src/static/prelude';
+import { resolveLanguage } from '../src/labels';
+import { unmarked } from './unmarked';
 import type { UiOptions } from '../src/types';
 import { sanitizeFilename } from '../src/utils/filename';
 import { finishInvites, showThreadAges } from '../src/static/client';
@@ -44,7 +46,7 @@ import { isTextFile } from '../src/utils/textFiles';
 import { buildProfileCards } from '../src/utils/profileCards';
 import { buildSearchIndex } from '../src/utils/searchIndex';
 import { hasFlag } from '../src/utils/utils';
-import { emojiUrl, findInviteCodes, type InviteData } from 'discord-message-react';
+import { emojiUrl, findInviteCodes, labelScript, type InviteData } from 'discord-message-react';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -52,6 +54,15 @@ function check(name: string, actual: unknown, expected: unknown) {
   if (!ok) failures++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} -> got ${actual}, expected ${expected}`);
 }
+
+// in one language, so that the texts are written without the marks for the others, which tests/language.ts is about
+const generateFromMessages: typeof generate = async (messages, channel, options) => {
+  const page = await generate(messages, channel, { locale: 'en', ...options });
+  return typeof page === 'string' ? withoutDictionary(page) : page;
+};
+// it has every text there is, also the ones that must not be in the page
+const withoutDictionary = <T extends string>(page: T) =>
+  page.replace(/<script>\(\(\) => \{\s+const languages = [^]*?<\/script>/, '') as T;
 
 const GUILD_ID = '100';
 const CHANNEL_ID = '200';
@@ -105,9 +116,12 @@ function message(data: Record<string, unknown>): Message {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-function render(messages: Message[], resolveImageSrc?: (attachment: APIAttachment) => string | null | undefined) {
-  return generateFromMessages(messages, channel, {
-    returnType: ExportReturnType.String,
+let comparedPages = 0;
+const pagesThatDiffer: string[] = [];
+
+async function render(messages: Message[], resolveImageSrc?: (attachment: APIAttachment) => string | null | undefined) {
+  const options = {
+    returnType: ExportReturnType.String as const,
     callbacks: {
       // keep the mention resolvers off the network
       resolveChannel: () => null,
@@ -115,7 +129,17 @@ function render(messages: Message[], resolveImageSrc?: (attachment: APIAttachmen
       resolveRole: () => null,
       ...(resolveImageSrc ? { resolveImageSrc } : {}),
     },
-  });
+  };
+  const page = await generateFromMessages(messages, channel, options);
+  // the checks read the page in one language; the one that follows the browser has to be the same under its marks
+  if (!resolveImageSrc) {
+    // the members were fetched by the first one, and some checks count the requests
+    comparedPages++;
+    if (unmarked(await generate(messages, channel, { ...options, fetchMembers: false })) !== unmarked(page)) {
+      pagesThatDiffer.push(messages[0]?.id ?? 'empty');
+    }
+  }
+  return page;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -302,7 +326,7 @@ async function main() {
   const unloadedReply = await render([evictedReply]);
   check(
     'once evicted, it still names who was replied to',
-    replyAuthor(unloadedReply) === 'Bob' && unloadedReply.includes('Message could not be loaded.'),
+    replyAuthor(unloadedReply) === 'Bob' && unloadedReply.includes('Message could not be loaded</em>'),
     true
   );
 
@@ -1147,7 +1171,9 @@ async function main() {
   check('without a button when all of it is there', shortText.includes('class="dmsg-text-file-expand"'), false);
   const numbered = (count: number) => Array.from({ length: count }, (_, n) => `line ${n + 1}`).join('\r\n');
   const notesOf = (html: string) =>
-    [/aria-label="(Expand[^"]*)"/, /-rest">([^<]*)</].map((part) => part.exec(html)?.[1] ?? '-').join(' / ');
+    [/aria-label="(Expand[^"]*)"/, /-rest">([^<]*)</]
+      .map((part) => part.exec(html.replaceAll('<!-- -->', ''))?.[1] ?? '-')
+      .join(' / ');
   check('a longer one can be expanded', notesOf(await textCard(numbered(7))), 'Expand (7 lines) / -');
   const longText = await textCard(numbered(150));
   check('up to a hundred lines', notesOf(longText), 'Expand (150 lines) / ... (50 lines left)');
@@ -1358,8 +1384,8 @@ async function main() {
       message_reference: { type: 0, message_id: stickerTarget.id, channel_id: CHANNEL_ID, guild_id: GUILD_ID },
     }),
   ]);
-  check('reply to a sticker says so', stickerReply.includes('Click to see sticker.'), true);
-  check('reply to a sticker is not an attachment', stickerReply.includes('Click to see attachment.'), false);
+  check('reply to a sticker says so', stickerReply.includes('Click to see sticker</em>'), true);
+  check('reply to a sticker is not an attachment', stickerReply.includes('Click to see attachment</em>'), false);
 
   console.log('\n== default file name ==');
   const attachment = await generateFromMessages([message({ content: 'hi' })], channel, {
@@ -1375,7 +1401,7 @@ async function main() {
   // one message object for every call, so the pages can only differ by how they are returned
   const samePage = [message({ content: 'página com acentuação ✓' })];
   const returned = <T extends ExportReturnType>(returnType: T, hydrate = false) =>
-    generateFromMessages(samePage, channel, {
+    generate(samePage, channel, {
       returnType,
       hydrate,
       callbacks: { resolveChannel: () => null, resolveUser: () => null, resolveRole: () => null },
@@ -1499,7 +1525,7 @@ async function main() {
   const previousSpliceLog = debug.log;
   debug.log = (...args: unknown[]) => spliceLines.push(args.join(' '));
   debug.enable('discord-transcriptify:embedded');
-  const exported = await generateFromMessages(everywhere, channel, {
+  const exported = await generate(everywhere, channel, {
     returnType: ExportReturnType.String,
     fetchMembers: false,
     callbacks: everywhereCallbacks,
@@ -1521,7 +1547,6 @@ async function main() {
     // any lookup will do: the messages have no invite, but the page has the script of the cards
     callbacks: { ...everywhereCallbacks, resolveInvite: () => undefined },
     poweredBy: true,
-    footerText: 'Exported {number} message{s}.',
     favicon: 'guild',
   });
   check('every file was embedded', exported.split(';base64,').length - 1 >= everywhere.length, true);
@@ -1882,7 +1907,7 @@ async function main() {
   check('search script does not intercept Ctrl+F', /ctrlKey|metaKey/.test(source(uiSearchFeature)), false);
   check(
     'image preview dialog is labelled',
-    source(uiImagePreviewFeature).includes("'aria-label', 'Image preview'"),
+    source(uiImagePreviewFeature).includes("'aria-label', t.label('imagePreview')"),
     true
   );
   // modal only because Tab goes around inside; drop aria-modal if that trap goes
@@ -2699,6 +2724,7 @@ async function main() {
         // without a clipboard, and not the one of Node, which has none before 21
         {}
       );
+    run(labelScript(resolveLanguage('en').languages, 'en'));
     run(prelude);
     return {
       doc,
@@ -4928,7 +4954,11 @@ async function main() {
       shown.includes('>1 Online</span>') && shown.includes('>55,495 Members</span>'),
       true
     );
-    check('the creation date comes from the server id', shown.includes('>Est. Sep 2016</div>'), true);
+    check(
+      'the creation date comes from the server id',
+      />Est\. (<!-- -->)?<time [^>]*>Sep 2016<\/time><\/div>/.test(shown),
+      true
+    );
     check('the banner', shown.includes('/discovery-splashes/222078108977594368/ban.jpg?size=512'), true);
     check(
       'the tag and its badge',
@@ -5321,6 +5351,10 @@ async function main() {
     await page('```' + '\n'.repeat(3990) + 'x');
     check('a block of code that never closes does not stall the export', Date.now() - started < 5000, true);
   }
+
+  console.log('\n== the page that follows the browser ==');
+  check('there were pages to compare', comparedPages > 50, true);
+  check('each is the one in English with marks', pagesThatDiffer.join(), '');
 
   await client.destroy();
 

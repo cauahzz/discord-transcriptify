@@ -693,6 +693,27 @@ export const globalStyles = `
     cursor: pointer;
   }
 
+  /* where the button would leave the text a narrow column, both go on two lines */
+  @media (max-width: 480px) {
+    .discord-transcript-present {
+      gap: 8px;
+      max-width: calc(100% - 16px);
+      padding: 8px 8px 8px 12px;
+    }
+
+    .discord-transcript-present > span,
+    .discord-transcript-present button {
+      flex: 0 1 auto;
+      text-wrap: balance;
+    }
+
+    /* a short label stays on one, and a long one gives way less than the text, whose lines are shorter */
+    .discord-transcript-present button {
+      flex-shrink: 0.85;
+      min-width: 130px;
+    }
+  }
+
   .discord-transcript-present button:hover {
     background: #4752c4;
   }

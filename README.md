@@ -205,10 +205,39 @@ belong to `createTranscript`.
 | `fetchTextFiles`     | `true`                             | Download the start of each text file, to show its first lines in its card. At most 50 KB per file and 100 files per transcript.       |
 | `ui`                 | `true`                             | The interactive interface. `false` removes it; an object switches single features. See [Interactive UI](#interactive-ui).             |
 | `hydrate`            | `false`                            | Deprecated: the page always comes ready from the server, so it changes nothing.                                                       |
-| `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer.                                                                                                                   |
+| `locale`             | the language of the browser        | Language of the texts, dates and numbers, such as `'pt-BR'`. See [Languages](#languages).                                             |
+| `labels`             | none                               | Texts of your own, by language. See [Languages](#languages).                                                                          |
+| `footerText`         | `'Exported {number} message{s}.'`  | Text of the footer, the same in every language.                                                                                       |
 | `poweredBy`          | `true`                             | Show the "Powered by discord-transcriptify" line in the footer.                                                                       |
 | `favicon`            | `'guild'`                          | `'guild'` uses the server icon; any other string is used as the icon URL.                                                             |
 | `callbacks`          | built in                           | Your own `resolveChannel`, `resolveUser`, `resolveRole`, `resolveInvite`, `resolveTextFile`, `resolveImageSrc` and `resolveVoiceSrc`. |
+
+### Languages
+
+The page is in the language of whoever opens it. The file carries its texts in English and in Brazilian Portuguese and
+picks by the language of the browser, and any other language sees English. Dates and the numbers in
+those texts follow the browser in every language. Names, messages and a `footerText` of your own are never changed.
+
+`locale` fixes the language instead. For the one of the server:
+
+```ts
+await createTranscript(channel, { locale: guild.preferredLocale });
+```
+
+`labels` changes a text or adds a language, and what it leaves out is in English:
+
+```ts
+await createTranscript(channel, {
+  labels: {
+    en: { exportedMessages: '{count} messages saved.' },
+    fr: { exportedMessages: '{count} messages exportés.', search: 'Rechercher' },
+  },
+});
+```
+
+What is in braces is replaced and can go anywhere in the sentence. The names are in the type `TranscriptLabels`.
+
+With JavaScript off, the page is in the language of `locale`, or in English without it.
 
 ### Threads
 

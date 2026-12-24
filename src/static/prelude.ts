@@ -143,6 +143,22 @@ export const prelude = `(function () {
         .replace(/'/g, '&#39;');
     },
 
+    // a text of the page in its language, and the same for an innerHTML string, where the values are HTML already
+    label: function (name, values) {
+      return window.$discordLabels.write(name, values);
+    },
+    html: function (name, values) {
+      var marked = {};
+      Object.keys(values || {}).forEach(function (key) {
+        marked[key] = '{' + key + '}';
+      });
+      return api.escapeHtml(api.label(name, marked)).replace(/\\{(\\w+)\\}/g, function (whole, key) {
+        if (!Object.prototype.hasOwnProperty.call(marked, key)) return whole;
+        return typeof values[key] === 'number' ? values[key].toLocaleString(api.locale) : values[key];
+      });
+    },
+    locale: window.$discordLabels.locale,
+
     // a feature that shows a message some other way than the open details (a thread modal) takes it over by returning true
     onReveal: function (fn) {
       revealers.push(fn);
@@ -172,7 +188,7 @@ export const prelude = `(function () {
       var rendered = known.avatar ? null : node.querySelector('.dmsg-message-avatar');
       var color = known.roleColor;
       return {
-        author: node.getAttribute('data-author-name') || known.author || 'Unknown User',
+        author: node.getAttribute('data-author-name') || known.author || api.label('unknownPerson'),
         avatar: known.avatar || (rendered && rendered.getAttribute('src')) || '',
         // #000000 is what a member without a coloured role reports, and it would vanish on the dark panel
         roleColor: /^#[0-9a-f]{3,8}$/i.test(color || '') && color !== '#000000' ? color : '',

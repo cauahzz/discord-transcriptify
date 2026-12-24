@@ -39,12 +39,12 @@ export const enableImagePreview = String.raw`
     GLYPHS[name].map((d) => '<path fill="currentColor" fill-rule="evenodd" d="' + d + '"/>').join('') +
     '</svg>';
   const button = (name, label, size, extra = '') =>
-    '<button type="button" class="discord-image-preview-' + name + '" aria-label="' + label + '" title="' + label + '"' + extra + '>' + glyph(name, size) + '</button>';
+    '<button type="button" class="discord-image-preview-' + name + '" aria-label="' + t.html(label) + '" title="' + t.html(label) + '"' + extra + '>' + glyph(name, size) + '</button>';
 
   const overlay = document.createElement('div');
   overlay.className = 'discord-image-preview-overlay';
   overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-label', 'Image preview');
+  overlay.setAttribute('aria-label', t.label('imagePreview'));
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('tabindex', '-1');
   overlay.innerHTML =
@@ -52,12 +52,12 @@ export const enableImagePreview = String.raw`
     '<div class="discord-image-preview-author"></div>' +
     '<div class="discord-image-preview-tools"><button type="button" class="discord-image-preview-zoom"></button>' +
     '<a class="discord-image-preview-source"></a>' +
-    button('more', 'More', 16, ' aria-haspopup="true" aria-expanded="false"') +
+    button('more', 'more', 16, ' aria-haspopup="true" aria-expanded="false"') +
     '</div>' +
-    button('close', 'Close image preview', 20) +
+    button('close', 'closeImagePreview', 20) +
     '<div class="discord-image-preview-menu"></div>' +
-    button('previous', 'Previous', 20) +
-    button('next', 'Next', 20) +
+    button('previous', 'previous', 20) +
+    button('next', 'next', 20) +
     '<div class="discord-image-preview-strip"></div>';
 
   const part = (name) => overlay.querySelector('.discord-image-preview-' + name);
@@ -131,7 +131,7 @@ export const enableImagePreview = String.raw`
   };
   const setZoom = (zoomed) => {
     overlay.classList.toggle(ZOOMED, zoomed);
-    const label = zoomed ? 'Zoom Out' : 'Zoom In';
+    const label = t.label(zoomed ? 'zoomOut' : 'zoomIn');
     zoomButton.setAttribute('aria-label', label);
     zoomButton.setAttribute('title', label);
     zoomButton.innerHTML = glyph(zoomed ? 'zoomOut' : 'zoomIn', 16);
@@ -151,10 +151,10 @@ export const enableImagePreview = String.raw`
     const image = group[at];
     const size = previewImage.naturalWidth ? previewImage.naturalWidth + 'x' + previewImage.naturalHeight : '';
     const detail = (label, value) =>
-      value ? '<dt>' + label + '</dt><dd>' + t.escapeHtml(value) + '</dd>' : '';
+      value ? '<dt>' + t.html(label) + '</dt><dd>' + t.escapeHtml(value) + '</dd>' : '';
     menu.innerHTML =
-      (srcOf(image).startsWith('data:') ? '' : '<button type="button" data-copy>Copy Media Link' + glyph('link', 18) + '</button>') +
-      '<dl>' + detail('Filename', nameOf(image)) + detail('Size', size) + '</dl>';
+      (srcOf(image).startsWith('data:') ? '' : '<button type="button" data-copy>' + t.html('copyMediaLink') + glyph('link', 18) + '</button>') +
+      '<dl>' + detail('filename', nameOf(image)) + detail('size', size) + '</dl>';
   };
 
   const drawAuthor = (message) => {
@@ -166,7 +166,7 @@ export const enableImagePreview = String.raw`
     const date = new Date(message.getAttribute('data-timestamp'));
     const time = Number.isNaN(date.getTime())
       ? ''
-      : date.toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      : date.toLocaleString(t.locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
     author.innerHTML =
       t.avatar('discord-image-preview-avatar', profile) +
       '<span class="discord-image-preview-copy"><span class="discord-image-preview-name"' +
@@ -174,7 +174,7 @@ export const enableImagePreview = String.raw`
       '>' +
       t.escapeHtml(profile.author) +
       '</span>' +
-      (header && header.querySelector('.dmsg-app-tag') ? '<span class="discord-transcript-members-app">APP</span>' : '') +
+      (header && header.querySelector('.dmsg-app-tag') ? '<span class="discord-transcript-members-app">' + t.html('app') + '</span>' : '') +
       '<time>' + t.escapeHtml(time) + '</time></span>';
   };
 
@@ -186,10 +186,10 @@ export const enableImagePreview = String.raw`
     setZoom(false);
     showMenu(false);
     previewImage.src = src;
-    previewImage.alt = image.alt || 'Image preview';
+    previewImage.alt = image.alt || t.label('imagePreview');
 
     // browsers do not go to an address that holds the image itself
-    const label = embedded ? 'Save image' : 'Open in Browser';
+    const label = t.label(embedded ? 'saveImage' : 'openInBrowser');
     source.setAttribute('href', src);
     source.hidden = !/^(https?|file|blob|data):/i.test(source.href);
     source.setAttribute('aria-label', label);
@@ -242,7 +242,7 @@ export const enableImagePreview = String.raw`
       : group
           .map(
             (other, index) =>
-              '<button type="button" data-item="' + index + '" aria-label="Item ' + (index + 1) + ' of ' + group.length + '"><img src="' + t.escapeHtml(srcOf(other)) + '" alt="" draggable="false" /></button>'
+              '<button type="button" data-item="' + index + '" aria-label="' + t.html('item', { position: index + 1, total: group.length }) + '"><img src="' + t.escapeHtml(srcOf(other)) + '" alt="" draggable="false" /></button>'
           )
           .join('');
     drawAuthor(image.closest('.dmsg-message'));

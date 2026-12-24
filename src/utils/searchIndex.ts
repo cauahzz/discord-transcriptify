@@ -6,7 +6,7 @@ export type SearchContent = 'image' | 'video' | 'link' | 'file' | 'embed' | 'sou
 
 export type SearchIndex = {
   users: Record<string, { name: string; username: string; avatar: string; bot?: true }>;
-  /** the name of each exported thread, by id */
+  /** the name of each exported thread, by id, empty when it is not known */
   threads: Record<string, string>;
   messages: Record<
     string,
@@ -131,7 +131,7 @@ export function buildSearchIndex(messages: Message[], threads?: Map<string, Mess
   for (const [parentId, saved] of threads ?? []) {
     for (const message of saved) {
       const channel = message.channel;
-      index.threads[message.channelId] ??= (channel?.isThread() && channel.name) || 'Thread';
+      index.threads[message.channelId] ??= (channel?.isThread() && channel.name) || '';
       if (message.id !== parentId) add(message, message.channelId);
     }
   }

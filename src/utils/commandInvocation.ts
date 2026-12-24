@@ -2,15 +2,15 @@ import { InteractionType, type Message, type User } from 'discord.js';
 
 export interface CommandInvocation {
   user: User;
-  /** what the header prints after "used" */
-  command: string;
+  /** what the header prints after "used"; without it, that it was a command */
+  command?: string;
 }
 
 /**
  * Who ran the command a message answers, and which. Discord is replacing
  * `interaction` with `interactionMetadata`, whose documented fields carry no
- * command name, so a message with only the metadata says "a command". A
- * component response is a reply, which already shows what it answers.
+ * command name, so a message with only the metadata has none. A component
+ * response is a reply, which already shows what it answers.
  */
 export function commandInvocation(message: Message): CommandInvocation | null {
   if (message.interaction) {
@@ -19,7 +19,7 @@ export function commandInvocation(message: Message): CommandInvocation | null {
 
   const metadata = message.interactionMetadata;
   if (metadata?.type === InteractionType.ApplicationCommand && !message.reference) {
-    return { user: metadata.user, command: 'a command' };
+    return { user: metadata.user };
   }
 
   return null;

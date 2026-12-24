@@ -18,7 +18,7 @@
     "packages/editor"
   ],
   "scripts": {
-    "test": "npm run build:packages && npm test --workspaces && ts-node ./tests/ssrf.ts && ts-node ./tests/render.ts",
+    "test": "npm run build:packages && npm test --workspaces && ts-node ./tests/ssrf.ts && ts-node ./tests/render.ts && ts-node ./tests/language.ts",
     "build:packages": "npm run build --workspaces",
     "prepare": "npm run build:packages",
     "build": "npm run build:packages && tsc -p tsconfig.json && node scripts/finish-build.cjs",

@@ -5,6 +5,7 @@ import type { RenderMessageContext } from '..';
 import { authorOf } from '../../utils/buildProfiles';
 import { commandInvocation } from '../../utils/commandInvocation';
 import MessageContent from './content';
+import { Label, type LabelName } from './label';
 
 export default function MessageReply({ message, context }: { message: Message; context: RenderMessageContext }) {
   if (!message.reference) return null;
@@ -28,7 +29,9 @@ export default function MessageReply({ message, context }: { message: Message; c
     const member = (user && message.guild?.members.cache.get(user.id)) ?? null;
     return (
       <Reply author={user ? authorOf(member, user, options) : undefined} isPinged={Boolean(user && pinged(user.id))}>
-        <em>Message could not be loaded.</em>
+        <em>
+          <Label name="notLoaded" />
+        </em>
       </Reply>
     );
   }
@@ -38,15 +41,21 @@ export default function MessageReply({ message, context }: { message: Message; c
   const isOp = message.channel?.isThread() && referencedMessage.author.id === message.channel.ownerId;
   // only a message on the page can be jumped to
   const goto = exported ? referencedMessage.id : undefined;
-  const placeholder = (what: string) => (
-    <em data-goto={goto}>{goto ? `Click to see ${what}.` : what.charAt(0).toUpperCase() + what.slice(1)}</em>
+  const placeholder = (link: LabelName, name: LabelName) => (
+    <em data-goto={goto}>
+      <Label name={goto ? link : name} />
+    </em>
   );
 
   return (
     <Reply
       author={{
         ...authorOf(referencedMessage.member, referencedMessage.author, options),
-        appLabel: isCrossPost ? 'SERVER' : isOp && !referencedMessage.author.bot ? 'OP' : undefined,
+        appLabel: isCrossPost ? (
+          <Label name="crosspost" />
+        ) : isOp && !referencedMessage.author.bot ? (
+          <Label name="originalPoster" />
+        ) : undefined,
       }}
       isPinged={pinged(referencedMessage.author.id)}
       isEdited={!isCommand && referencedMessage.editedAt !== null}
@@ -57,11 +66,11 @@ export default function MessageReply({ message, context }: { message: Message; c
           <MessageContent content={referencedMessage.content} context={context} mode="reply" />
         </span>
       ) : isCommand ? (
-        placeholder('command')
+        placeholder('seeCommand', 'command')
       ) : referencedMessage.stickers?.size > 0 && referencedMessage.attachments.size === 0 ? (
-        placeholder('sticker')
+        placeholder('seeSticker', 'sticker')
       ) : (
-        placeholder('attachment')
+        placeholder('seeAttachment', 'attachment')
       )}
     </Reply>
   );

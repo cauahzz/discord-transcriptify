@@ -1,5 +1,9 @@
 import { jumpTo } from './prelude';
 
+/** Says which language the browser chose for the page. It goes after `labelScript`, which every text here is read from. */
+export const pageLanguage = `
+document.documentElement.lang = window.$discordLabels.language;`;
+
 /** A reply and a pin line go to the message they name. */
 export const scrollToMessage = `
 (() => {
@@ -16,12 +20,13 @@ export const scrollToMessage = `
 // as short as the client writes it; part of each script that needs it, so that neither depends on the other
 const timeAgo = `
   const ago = (timestamp) => {
+    const write = window.$discordLabels.write;
     const minutes = Math.max(1, Math.floor((Date.now() - timestamp) / 60000));
-    if (minutes < 60) return minutes + 'm ago';
+    if (minutes < 60) return write('minutesAgo', { count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours + 'h ago';
+    if (hours < 24) return write('hoursAgo', { count: hours });
     const days = Math.floor(hours / 24);
-    return days > 30 ? '>30d ago' : days + 'd ago';
+    return days > 30 ? write('monthAgo') : write('daysAgo', { count: days });
   };`;
 
 /**
@@ -79,15 +84,14 @@ export const enableMemberList = `
       '</span>' +
       (app
         ? '<span class="discord-transcript-members-app">' +
-          (app.verified ? '<svg width="16" height="16" viewBox="0 0 16 15.2" role="img" aria-label="Verified"><path fill="currentColor" d="' + CHECK + '"/></svg>' : '') +
-          'APP</span>'
+          (app.verified ? '<svg width="16" height="16" viewBox="0 0 16 15.2" role="img" aria-label="' + t.html('verified') + '"><path fill="currentColor" d="' + CHECK + '"/></svg>' : '') +
+          t.html('app') + '</span>'
         : '') +
       (author.id === data.owner
-        ? '<svg class="discord-transcript-members-crown" width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="Server Owner"><path fill="currentColor" d="' + CROWN + '"/></svg>'
+        ? '<svg class="discord-transcript-members-crown" width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="' + t.html('serverOwner') + '"><path fill="currentColor" d="' + CROWN + '"/></svg>'
         : '') +
       '</span><span class="discord-transcript-members-count">' +
-      count.toLocaleString() +
-      (count === 1 ? ' message' : ' messages') +
+      t.html(count === 1 ? 'writtenMessage' : 'writtenMessages', { count }) +
       '</span></span></li>'
     );
   };
@@ -95,7 +99,7 @@ export const enableMemberList = `
   const draw = (panel) => {
     const authors = readAuthors();
     if (authors.size === 0) {
-      panel.innerHTML = '<div class="discord-transcript-members-empty">No user messages found.</div>';
+      panel.innerHTML = '<div class="discord-transcript-members-empty">' + t.html('noMembers') + '</div>';
       return;
     }
     const source = document.querySelector('.discord-transcript-member-groups');
@@ -104,7 +108,7 @@ export const enableMemberList = `
     const others = Array.from(authors.keys()).filter((id) => !listed.has(id));
 
     panel.innerHTML = data.groups
-      .concat({ name: 'Members', members: others })
+      .concat({ name: t.label('memberList'), members: others })
       .map((group) => ({
         name: group.name,
         members: group.members
@@ -131,7 +135,7 @@ export const enableMemberList = `
     if (!button) return;
     const panel = document.createElement('aside');
     panel.className = 'discord-transcript-members-panel';
-    panel.setAttribute('aria-label', 'Members');
+    panel.setAttribute('aria-label', t.label('memberList'));
     document.body.appendChild(panel);
 
     let open = false;
@@ -197,13 +201,13 @@ export const enablePinnedMessages = `
     panel.innerHTML =
       '<div class="discord-transcript-pins-head">' +
       button.querySelector('svg').outerHTML +
-      'Pinned Messages</div><div class="discord-transcript-pins-list"></div>';
+      t.html('pinnedMessages') + '</div><div class="discord-transcript-pins-list"></div>';
     const list = panel.querySelector('.discord-transcript-pins-list');
     let place = null;
     pins.forEach((pin, index) => {
       if (pin.thread !== place) {
         place = pin.thread;
-        list.appendChild(t.place(place.getAttribute('data-thread-name') || 'Thread', true));
+        list.appendChild(t.place(place.getAttribute('data-thread-name') || t.label('thread'), true));
       }
       const card = t.card(pin.message, t.profile(pin.message).author);
       card.setAttribute('data-pin-index', String(index));
@@ -250,7 +254,7 @@ export const enableAudioPlayback = `
   const PLAYING = 'is-playing';
   const SPEEDS = [1, 1.5, 2];
   const SEEK_STEP = 5;
-  const UNAVAILABLE = 'Unavailable';
+  const UNAVAILABLE = t.label('unavailable');
   const PLAYERS = '.dmsg-voice, .dmsg-file--audio, .dmsg-embed-audio';
   const AUDIO = '.dmsg-voice > audio, .dmsg-file--audio > audio, .dmsg-embed-audio > audio';
 
@@ -304,10 +308,8 @@ export const enableAudioPlayback = `
     if (play) {
       play.classList.toggle(PLAYING, playing);
       const voice = player.classList.contains('dmsg-voice');
-      play.setAttribute(
-        'aria-label',
-        broken ? UNAVAILABLE + ', try again' : (playing ? 'Pause' : 'Play') + (voice ? ' voice message' : '')
-      );
+      const action = (playing ? 'pause' : 'play') + (voice ? 'VoiceMessage' : '');
+      play.setAttribute('aria-label', t.label(broken ? 'tryAgain' : action));
     }
     const volume = player.querySelector('.discord-audio-volume');
     if (volume) volume.setAttribute('aria-pressed', String(Boolean(audio.muted)));
@@ -354,7 +356,7 @@ export const enableAudioPlayback = `
   };
 
   const volumeButton = (audio) => {
-    const element = button('discord-audio-volume', 'Mute', VOLUME_ICON);
+    const element = button('discord-audio-volume', t.label('mute'), VOLUME_ICON);
     element.addEventListener('click', () => {
       audio.muted = !audio.muted;
       update(audio);
@@ -363,14 +365,14 @@ export const enableAudioPlayback = `
   };
 
   const enhanceVoice = (player, audio) => {
-    player.insertBefore(button('discord-voice-play-button', 'Play voice message', PLAY_ICON), player.firstChild);
-    const speed = button('discord-voice-speed', 'Playback speed, 1X', '1X');
+    player.insertBefore(button('discord-voice-play-button', t.label('playVoiceMessage'), PLAY_ICON), player.firstChild);
+    const speed = button('discord-voice-speed', t.label('playbackSpeed', { speed: 1 }), '1X');
     speed.addEventListener('click', () => {
       const next = SPEEDS[(SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length];
       // the default too: starting a file that was not loaded yet goes back to it
       audio.defaultPlaybackRate = audio.playbackRate = next;
       speed.textContent = next + 'X';
-      speed.setAttribute('aria-label', 'Playback speed, ' + next + 'X');
+      speed.setAttribute('aria-label', t.label('playbackSpeed', { speed: next }));
     });
     player.insertBefore(speed, audio);
     player.insertBefore(volumeButton(audio), audio);
@@ -384,7 +386,7 @@ export const enableAudioPlayback = `
 
     // without the script the waveform is a picture; here it is the only way to seek
     waveform.removeAttribute('aria-hidden');
-    Object.entries({ role: 'slider', tabindex: '0', 'aria-label': 'Seek', 'aria-valuemin': '0', 'aria-valuemax': '100' }).forEach(
+    Object.entries({ role: 'slider', tabindex: '0', 'aria-label': t.label('seek'), 'aria-valuemin': '0', 'aria-valuemax': '100' }).forEach(
       ([name, value]) => waveform.setAttribute(name, value)
     );
     waveform.addEventListener('keydown', (event) => {
@@ -405,11 +407,11 @@ export const enableAudioPlayback = `
     time.className = 'discord-audio-time';
     const track = document.createElement('input');
     track.className = 'discord-audio-track';
-    Object.entries({ type: 'range', min: '0', max: '1', step: 'any', 'aria-label': 'Seek' }).forEach(([name, value]) =>
+    Object.entries({ type: 'range', min: '0', max: '1', step: 'any', 'aria-label': t.label('seek') }).forEach(([name, value]) =>
       track.setAttribute(name, value)
     );
     track.addEventListener('input', () => seek(audio, Number(track.value)));
-    [button('discord-voice-play-button', 'Play', PLAY_ICON), time, track, volumeButton(audio)].forEach((part) =>
+    [button('discord-voice-play-button', t.label('play'), PLAY_ICON), time, track, volumeButton(audio)].forEach((part) =>
       controls.appendChild(part)
     );
     player.insertBefore(controls, audio);
@@ -469,7 +471,7 @@ export const enableThreadModal = `
           </svg>
           <span class="discord-thread-modal-name"></span>
         </div>
-        <button type="button" class="discord-thread-modal-close" aria-label="Close thread">
+        <button type="button" class="discord-thread-modal-close" aria-label="\${t.html('closeThread')}">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M17.66 6.34a1 1 0 0 0-1.41 0L12 10.59 7.76 6.34a1 1 0 1 0-1.41 1.41L10.59 12l-4.24 4.24a1 1 0 1 0 1.41 1.41L12 13.41l4.24 4.24a1 1 0 0 0 1.41-1.41L13.41 12l4.24-4.24a1 1 0 0 0 0-1.41Z" />
           </svg>
@@ -522,7 +524,7 @@ export const enableThreadModal = `
 
   const open = (details, trigger) => {
     if (active) close();
-    const header = headerOf.get(details) || { name: 'Thread', count: '' };
+    const header = headerOf.get(details) || { name: t.label('thread'), count: '' };
     const source = details.querySelector('.discord-thread-message-list') || details;
     const messages = Array.from(source.children).filter((node) => node.tagName !== 'SUMMARY');
     messages.forEach((node) => list.appendChild(node));
@@ -537,11 +539,14 @@ export const enableThreadModal = `
     const starter = details.getAttribute('data-thread-starter');
     const starterColor = details.getAttribute('data-thread-starter-color');
     introStarter.innerHTML = starter
-      ? 'Started by <strong' +
-        (starterColor ? ' style="color:' + t.escapeHtml(starterColor) + '"' : '') +
-        '>' +
-        t.escapeHtml(starter) +
-        '</strong>'
+      ? t.html('startedBy', {
+          user:
+            '<strong' +
+            (starterColor ? ' style="color:' + t.escapeHtml(starterColor) + '"' : '') +
+            '>' +
+            t.escapeHtml(starter) +
+            '</strong>',
+        })
       : '';
     document.body.classList.add(SPLIT);
     overlay.classList.add(OPEN);
@@ -564,7 +569,7 @@ export const enableThreadModal = `
       const nameOf = (trigger) =>
         details.getAttribute('data-thread-name') ||
         trigger.getAttribute('data-thread-name') ||
-        'Thread';
+        t.label('thread');
       details.classList.add('is-modal-backed');
       triggers.forEach((trigger) => {
         trigger.classList.add('is-openable');
@@ -626,10 +631,14 @@ export const enableThreadModal = `
       panel.innerHTML =
         '<div class="discord-transcript-threads-head"><span class="discord-transcript-threads-title">' +
         threadGlyph() +
-        'Threads</span><input class="discord-transcript-threads-filter" type="search" placeholder="Search for thread name" aria-label="Search for thread name" /></div>' +
+        t.html('threads') +
+        '</span><input class="discord-transcript-threads-filter" type="search" placeholder="' +
+        t.html('searchThreads') +
+        '" aria-label="' +
+        t.html('searchThreads') +
+        '" /></div>' +
         '<div class="discord-transcript-threads-label">' +
-        t.escapeHtml(String(listed.length)) +
-        (listed.length === 1 ? ' thread' : ' threads') +
+        t.html(listed.length === 1 ? 'threadCount' : 'threadsCount', { count: listed.length }) +
         '</div><div class="discord-transcript-threads-list">' +
         listed.map(cardOf).join('') +
         '</div>';
