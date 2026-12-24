@@ -306,10 +306,6 @@ export const styles = `
     line-height: 18px;
   }
 
-  .dmed-blank--media {
-    min-height: 120px;
-  }
-
   .dmsg-gallery--one .dmed-blank--media {
     min-height: 180px;
   }

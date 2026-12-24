@@ -23,6 +23,7 @@ All notable changes to this package are listed here. The format follows
 ### Fixed
 
 - An identifier made for a button never repeats the one of another piece.
+- The place of an image still to be chosen is no longer cut in a gallery on a narrow screen.
 
 ## [0.1.2] - 2026-12-23
 

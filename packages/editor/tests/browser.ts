@@ -1102,6 +1102,30 @@ test(
   { ...PHONE, viewport: { width: 440, height: 956 } }
 );
 
+test(
+  'the blank images of a gallery on a phone',
+  '?example=empty',
+  async (page) => {
+    for (const count of [3, 5, 10]) {
+      await page.evaluate(
+        (length) =>
+          void window.editor.open([{ type: 12, items: Array.from({ length }, () => ({ media: { url: '' } })) }]),
+        count
+      );
+      await page.waitForFunction((length) => document.querySelectorAll('.dmed-blank--media').length === length, count);
+      const cut = await page.locator('.dmed-blank--media').evaluateAll(
+        (blanks) =>
+          blanks.filter((blank) => {
+            const { height } = blank.getBoundingClientRect();
+            return height > blank.parentElement!.getBoundingClientRect().height + 1 || blank.scrollHeight > height;
+          }).length
+      );
+      same(`${count} images, none of them cut`, cut, 0);
+    }
+  },
+  { ...PHONE, viewport: { width: 440, height: 956 } }
+);
+
 async function open(): Promise<Browser> {
   for (const channel of CHANNELS) {
     try {
